@@ -10,6 +10,8 @@ import { getContent } from "@/content";
 import { ContentImage } from "@/components/content-image";
 import { nbsp } from "@/lib/typography";
 import { VideoEmbed } from "@/components/video-embed";
+import { BenefitList } from "@/components/benefit-list";
+import { benefitList } from "@/lib/benefits";
 
 export async function generateMetadata(): Promise<Metadata> {
   const names = (await activeClassTypes(await getDb())).map((t) => t.name);
@@ -47,7 +49,8 @@ export default async function ClassesPage() {
                 <span className="size-3 rounded-full" style={{ background: t.color }} />
                 <Link href={`/lekce/${t.slug}`} className="hover:underline">{t.name}</Link>
               </h2>
-              <p className="mt-4 flex-1 text-les/70">{nbsp(t.description)}</p>
+              <p className={`mt-4 text-les/70 ${benefitList(t.benefits).length ? "" : "flex-1"}`}>{nbsp(t.description)}</p>
+              <BenefitList benefits={t.benefits} className="mt-5 flex-1 text-sm" />
               <VideoEmbed url={t.videoUrl} title={t.name} className="mt-5" />
               <p className="mt-6 text-sm text-les/60">
                 {t.durationMin} min{!t.noCredits && ` · ${credits(t.creditCost)}`}

@@ -5,11 +5,11 @@ import { X } from "lucide-react";
 import { PROMO_COOKIE } from "@/lib/promo";
 
 /** Closable wrapper; the closed bar is remembered in a cookie, so the server leaves it out next time. */
-export function PromoBarShell({ id, children }: { id: string; children: ReactNode }) {
+export function PromoBarShell({ id, festive, children }: { id: string; festive?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(true);
   if (!open) return null;
   return (
-    <div className="bg-gold relative px-10 py-2.5 text-center text-sm text-les">
+    <div className={`relative px-10 py-2.5 text-center text-sm ${festive ? "bg-festive py-3 text-papir" : "bg-gold text-les"}`}>
       {children}
       <button
         type="button"
@@ -18,7 +18,7 @@ export function PromoBarShell({ id, children }: { id: string; children: ReactNod
           setOpen(false);
           document.cookie = `${PROMO_COOKIE}=${id}; path=/; max-age=${60 * 60 * 24 * 180}; samesite=lax`;
         }}
-        className="absolute right-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full hover:bg-les/10"
+        className={`absolute right-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full ${festive ? "hover:bg-white/15" : "hover:bg-les/10"}`}
       >
         <X className="size-4" />
       </button>
