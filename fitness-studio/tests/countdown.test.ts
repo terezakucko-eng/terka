@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { czPlural, nextDeadline, parseCountdown, splitTime, upcomingDeadlines } from "@/lib/countdown";
+import { czPlural, inFinalStretch, nextDeadline, parseCountdown, splitTime, upcomingDeadlines } from "@/lib/countdown";
 import { pragueLocalToDate } from "@/lib/dates";
 
 const at = (local: string) => pragueLocalToDate(local).getTime();
@@ -33,6 +33,18 @@ describe("countdown in the bar and the pop-up", () => {
     expect(upcomingDeadlines(text, new Date(at("2026-11-25T09:00"))).map((d) => d.label)).toEqual(["Ježíšek", "Reformer"]);
     expect(upcomingDeadlines(text, new Date(at("2026-12-02T09:00"))).map((d) => d.label)).toEqual(["Reformer"]);
     expect(upcomingDeadlines(text, new Date(at("2027-01-01T00:00")))).toEqual([]);
+  });
+
+  it("lights up for the last three days before the next end, not earlier and not after the last one", () => {
+    const list = parseCountdown("2026-11-30 | Ježíšek\n2026-12-31 | Reformer");
+    expect(inFinalStretch(list, at("2026-11-27T23:59"))).toBe(false);
+    expect(inFinalStretch(list, at("2026-11-28T00:00"))).toBe(true);
+    expect(inFinalStretch(list, at("2026-11-29T10:00"))).toBe(true);
+    // the Ježíšek offer is over – the next end (31 Dec) is far again
+    expect(inFinalStretch(list, at("2026-12-01T00:00"))).toBe(false);
+    expect(inFinalStretch(list, at("2026-12-29T12:00"))).toBe(true);
+    expect(inFinalStretch(list, at("2027-01-01T00:00"))).toBe(false);
+    expect(inFinalStretch([], at("2026-11-29T10:00"))).toBe(false);
   });
 
   it("splits the time left into days, hours, minutes and seconds", () => {

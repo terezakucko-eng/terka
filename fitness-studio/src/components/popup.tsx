@@ -6,7 +6,7 @@ import { dateKey } from "@/lib/dates";
 import { popupOver, popupSlot, weekdayIndex } from "@/lib/popup-seen";
 import { nbsp } from "@/lib/typography";
 import { isYes, sessionOf, spotsHint } from "@/lib/spots";
-import { upcomingDeadlines } from "@/lib/countdown";
+import { inFinalStretch, upcomingDeadlines } from "@/lib/countdown";
 import { ContentImage } from "./content-image";
 import { Countdown } from "./countdown";
 import { PopupShell } from "./popup-shell";
@@ -27,7 +27,9 @@ export async function Popup() {
   // a live countdown to the end of the offer (seconds ticking); after one end the next one takes over
   const countdownText = c(`${s}.countdown`).trim();
   const deadlines = upcomingDeadlines(countdownText);
-  const countdown = deadlines.length > 0 && <Countdown deadlines={deadlines} variant="tiles" />;
+  // the offer's last days: the countdown sits on a festive red band – and the pop-up shows once more to those who closed it
+  const final = inFinalStretch(deadlines);
+  const countdown = deadlines.length > 0 && <Countdown deadlines={deadlines} variant="tiles" light={final} />;
   const image = c(`${s}.image`).trim();
   // a poster's text is too small on a phone – a portrait version shows there instead
   const imageMobile = image ? c(`${s}.imageMobile`).trim() : "";
@@ -114,7 +116,7 @@ export async function Popup() {
   );
   return (
     <PopupShell
-      id={`${title}|${text}|${image}|${until}|${[featured, ...buttons].flatMap((b) => (b ? [b.label] : [])).join("|")}${countdownText ? `|${countdownText}` : ""}`}
+      id={`${title}|${text}|${image}|${until}|${[featured, ...buttons].flatMap((b) => (b ? [b.label] : [])).join("|")}${countdownText ? `|${countdownText}` : ""}${final ? "|final" : ""}`}
       wide={imageOnly}
       repeatDay={weekdayIndex(c(`${s}.repeatDay`))}
     >
@@ -130,16 +132,21 @@ export async function Popup() {
       {imageOnly ? (
         <>
           <h2 className="sr-only">{title}</h2>
-          {countdown && <div className="px-4 pt-4 sm:px-5 sm:pt-5">{countdown}</div>}
+          {countdown && <div className={final ? "bg-festive px-4 py-4 sm:px-5 sm:py-5" : "px-4 pt-4 sm:px-5 sm:pt-5"}>{countdown}</div>}
           {buttonRow}
         </>
       ) : (
         <div className="p-7 sm:p-8">
+          {final && countdown && (
+            <div className="bg-festive -mx-7 -mt-7 mb-6 px-7 pb-6 pt-7 sm:-mx-8 sm:-mt-8 sm:px-8 sm:pt-8">
+              <div className="pr-8">{countdown}</div>
+            </div>
+          )}
           {/* the live count up top, so it's the first thing read */}
           {first !== undefined && first <= 4 && (
             <p className="mb-3 inline-flex rounded-full bg-chyba/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-chyba">🔥 {spotsHint(first)}</p>
           )}
-          {countdown && <div className="mb-5 pr-8">{countdown}</div>}
+          {!final && countdown && <div className="mb-5 pr-8">{countdown}</div>}
           <h2 className="pr-8 text-2xl font-semibold tracking-tight">{title}</h2>
           {text && <p className="mt-3 whitespace-pre-line text-les/75">{nbsp(text)}</p>}
           {buttonRow}

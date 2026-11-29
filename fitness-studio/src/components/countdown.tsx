@@ -31,9 +31,10 @@ const two = (n: number) => String(n).padStart(2, "0");
 
 /**
  * A live countdown to the first end still ahead (seconds included); when one ends, the next takes over,
- * after the last it disappears. `bar` is one line for the announcement bar, `tiles` four boxes for the pop-up.
+ * after the last it disappears. `bar` is one line for the announcement bar, `tiles` four boxes for the pop-up;
+ * `light` for the festive red of an offer's last days.
  */
-export function Countdown({ deadlines, variant }: { deadlines: Deadline[]; variant: "bar" | "tiles" }) {
+export function Countdown({ deadlines, variant, light }: { deadlines: Deadline[]; variant: "bar" | "tiles"; light?: boolean }) {
   const t = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
   const next = t ? nextDeadline(deadlines, t) : deadlines[0];
   if (!next) return null;
@@ -54,7 +55,7 @@ export function Countdown({ deadlines, variant }: { deadlines: Deadline[]; varia
       <span role="timer" aria-label={spoken && `${next.label} ${spoken}`.trim()} className="inline-flex items-center gap-1.5 whitespace-nowrap">
         {label && <span className="text-xs font-semibold">{label}</span>}
         {parts.map((p) => (
-          <span key={p.short} className="rounded-md bg-les/10 px-1.5 py-0.5 text-xs font-bold tabular-nums">
+          <span key={p.short} className={`rounded-md px-1.5 py-0.5 text-xs font-bold tabular-nums ${light ? "bg-white/20 text-white" : "bg-les/10"}`}>
             {digits(p)}&nbsp;{p.short}
           </span>
         ))}
@@ -63,7 +64,7 @@ export function Countdown({ deadlines, variant }: { deadlines: Deadline[]; varia
 
   return (
     <div role="timer" aria-label={spoken && `${next.label} ${spoken}`.trim()}>
-      {label && <p className="mb-2.5 text-sm font-semibold text-les/80">{label}</p>}
+      {label && <p className={`mb-2.5 text-sm font-semibold ${light ? "text-zlato-light" : "text-les/80"}`}>{label}</p>}
       <div className="grid grid-cols-4 gap-2">
         {parts.map((p) => (
           <div key={p.short} className="rounded-xl bg-les px-1 py-2.5 text-center shadow-[0_8px_20px_-12px_rgba(21,26,19,.8)]">
