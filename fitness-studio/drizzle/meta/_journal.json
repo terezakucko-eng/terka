@@ -1338,6 +1338,20 @@
       "when": 1795693578441,
       "tag": "0190_home_hero_slides",
       "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1795942417905,
+      "tag": "0191_class_benefits",
+      "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1795942421483,
+      "tag": "0192_class_benefits_texts",
+      "breakpoints": true
     }
   ]
 }

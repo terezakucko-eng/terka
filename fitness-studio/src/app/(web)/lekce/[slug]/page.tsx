@@ -7,6 +7,7 @@ import { ContentImage } from "@/components/content-image";
 import { SessionCard } from "@/components/session-card";
 import { ButtonLink, Container, Empty, Eyebrow } from "@/components/ui";
 import { VideoEmbed } from "@/components/video-embed";
+import { BenefitList } from "@/components/benefit-list";
 import { site } from "@/config/site";
 import { getDb } from "@/db";
 import { classTypes } from "@/db/schema";
@@ -117,6 +118,7 @@ export default async function LessonPage({ params }: PageProps<"/lekce/[slug]">)
               {t.name}
             </h1>
             <p className="mt-6 max-w-xl text-lg text-les/75">{nbsp(t.description)}</p>
+            <BenefitList benefits={t.benefits} title="Co ti lekce dá" className="mt-6 max-w-xl" />
             <p className="mt-6 text-sm text-les/60">
               {t.level} · {t.durationMin} min{!t.noCredits && ` · ${credits(t.creditCost)}`}
               {t.dropInPrice !== null && ` · jednorázově ${formatPrice(t.dropInPrice)}`}

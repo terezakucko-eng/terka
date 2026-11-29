@@ -123,6 +123,9 @@ function ClassTypeForm({ t, others }: { t?: ClassType; others: ClassType[] }) {
       <Field label="Popis" hint="Zobrazí se na stránce Lekce i na vlastní stránce lekce – pár vět o tom, co se na lekci dělá a pro koho je.">
         <Textarea name="description" rows={3} defaultValue={t?.description} />
       </Field>
+      <Field label="Co ti lekce dá" hint="Jeden přínos na řádek, ideálně 3–4 krátké. Zobrazí se pod popisem na stránce Lekce i na stránce lekce.">
+        <Textarea name="benefits" rows={4} defaultValue={t?.benefits} placeholder={"např. Pevný střed těla a zdravá záda\nLepší kondice a koordinace"} />
+      </Field>
       <Field label="Hledané výrazy (čárkou)" hint="Co lidé píšou do Googlu, např. „zumba Ostrava, taneční fitness“. Ukážou se jako štítky na stránce lekce.">
         <Input
           name="keywords"
