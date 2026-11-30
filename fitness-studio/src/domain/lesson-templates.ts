@@ -21,7 +21,7 @@ export const LESSON_TEMPLATES: LessonTemplate[] = [
     name: "Zumba fitness",
     slug: "zumba-fitness",
     description:
-      "Zumba je párty, na které se mimochodem pořádně zapotíš. Latino a světové rytmy, kroky, které chytíš za pár minut, a parta, se kterou je radost se hýbat. Nikdo nekouká, jestli máš krok správně – počítá se, že se usmíváš. Odcházíš vyčištěná, nabitá a s pocitem, že jsi dneska udělala něco jen pro sebe.",
+      "Zumba je párty, na které se mimochodem pořádně zapotíš. Latino a světové rytmy, kroky, které chytíš za pár minut, a parta, se kterou je radost se hýbat. Nikdo nekouká, jestli máš krok správně – počítá se, že se usmíváš. Odcházíš s čistou hlavou, plná energie a s pocitem, že jsi dneska udělala něco jen pro sebe.",
     keywords: "zumba Ostrava, zumba fitness, taneční fitness, tanec, taneční lekce, cvičení pro ženy",
     note: "Název Zumba smí používat jen lektor/ka s licencí ZIN.",
   },
@@ -29,7 +29,7 @@ export const LESSON_TEMPLATES: LessonTemplate[] = [
     name: "Zumba Toning",
     slug: "zumba-toning",
     description:
-      "Zumba Toning je Zumba s lehkými činkami v rukou. Tanec drží tep nahoře a malá zátěž k tomu přidá práci pro paže, ramena, střed těla i nohy. Kardio a posilování v jedné lekci – a pořád je to párty. Jen si druhý den o něco víc všimneš svých rukou. 💪",
+      "Zumba Toning je Zumba s lehkými činkami v rukou. Tanec drží tep nahoře a malá zátěž k tomu přidá práci pro paže, ramena, střed těla i nohy. Pořád je to párty – jen si druhý den o něco víc všimneš svých rukou. 💪",
     keywords: "zumba toning Ostrava, zumba s činkami, taneční posilování, zumba, zpevnění postavy",
     durationMin: 45,
     note: "Zumba Toning smí vést jen lektor/ka s licencí ZIN.",
@@ -62,14 +62,14 @@ export const LESSON_TEMPLATES: LessonTemplate[] = [
     name: "Zdravé tělo | cardio trénink",
     slug: "zdrave-telo-cardio-trenink",
     description:
-      "Zdravé tělo cardio je kondiční trénink pro srdce, plíce i dobrou náladu. V intervalech střídáme veslo, SkiErg a další cviky, takže se pořádně zadýcháš – a vždycky přijde chvilka na vydechnutí. Tempo si řídíš sama, na stroji jedeš svoje. Odcházíš s červenými tvářemi, čistou hlavou a energií na celý den.",
+      "Zdravé tělo cardio je kondiční trénink pro srdce, plíce i dobrou náladu. V intervalech střídáme veslo, SkiErg a další cviky, takže se pořádně zadýcháš – a vždycky přijde chvilka na vydechnutí. Odcházíš s červenými tvářemi a čistou hlavou.",
     keywords: "cardio Ostrava, kardio trénink, spalování tuků, kondiční cvičení, cvičení pro ženy",
   },
   {
     name: "Individuální trénink",
     slug: "individualni-trenink",
     description:
-      "Individuální trénink je hodina, kdy je lektorka celá tvoje. Řekneš nám, kam chceš dojít – zpevnit se, zesílit, posílit záda nebo se vrátit po pauze – a lektorka ti postaví plán přesně na míru. Hlídá techniku, přidá, když máš na víc, a ubere, když je potřeba. Rychlejší pokrok a jistota, že cvičíš správně.",
+      "Individuální trénink je hodina, kdy se lektorka věnuje jen tobě. Řekneš nám, kam chceš dojít – zpevnit se, zesílit, posílit záda nebo se vrátit po pauze – a lektorka ti postaví plán přesně na míru. Hlídá techniku, přidá, když máš na víc, a ubere, když je potřeba. Rychlejší pokrok a jistota, že cvičíš správně.",
     keywords: "osobní trenérka Ostrava, osobní trenér Ostrava, individuální trénink, trénink na míru",
   },
   {
@@ -93,7 +93,7 @@ export const LESSON_TEMPLATES: LessonTemplate[] = [
     name: "Barre",
     slug: "barre",
     description:
-      "Barre není balet. Je to chytré posilování inspirované baletní technikou, pilates a zdravotním cvičením s prvky DNS – metody českého profesora Pavla Koláře. Cvičíš u tyče se zátěžovými míčky, gumičkou i jógovými bločky: drobné přesné pohyby, hodně opakování a svaly, o kterých jsi ani nevěděla. Zpevníš hýždě, stehna i bříško, narovnáš záda a odcházíš, jako bys povyrostla. Tutu ani baletní průprava potřeba nejsou.",
+      "Barre není balet. Je to chytré posilování inspirované baletní technikou, pilates a zdravotním cvičením s prvky DNS – metody českého profesora Pavla Koláře. Cvičíš u tyče se zátěžovými míčky, gumičkou i jógovými bločky: drobné přesné pohyby, hodně opakování a svaly, o kterých jsi ani nevěděla, že je máš. Zpevníš hýždě, stehna i bříško, narovnáš záda a odcházíš, jako bys povyrostla. Tutu ani baletní průprava potřeba nejsou.",
     keywords: "barre Ostrava, barre workout, balet fitness, tvarování postavy",
     durationMin: 55,
   },

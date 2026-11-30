@@ -93,3 +93,25 @@ describe("migration 0197: new texts for every lesson", () => {
     expect((await lesson(ids.zumba)).description).toBe(after.zumba.description);
   });
 });
+
+describe("migration 0199: the 0197 texts tidied up", () => {
+  it("replaces the clumsy lines where the 0197 text is still there, leaves the studio's own edits alone", async () => {
+    const polish = async () => {
+      for (const statement of readFileSync("drizzle/0199_lesson_copy_polish.sql", "utf8").split("--> statement-breakpoint")) await h.db.execute(sql.raw(statement));
+    };
+    const bySlug = async (slug: string) => (await h.db.select().from(classTypes).where(eq(classTypes.slug, slug)))[0];
+    await run();
+    // the studio rewrote Kettlebell's description in admin meanwhile
+    await h.db.update(classTypes).set({ description: "Vlastní popis kettlebellu" }).where(eq(classTypes.slug, "kettlebell"));
+    await polish();
+    await polish();
+    const all = (await h.db.select().from(classTypes)).map((t) => `${t.description}\n${t.benefits}`).join("\n");
+    for (const clumsy of ["Kondice, která přijde sama", "u stolu i v zrcadle", "Nejjistější start", "které s věkem neubývají", "Inspirace na zdravé dobroty", "Jen si druhý den o něco víc všimneš svých rukou"])
+      expect(all).not.toContain(clumsy);
+    expect(benefitList((await bySlug("reformer-fusion")).benefits)).toContain("Vzpřímené držení těla – i po dni u počítače");
+    expect(benefitList((await bySlug("zumba-fitness")).benefits)[0]).toBe("Kondice roste, aniž bys myslela na cvičení – prostě tančíš");
+    expect((await bySlug("kettlebell")).description).toBe("Vlastní popis kettlebellu");
+    expect(benefitList((await bySlug("kettlebell")).benefits)).toContain("Vydatný trénink, po kterém se cítíš silná");
+  });
+});
+
