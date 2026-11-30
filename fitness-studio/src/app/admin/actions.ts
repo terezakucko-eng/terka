@@ -353,6 +353,7 @@ export async function saveSettingsAction(_: FormState, fd: FormData): Promise<Fo
     }
     if (values.pendingPaymentMinutes! < 30)
       throw new UserError("Čekání na platbu musí být alespoň 30 minut (limit Stripe).");
+    if (values.emptyClassSweepHour! > 23) throw new UserError("Mazání prázdných lekcí: hodina 1–23, nebo 0 = vypnuto.");
     await saveSettings(await getDb(), values);
     return done("Nastavení uloženo.");
   });
