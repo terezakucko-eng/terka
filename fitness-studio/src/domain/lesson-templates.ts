@@ -21,7 +21,7 @@ export const LESSON_TEMPLATES: LessonTemplate[] = [
     name: "Zumba fitness",
     slug: "zumba-fitness",
     description:
-      "Taneční fitness party na latinskoamerické a světové rytmy. Jednoduché kroky zvládne každý, spálíš spoustu energie a ani si toho nevšimneš. Žádné taneční zkušenosti nepotřebuješ.",
+      "Zumba je párty, na které se mimochodem pořádně zapotíš. Latino a světové rytmy, kroky, které chytíš za pár minut, a parta, se kterou je radost se hýbat. Nikdo nekouká, jestli máš krok správně – počítá se, že se usmíváš. Odcházíš vyčištěná, nabitá a s pocitem, že jsi dneska udělala něco jen pro sebe.",
     keywords: "zumba Ostrava, zumba fitness, taneční fitness, tanec, taneční lekce, cvičení pro ženy",
     note: "Název Zumba smí používat jen lektor/ka s licencí ZIN.",
   },
@@ -29,7 +29,7 @@ export const LESSON_TEMPLATES: LessonTemplate[] = [
     name: "Zumba Toning",
     slug: "zumba-toning",
     description:
-      "Zumba s lehkými činkami (toning sticks). Tančíš na stejně skvělou hudbu, ale navíc posiluješ paže, střed těla, hýždě a stehna. Ideální, když chceš spojit kardio se zpevněním postavy.",
+      "Zumba Toning je Zumba s lehkými činkami v rukou. Tanec drží tep nahoře a malá zátěž k tomu přidá práci pro paže, ramena, střed těla i nohy. Kardio a posilování v jedné lekci – a pořád je to párty. Jen si druhý den o něco víc všimneš svých rukou. 💪",
     keywords: "zumba toning Ostrava, zumba s činkami, taneční posilování, zumba, zpevnění postavy",
     durationMin: 45,
     note: "Zumba Toning smí vést jen lektor/ka s licencí ZIN.",
@@ -38,7 +38,7 @@ export const LESSON_TEMPLATES: LessonTemplate[] = [
     name: "Strong Nation",
     slug: "strong-nation",
     description:
-      "Vysoce intenzivní intervalový trénink, kde každý pohyb sedí přesně na hudbu. Síla, kardio a výskoky s vlastní vahou – žádné taneční kroky, jen poctivá dřina, která ubíhá sama.",
+      "STRONG Nation není tanec, ale intervalový trénink (HIIT), ve kterém hudba nehraje jen do počtu. Skladby jsou složené přesně na jednotlivé cviky, takže tě beat potáhne do dřepu, výpadu i sprintu právě ve chvíli, kdy by ses jinak vzdala. Odcházíš zpocená, hrdá na sebe a s pocitem, že zvládneš víc, než sis myslela.",
     keywords: "Strong Nation Ostrava, STRONG by Zumba, HIIT Ostrava, intervalový trénink, kondiční trénink",
     level: "Mírně pokročilí",
     note: "STRONG Nation® je chráněná značka – jen s licencí instruktora.",
@@ -47,7 +47,7 @@ export const LESSON_TEMPLATES: LessonTemplate[] = [
     name: "Reformer fusion",
     slug: "reformer-fusion",
     description:
-      "Pilates na reformeru v kombinaci s prvky silového a funkčního tréninku. Pružiny stroje dávají odpor i oporu, takže posílíš hluboké svaly, zlepšíš držení těla a protáhneš se – šetrně ke kloubům. Malá skupina, individuální přístup.",
+      "Reformer vypadá jako mučidlo, ale odcházíš z něj jako znovuzrozená. Pružiny a pojízdný vozík kladou odpor po celou dobu pohybu, takže pracují i hluboké svaly, na které se jinak těžko dostaneš. V malé skupince lektorka vidí každý tvůj pohyb a opraví ho dřív, než si na chybu zvykneš. A pokaždé je to trochu jiné – overball, pilates box nebo jumpboard. Přijď si srovnat a posílit osobnost… nebo osobu? Doporučujeme protiskluzové ponožky – když je nemáš, koupíš si je u nás na recepci. 🧦",
     keywords: "reformer Ostrava, pilates reformer Ostrava, reformer pilates, pilates, zpevnění středu těla",
     durationMin: 55,
   },
@@ -55,21 +55,21 @@ export const LESSON_TEMPLATES: LessonTemplate[] = [
     name: "Zdravé tělo | silový trénink",
     slug: "zdrave-telo-silovy-trenink",
     description:
-      "Posilování s vlastní vahou, činkami a pomůckami se zaměřením na zdravý pohyb a správnou techniku. Zpevníš celé tělo, podpoříš záda a klouby a získáš sílu do běžného života.",
+      "Zdravé tělo je posilování pro skutečný život – aby nákup, děti, schody i zahrada šly samy. Střídáme stroje, veslo, SkiErg a činky, takže posílíš celé tělo a přidáš i kondici. Lektorka ti pohlídá techniku a náročnost si upravíš podle sebe: začínáš tam, kde jsi dnes. A odcházíš silnější, než jsi přišla.",
     keywords: "posilování Ostrava, silový trénink pro ženy, fitko pro ženy, posilování pro začátečníky, zdravá záda",
   },
   {
     name: "Zdravé tělo | cardio trénink",
     slug: "zdrave-telo-cardio-trenink",
     description:
-      "Kondiční trénink pro zdravé srdce a lepší výdrž. Střídáme tempo i cviky tak, aby se zapotil každý – začátečník i pokročilý. Spálíš kalorie a odejdeš nabitá energií.",
+      "Zdravé tělo cardio je kondiční trénink pro srdce, plíce i dobrou náladu. V intervalech střídáme veslo, SkiErg a další cviky, takže se pořádně zadýcháš – a vždycky přijde chvilka na vydechnutí. Tempo si řídíš sama, na stroji jedeš svoje. Odcházíš s červenými tvářemi, čistou hlavou a energií na celý den.",
     keywords: "cardio Ostrava, kardio trénink, spalování tuků, kondiční cvičení, cvičení pro ženy",
   },
   {
     name: "Individuální trénink",
     slug: "individualni-trenink",
     description:
-      "Osobní trénink jeden na jednoho, celý čas jen pro tebe. Plán ušijeme na míru tvému cíli – zpevnění, síla, kondice, návrat po pauze nebo pomoc s technikou. Termín se domlouvá individuálně.",
+      "Individuální trénink je hodina, kdy je lektorka celá tvoje. Řekneš nám, kam chceš dojít – zpevnit se, zesílit, posílit záda nebo se vrátit po pauze – a lektorka ti postaví plán přesně na míru. Hlídá techniku, přidá, když máš na víc, a ubere, když je potřeba. Rychlejší pokrok a jistota, že cvičíš správně.",
     keywords: "osobní trenérka Ostrava, osobní trenér Ostrava, individuální trénink, trénink na míru",
   },
   {
@@ -93,7 +93,7 @@ export const LESSON_TEMPLATES: LessonTemplate[] = [
     name: "Barre",
     slug: "barre",
     description:
-      "Barre není balet – je to posilování inspirované baletní technikou, pilates a zdravotním cvičením s prvky DNS. Cvičíš u tyče, se zátěžovými míčky, gumičkou i jógovými bločky. Drobné přesné pohyby zpevní hýždě, stehna a střed těla a srovnají držení těla. Tutu ani baletní průprava nejsou potřeba.",
+      "Barre není balet. Je to chytré posilování inspirované baletní technikou, pilates a zdravotním cvičením s prvky DNS – metody českého profesora Pavla Koláře. Cvičíš u tyče se zátěžovými míčky, gumičkou i jógovými bločky: drobné přesné pohyby, hodně opakování a svaly, o kterých jsi ani nevěděla. Zpevníš hýždě, stehna i bříško, narovnáš záda a odcházíš, jako bys povyrostla. Tutu ani baletní průprava potřeba nejsou.",
     keywords: "barre Ostrava, barre workout, balet fitness, tvarování postavy",
     durationMin: 55,
   },
@@ -127,7 +127,7 @@ export const LESSON_TEMPLATES: LessonTemplate[] = [
     name: "DeepWork",
     slug: "deepwork",
     description:
-      "Funkční trénink s vlastní vahou postavený na rovnováze sil – napětí a uvolnění, síla a vytrvalost. Kruhová choreografie ve vlnách intenzity rozproudí celé tělo, posílí střed a zlepší kondici i koordinaci. Každý si tempo řídí sám.",
+      "DeepWork je funkční trénink postavený na principu jin a jang – napětí a uvolnění, síla a klid. Lekce plyne v energetických fázích: rozehřeje tě, pak přijde náročný vrchol, kde zapojíš celé tělo i kondici, a nakonec se zklidníš a vydechneš. Cvičí se jen s vlastním tělem a tempo si řídíš sama. Odcházíš unavená tak akorát a v hlavě úplně čistá.",
     keywords: "DeepWork Ostrava, deep work trénink, funkční trénink, kondiční trénink, cvičení vlastní vahou",
     durationMin: 50,
     note: "DeepWORK® je chráněná značka – jen s licencí instruktora.",
@@ -152,7 +152,7 @@ export const LESSON_TEMPLATES: LessonTemplate[] = [
     name: "BOSU",
     slug: "bosu",
     description:
-      "Trénink na balanční podložce BOSU. Posiluje hluboké svaly, zlepšuje rovnováhu a stabilitu kloubů – a pořádně rozproudí krev.",
+      "BOSU je půlka míče, která tě naučí stát pevně na nohou. Na nestabilní ploše se zapne každý malý sval, který tě drží v rovnováze – od kotníků až po střed těla. Střídáme kardio a posilování, takže se zapotíš, zpevníš a k tomu získáš jistotu v každém kroku. Žádný strach: když ztratíš balanc, je to jen pár centimetrů a hodně smíchu.",
     keywords: "bosu Ostrava, balanční trénink, stabilita, kruhový trénink",
   },
   {

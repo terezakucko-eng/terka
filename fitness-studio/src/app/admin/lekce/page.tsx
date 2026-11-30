@@ -126,6 +126,12 @@ function ClassTypeForm({ t, others }: { t?: ClassType; others: ClassType[] }) {
       <Field label="Co ti lekce dá" hint="Jeden přínos na řádek, ideálně 3–4 krátké. Zobrazí se pod popisem na stránce Lekce i na stránce lekce.">
         <Textarea name="benefits" rows={4} defaultValue={t?.benefits} placeholder={"např. Pevný střed těla a zdravá záda\nLepší kondice a koordinace"} />
       </Field>
+      <Field
+        label="Víš, že…? (nepovinné)"
+        hint="Zajímavosti na stránku lekce – číslo ze studie nebo historka od zakladatelů, jedna na řádek, nejvíc 3. Zdroj (odkaz https://…) za svislou čáru: „Text zajímavosti | https://…“."
+      >
+        <Textarea name="funFacts" rows={4} defaultValue={t?.funFacts} placeholder={"např. Reformer si Joseph Pilates nechal patentovat v roce 1927. | https://patents.google.com/patent/US1621477A/en"} />
+      </Field>
       <Field label="Hledané výrazy (čárkou)" hint="Co lidé píšou do Googlu, např. „zumba Ostrava, taneční fitness“. Ukážou se jako štítky na stránce lekce.">
         <Input
           name="keywords"

@@ -8,6 +8,7 @@ import { SessionCard } from "@/components/session-card";
 import { ButtonLink, Container, Empty, Eyebrow } from "@/components/ui";
 import { VideoEmbed } from "@/components/video-embed";
 import { BenefitList } from "@/components/benefit-list";
+import { FunFacts } from "@/components/fun-facts";
 import { site } from "@/config/site";
 import { getDb } from "@/db";
 import { classTypes } from "@/db/schema";
@@ -162,6 +163,8 @@ export default async function LessonPage({ params }: PageProps<"/lekce/[slug]">)
             </Empty>
           )}
         </section>
+
+        <FunFacts facts={t.funFacts} />
 
         {tags.length > 0 && (
           <section aria-label="Štítky">

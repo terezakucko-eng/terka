@@ -57,6 +57,47 @@ const value = (n: number, title: string, sub: string) => ({
 });
 
 /** The pop-up's fields – the current one and the next one planned from a date. */
+const PROMO_FIELDS = {
+      text: {
+        label: "Text lišty",
+        type: "text",
+        default: "",
+        optional: true,
+        hint: "Např. „−20 % na první permanentku do neděle“. Prázdné = lišta se nezobrazuje.",
+      },
+      linkLabel: opt("Text odkazu", "Chci to"),
+      linkUrl: t("Kam odkaz vede", "/cenik", "Stránka webu (/cenik, /masaze…) nebo celá adresa https://…"),
+      linkLabel2: {
+        label: "Text druhého odkazu (nepovinné)",
+        type: "text",
+        default: "",
+        optional: true,
+        hint: "Když lišta zve na dvě věci najednou – druhé tlačítko vedle prvního. Prázdné = jen jedno.",
+      },
+      linkUrl2: opt("Kam vede druhý odkaz", ""),
+      until: {
+        label: "Zobrazovat do (včetně)",
+        type: "text",
+        default: "",
+        optional: true,
+        hint: "Datum ve tvaru 2026-10-31. Po něm lišta sama zmizí. Prázdné = pořád.",
+      },
+      showSpots: {
+        label: "Ukázat volná místa v liště",
+        type: "text",
+        default: "",
+        optional: true,
+        hint: "Napiš „ano“ a když odkaz vede na lekci (/rozvrh/…), lišta ukáže, kolik zbývá míst („Zbývají už jen 3 místa!“) – počítá se pokaždé znovu. Prázdné = neukazovat.",
+      },
+      countdown: {
+        label: "Odpočet v liště (nepovinné)",
+        type: "textarea",
+        default: "",
+        optional: true,
+        hint: "Konec akce a za svislou čarou slovo před odpočtem, např. „2026-11-30 | zbývá“ (do konce dne) nebo „2026-11-30 18:00 | zbývá“. Další termín na nový řádek – naskočí po prvním. Po posledním odpočet zmizí. Prázdné = bez odpočtu.",
+      },
+} satisfies Record<string, FieldDef>;
+
 const POPUP_FIELDS = {
   title: {
     label: "Nadpis",
@@ -79,6 +120,13 @@ const POPUP_FIELDS = {
     default: "",
     optional: true,
     hint: "Na výšku 4 : 5 (např. 1080 × 1350) s větším písmem – na telefonu se ukáže místo obrázku na šířku, jehož text je tam moc drobný. Prázdné = i na mobilu ten na šířku.",
+  },
+  image2: {
+    label: "Druhý obrázek (nepovinný)",
+    type: "image",
+    default: "",
+    optional: true,
+    hint: "Když okno zve na dvě věci – dva obrázky vedle sebe (každý vede tam, kam jeho tlačítko) a obě tlačítka stejně velká. Prázdné = jeden obrázek.",
   },
   buttonLabel: opt("Text tlačítka", "Chci to"),
   buttonUrl: t(
@@ -168,37 +216,27 @@ export const SECTIONS = {
   promoBar: {
     title: "Akční lišta (nahoře na webu)",
     page: "/",
+    fields: PROMO_FIELDS,
+  },
+  promoBarNext: {
+    title: "Další akční lišta (naplánovaná)",
+    page: "/",
     fields: {
-      text: {
-        label: "Text lišty",
+      from: {
+        label: "Zobrazovat od",
         type: "text",
         default: "",
         optional: true,
-        hint: "Např. „−20 % na první permanentku do neděle“. Prázdné = lišta se nezobrazuje.",
+        hint: "Datum ve tvaru 2026-12-01. Od toho dne se ukáže místo lišty výše. Prázdné = nezobrazuje se.",
       },
-      linkLabel: opt("Text odkazu", "Chci to"),
-      linkUrl: t("Kam odkaz vede", "/cenik", "Stránka webu (/cenik, /masaze…) nebo celá adresa https://…"),
-      until: {
-        label: "Zobrazovat do (včetně)",
+      alternate: {
+        label: "Střídat po dnech s lištou výše",
         type: "text",
         default: "",
         optional: true,
-        hint: "Datum ve tvaru 2026-10-31. Po něm lišta sama zmizí. Prázdné = pořád.",
+        hint: "Napiš „ano“ a od data výše se obě lišty střídají – první den tahle, druhý den ta výše, a tak dál, dokud obě platí. Prázdné = od data jen tahle.",
       },
-      showSpots: {
-        label: "Ukázat volná místa v liště",
-        type: "text",
-        default: "",
-        optional: true,
-        hint: "Napiš „ano“ a když odkaz vede na lekci (/rozvrh/…), lišta ukáže, kolik zbývá míst („Zbývají už jen 3 místa!“) – počítá se pokaždé znovu. Prázdné = neukazovat.",
-      },
-      countdown: {
-        label: "Odpočet v liště (nepovinné)",
-        type: "textarea",
-        default: "",
-        optional: true,
-        hint: "Konec akce a za svislou čarou slovo před odpočtem, např. „2026-11-30 | zbývá“ (do konce dne) nebo „2026-11-30 18:00 | zbývá“. Další termín na nový řádek – naskočí po prvním. Po posledním odpočet zmizí. Prázdné = bez odpočtu.",
-      },
+      ...PROMO_FIELDS,
     },
   },
   popup: {
@@ -216,6 +254,13 @@ export const SECTIONS = {
         default: "",
         optional: true,
         hint: "Datum ve tvaru 2026-10-31. Od toho dne se ukáže místo okna výše. Prázdné = nezobrazuje se.",
+      },
+      alternate: {
+        label: "Střídat po dnech s oknem výše",
+        type: "text",
+        default: "",
+        optional: true,
+        hint: "Napiš „ano“ a od data výše se obě okna střídají – první den tohle, druhý den to výše, a tak dál, dokud obě platí. Prázdné = od data jen tohle.",
       },
       ...POPUP_FIELDS,
     },

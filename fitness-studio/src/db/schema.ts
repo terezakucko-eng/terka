@@ -219,6 +219,8 @@ export const classTypes = pgTable("class_types", {
   description: text("description").notNull().default(""),
   /** Co klientce lekce dá – jeden přínos na řádek; ukazuje se pod popisem na stránce Lekce i na stránce lekce */
   benefits: text("benefits").notNull().default(""),
+  /** „Víš, že…?“ – zajímavosti (čísla ze studií, historky zakladatelů), jedna na řádek, zdroj za „ | “; jen na stránce lekce */
+  funFacts: text("fun_facts").notNull().default(""),
   durationMin: integer("duration_min").notNull().default(60),
   creditCost: integer("credit_cost").notNull().default(1),
   /** Cena jednorázového vstupu v haléřích; null = nelze koupit jednorázově. */
