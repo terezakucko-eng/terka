@@ -19,13 +19,11 @@ Změřeno přímo na webu 30. 11. 2026 (stránka AkuWand Next Gen). Web fotky ne
 |---|---|---|---|
 | Počítač – hlavní fotka v detailu | 650 × 560 (při šířce 1366 px: 727 × 560), fotka ale nejvýš 650 × 464 | `detail` | 1400 × 1000 |
 | Počítač – zvětšená galerie (lupa) | 950 × 690 (menší notebook 950 × 470) | `detail-popup` | **1900 × 1380** |
-| Mobil – detail | 358 × 330 | `xl` | – |
-| Mobil – galerie | 330 × 527 (na výšku) | `detail-popup` | 1900 × 1380 |
 
 Varianty: `https://cdn.ruzovyslon.cz/content/images/product/<varianta>/<id>.png|jpg`. V galerii se soubor zobrazuje na polovinu (ostré na retině). V detailu srcset hlásí `1400w` při `sizes 650px`, proto je fotka zmenšená na 46 % a nikdy nevyplní celou výšku 560.
 
 Jak dělat fotky pro počítač (doplňková sada vedle mobilní):
-- **Produkt bez pozadí**: průhledné PNG oříznuté těsně kolem produktu (okraj pár px), výška 1380 px. Tak to má e-shop i u jiných produktů (AkuWand 280 × 1380). Produkt je pak největší ve všech zobrazeních, i na mobilu.
+- **Produkt bez pozadí**: průhledné PNG oříznuté těsně kolem produktu (okraj pár px), výška 1380 px. Tak to má e-shop i u jiných produktů (AkuWand 280 × 1380). Produkt je pak v obou oknech největší.
 - **Infografiky a lifestyle**: **1900 × 1380** (≈ 1,38 : 1). Vyplní obě okna na počítači. Na e-shopu jsou i lifestyle fotky 1900 × 1267 (3 : 2) a 920 × 1380 (2 : 3).
 - **Čtverec nedělat**: na počítači je o čtvrtinu užší (detail 464 × 464, galerie 690 × 690).
 - Nahrávat v plném rozměru, CDN nezvětšuje. Menší soubor je v galerii měkký.
