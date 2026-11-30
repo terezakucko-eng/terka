@@ -1,6 +1,7 @@
-import { eq } from "drizzle-orm";
+import { readFileSync } from "node:fs";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { classTypes, content, entitlements } from "@/db/schema";
+import { classTypes, content, entitlements, media } from "@/db/schema";
 import { bookSession, bookingOptions } from "@/domain/booking";
 import { grantEntitlement, registerUser } from "@/domain/users";
 import { popupOver, popupSlot } from "@/lib/popup-seen";
@@ -52,11 +53,15 @@ describe("a special class (guest instructors) is always paid for", () => {
 
 describe("migration 0145: the Zumba SPECIAL pop-up", () => {
   it("shows the Zumba SPECIAL with both lessons, the membership one comes back after it (0161: already on 16. 11.)", async () => {
+    // the pop-up as 0145 wrote it – later migrations (0194: Barre + Brunch from 1. 12.) have replaced it since
+    const popup = readFileSync("drizzle/0145_special_no_free_entry.sql", "utf8").split("--> statement-breakpoint").find((s) => s.includes("'popup.title'"));
+    await h.db.execute(sql.raw(popup!));
     const c = Object.fromEntries((await h.db.select().from(content)).map((r) => [r.key, r.value]));
     expect(c["popup.title"]).toContain("Zumba SPECIAL");
     expect([c["popup.buttonUrl"], c["popup.buttonUrl2"]]).toEqual(["/rozvrh/5ea2983c-b146-45ae-b4b6-f86c43acc4c4", "/rozvrh/00d2c63c-54d6-4248-a5a0-842b458b2e96"]);
     expect(c["popup.image"]).toMatch(/^\/media\/.+\.webp$/);
-    const next = { title: c["popupNext.title"], from: c["popupNext.from"] };
+    expect((await h.db.select().from(media).where(eq(media.id, c["popup.image"].slice(7, 43)))).length).toBe(1);
+    const next = { title: "🎁 Dárky pro členy na rok 2027", from: "2026-11-16" };
     expect(popupSlot(next, "2026-11-15")).toBe("popup");
     expect(popupOver(c["popup.until"], "2026-11-16")).toBe(false);
     expect(popupSlot(next, "2026-11-16")).toBe("popupNext");

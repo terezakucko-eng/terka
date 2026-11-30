@@ -1359,6 +1359,13 @@
       "when": 1796070445226,
       "tag": "0193_reformer_benefits",
       "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1796071274630,
+      "tag": "0194_december_promo_rotation",
+      "breakpoints": true
     }
   ]
 }

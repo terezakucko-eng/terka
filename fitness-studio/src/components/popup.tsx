@@ -19,7 +19,11 @@ import { PopupShell } from "./popup-shell";
 export async function Popup() {
   const c = await getContent();
   const today = dateKey(new Date());
-  const s = popupSlot({ title: c("popupNext.title"), from: c("popupNext.from") }, today);
+  const s = popupSlot(
+    { title: c("popupNext.title"), from: c("popupNext.from"), alternate: c("popupNext.alternate"), until: c("popupNext.until") },
+    today,
+    { title: c("popup.title"), until: c("popup.until") },
+  );
   const title = c(`${s}.title`).trim();
   const until = c(`${s}.until`).trim();
   if (!title || popupOver(until, today)) return null;
