@@ -13,7 +13,8 @@ beforeAll(async () => {
 afterAll(async () => h.close());
 
 const run = async () => {
-  for (const statement of readFileSync("drizzle/0194_december_promo_rotation.sql", "utf8").split("--> statement-breakpoint")) await h.db.execute(sql.raw(statement));
+  for (const file of ["0194_december_promo_rotation", "0195_combo_popup_pairs"])
+    for (const statement of readFileSync(`drizzle/${file}.sql`, "utf8").split("--> statement-breakpoint")) await h.db.execute(sql.raw(statement));
 };
 const set = async (rows: Record<string, string>) => {
   for (const [key, value] of Object.entries(rows)) await h.db.insert(content).values({ key, value }).onConflictDoUpdate({ target: content.key, set: { value } });
@@ -38,7 +39,7 @@ const live = async () => {
 const days = (from: string, n: number) =>
   Array.from({ length: n }, (_, i) => new Date(Date.parse(`${from}T12:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10));
 
-describe("migration 0194: Barre + Brunch & Reformer Special take turns with the membership from 1 December", () => {
+describe("migrations 0194–0195: Barre + Brunch & Reformer Special take turns with the membership from 1 December", () => {
   it("moves the membership pop-up, plans the combo in the pop-up and the bar, keeps the membership bar to the end of the year", async () => {
     await live();
     const [brunch] = await h.db.select().from(classTypes).where(eq(classTypes.slug, "fitness-brunch"));
@@ -56,6 +57,9 @@ describe("migration 0194: Barre + Brunch & Reformer Special take turns with the 
     // the combo, planned from 1 Dec
     expect(await get("popupNext.title")).toBe("Dvě akce, na které se budeš těšit ✨");
     expect(await get("popupNext.text")).toMatch(/Barre \+ Brunch[\s\S]*Baletní průprava ani tutu[\s\S]*Reformer Special · pátek 29\. 1\. v 16:00/);
+    // 0195: Reformer Special is done in pairs
+    expect(await get("popupNext.text")).toContain("Cvičí se ve dvojicích – vezmi parťačku, nebo tě s někým spárujeme.");
+    expect(await get("popupNext.text")).not.toContain("jen ty, reformer a lektorka");
     expect([await get("popupNext.buttonUrl"), await get("popupNext.buttonUrl2")]).toEqual(["/lekce/fitness-brunch", "/lekce/reformer-special"]);
     expect(await get("popupNext.image")).toBe(brunch?.imageUrl ?? "");
     expect(await get("popupNext.until")).toBe("2027-01-29");
