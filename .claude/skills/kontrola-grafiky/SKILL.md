@@ -33,7 +33,7 @@ Výsledek si prohlédni a pošli Tereze (SendUserFile, display render).
 - Barvy: růžová #DC004E, tmavá fialová #240A49, krémová #FCEAEA, sekundární růžová #F29BA8, purpurová #7E3386, fuchsiová #B23291.
 - Písma: Inter Tight (nadpisy), Roboto (text).
 - Povinné kódy značky vždy: Název, Barva, Náboj (erotika), Diskrétnost; max. 7 kódů na výstup.
-- **Jeden slon max. 1× na materiálu.**
+- **Jeden slon max. 1× na materiálu.** Jen oficiální varianty z visualbooku bez úprav; **kouř jen když je na obrázku lampa**, nikdy za hlavou/ušima; slon není hlavní hrdina (viz kořenový `CLAUDE.md`, sekce Maskot slon).
 - **Slovo „džin“ navenek nikdy** (ani „gin“).
 - Název značky: „Růžový slon“ – pokud je v logu velké S, ověř s Terezou.
 
@@ -49,7 +49,11 @@ Výsledek si prohlédni a pošli Tereze (SendUserFile, display render).
 - Jednotný ořez (hlava a ramena, oči ve stejné výšce), stejné pozadí a barevnost jako ostatní medailonky, čtverec, ostrost, bez šumu.
 - V malé velikosti (175 px a menší) musí být obličej rozpoznatelný.
 
-**F. Právní a obsah**
+**F. Fotky do galerie produktu na e-shopu**
+- Rozměry a pravidla podle sekce „Fotky do galerie produktu“ v kořenovém `CLAUDE.md`. Mobile first: hlavní sada na výšku 2 : 3, 1066 × 1600; pro počítač doplňkově 1900 × 1380 (produkt bez pozadí těsně oříznutý, výška 1380).
+- Text v infografice čitelný i v detailu na mobilu (fotka 220 × 330 px), AI vodoznak jen u fotek s člověkem.
+
+**G. Právní a obsah**
 - Platnost slevy/kódu sedí s termínem kampaně, žádná srovnávací tvrzení („nejlepší“) bez opory, ocenění jen jedno a srozumitelné.
 
 ## 4. Výstup pro Terezu
