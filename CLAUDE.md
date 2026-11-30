@@ -2,6 +2,15 @@
 
 Odpovídej Tereze česky. Pravidla značky a texty: `brand-radce/CLAUDE.md`. Kontrola grafiky: skill `kontrola-grafiky`.
 
+## Maskot slon (visualbook, aktualizováno 30. 11. 2026)
+
+Zdroj: https://ruzovyslon.visualbook.pro/graficke-prvky a /strategie-znacky. Platí přednostně před starším textem v `brand-radce/`.
+- Oficiální označení je jen „slon“. Slovo „džin“ je zakázané ve všech materiálech (i v popiscích a názvech souborů pro tým).
+- Používáme jen oficiální SVG z visualbooku: „Slon v základní variantě“ (`spravna_var.svg`) a „Slon s pomůckou“ (`spravna_var_2.svg`), obě s lampou. Pózu, chobot ani tělo neupravujeme a nic mu nepřidáváme (dárek na chobot, kuličky na pás apod.). Rekvizity (dárek, pomůcka) jen jako samostatné prvky vedle něj.
+- **Kouř jen tam, kde je lampa.** Bez lampy kouř nezobrazujeme. Kouř nikdy za hlavu ani uši.
+- Max. jeden slon na výstup. Nikdy není hlavním hrdinou, doplňuje sdělení (dárky, plnění přání). Lampa patří ke sdělením o plnění přání.
+- Brand kódy jsou nově 13 (mj. 3 Maskot: Slon, 7 Metoda: Testování, 8 Důkaz: Recenze).
+
 ## Fotky do galerie produktu na ruzovyslon.cz
 
 **Mobile first: 85 % návštěv je z telefonu (Tereza, 30. 11. 2026).** Hlavní sada fotek je proto mobilní.

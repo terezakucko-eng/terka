@@ -33,7 +33,7 @@ Výsledek si prohlédni a pošli Tereze (SendUserFile, display render).
 - Barvy: růžová #DC004E, tmavá fialová #240A49, krémová #FCEAEA, sekundární růžová #F29BA8, purpurová #7E3386, fuchsiová #B23291.
 - Písma: Inter Tight (nadpisy), Roboto (text).
 - Povinné kódy značky vždy: Název, Barva, Náboj (erotika), Diskrétnost; max. 7 kódů na výstup.
-- **Jeden slon max. 1× na materiálu.**
+- **Jeden slon max. 1× na materiálu.** Jen oficiální varianty z visualbooku bez úprav; **kouř jen když je na obrázku lampa**, nikdy za hlavou/ušima; slon není hlavní hrdina (viz kořenový `CLAUDE.md`, sekce Maskot slon).
 - **Slovo „džin“ navenek nikdy** (ani „gin“).
 - Název značky: „Růžový slon“ – pokud je v logu velké S, ověř s Terezou.
 
