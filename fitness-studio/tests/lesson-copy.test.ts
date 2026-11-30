@@ -130,3 +130,36 @@ describe("migration 0200: Zdravé tělo shows off the kit", () => {
   });
 });
 
+describe("migration 0201: the texts edited by a native speaker", () => {
+  it("rewrites descriptions, benefits and facts where the earlier texts are still there, keeps the studio's own edits", async () => {
+    // start from what the live site has: 0197, then 0199 and 0200 (facts back to none, so 0197 fills them in)
+    await h.db.update(classTypes).set({ funFacts: "" });
+    await run();
+    const file = (name: string) => readFileSync(`drizzle/${name}.sql`, "utf8").split("--> statement-breakpoint");
+    for (const name of ["0199_lesson_copy_polish", "0200_zdrave_telo_equipment"]) for (const statement of file(name)) await h.db.execute(sql.raw(statement));
+    // the studio rewrote Barre's benefits in admin meanwhile
+    await h.db.update(classTypes).set({ benefits: "Vlastní body studia" }).where(eq(classTypes.slug, "barre"));
+    for (let i = 0; i < 2; i++) for (const statement of file("0201_lesson_copy_fixes")) await h.db.execute(sql.raw(statement));
+
+    const all = await h.db.select().from(classTypes);
+    const texts = all.map((t) => `${t.description}\n${t.benefits}`).join("\n");
+    const facts = all.map((t) => t.funFacts).join("\n");
+    for (const clumsy of ["šly samy", "pro skutečný život", "pár centimetrů a hodně smíchu", "v hlavě úplně čistá", "se kterou se švihá, dřepuje a zvedá", "rozproudí kondici", "nehraje jen do počtu", "drží tep nahoře", "beat"])
+      expect(texts, clumsy).not.toContain(clumsy);
+    for (const clumsy of ["tyčink", "jak moc tě omezuje", "My tě pošleme jen domů", "ani si nesundala klobouk", "vyvedli z fitness kongresu", "Silákům se pak říkalo", "sílu stisku", "„jen na oko“"])
+      expect(facts, clumsy).not.toContain(clumsy);
+    expect(texts).toContain("abys nákup unesla levou zadní, dítě zvedla, aniž by tě bolela záda, a do schodů vyšla bez zastávky");
+    expect(texts).toContain("Na konci relaxace, ze které odcházíš jako znovuzrozená");
+    expect(facts).toContain("My nikoho nenutíme, ale studená voda u nás teče – kdyby se ti chtělo. 😉");
+    expect(facts).toContain("Barbra Streisand ale přišla jen jednou a celou lekci cvičila v klobouku.");
+    const bySlug = (slug: string) => all.find((t) => t.slug === slug)!;
+    expect(funFactList(bySlug("zumba-toning").funFacts)[0].source).toBe("https://doi.org/10.1519/JSC.0000000000002200");
+    // what the studio wrote stays
+    expect(bySlug("barre").benefits).toBe("Vlastní body studia");
+    expect(bySlug("barre").description).toMatch(/^Barre není balet\./);
+    for (const t of all.filter((t) => t.slug !== "barre" && t.slug !== "pilates")) {
+      expect(benefitList(t.benefits), t.slug).toHaveLength(5);
+      expect(funFactList(t.funFacts).length, t.slug).toBeGreaterThanOrEqual(2);
+    }
+  });
+});

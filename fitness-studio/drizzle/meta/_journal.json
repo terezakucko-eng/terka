@@ -1408,6 +1408,13 @@
       "when": 1796075325622,
       "tag": "0200_zdrave_telo_equipment",
       "breakpoints": true
+    },
+    {
+      "idx": 201,
+      "version": "7",
+      "when": 1796076594241,
+      "tag": "0201_lesson_copy_fixes",
+      "breakpoints": true
     }
   ]
 }
