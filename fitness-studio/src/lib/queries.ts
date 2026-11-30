@@ -35,6 +35,18 @@ export async function upcomingForType(db: DB, classTypeId: string, now = new Dat
   );
 }
 
+/**
+ * Classes whose booking opened early (an event such as Reformer special), starting from `from` on –
+ * the schedule shows them up front, so nobody has to click through weeks to find them.
+ */
+export async function earlyOpenSessions(db: DB, from: Date, now = new Date(), opts: { classTypeId?: string; userId?: string | null } = {}) {
+  const last = await lastEarlyOpenStart(db, from, now);
+  if (!last) return [];
+  return (await listSessions(db, from, new Date(last.getTime() + 1), { ...opts, includeCancelled: false })).filter(
+    (s) => s.bookingOpensAt !== null && s.bookingOpensAt <= now,
+  );
+}
+
 /** Sessions in [from, to) with class, instructor, occupancy and my booking. */
 export async function listSessions(
   db: DB,
