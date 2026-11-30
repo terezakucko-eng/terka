@@ -50,8 +50,8 @@ Výsledek si prohlédni a pošli Tereze (SendUserFile, display render).
 - V malé velikosti (175 px a menší) musí být obličej rozpoznatelný.
 
 **F. Fotky do galerie produktu na e-shopu**
-- Rozměry a pravidla podle sekce „Fotky do galerie produktu“ v kořenovém `CLAUDE.md`: produkt bez pozadí těsně oříznutý, výška 1380 px; infografiky a lifestyle 1900 × 1380; ne čtverec.
-- Text v infografice čitelný i na mobilu (okno 358 px na šířku), AI vodoznak jen u fotek s člověkem.
+- Rozměry a pravidla podle sekce „Fotky do galerie produktu“ v kořenovém `CLAUDE.md`. Mobile first: hlavní sada na výšku 2 : 3, 1066 × 1600; pro počítač doplňkově 1900 × 1380 (produkt bez pozadí těsně oříznutý, výška 1380).
+- Text v infografice čitelný i v detailu na mobilu (fotka 220 × 330 px), AI vodoznak jen u fotek s člověkem.
 
 **G. Právní a obsah**
 - Platnost slevy/kódu sedí s termínem kampaně, žádná srovnávací tvrzení („nejlepší“) bez opory, ocenění jen jedno a srozumitelné.

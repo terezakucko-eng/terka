@@ -4,6 +4,15 @@ Odpovídej Tereze česky. Pravidla značky a texty: `brand-radce/CLAUDE.md`. Kon
 
 ## Fotky do galerie produktu na ruzovyslon.cz
 
+**Mobile first: 85 % návštěv je z telefonu (Tereza, 30. 11. 2026).** Hlavní sada fotek je proto mobilní.
+
+### Mobil (hlavní formát)
+- Mobilní web má novou galerii (v7, `/assets/frontend/images/product-gallery-fe/<popup|main|mobile>/<id>/<id>M-NNN-<hash>.webp`). U AkuWand jsou v ní fotky série „M“ (`10328M-000` až `-016`), AI fotka má v názvu `-AI-`.
+- **Formát: na výšku 2 : 3, 1066 × 1600 px** (varianty popup 919 × 1380, main 550w, mobile 400w). Platí pro všechny typy: produkt bez pozadí (průhledné, produkt na ~95 % výšky, na střed), infografiky, lifestyle.
+- Okna na telefonu (šířka 390 px): detail produktu 358 × 330 (výška vždy 330, fotka 2 : 3 má 220 × 330), galerie na celou obrazovku 390 × 458 (fotka 2 : 3 má 305 × 458).
+- Písmo v infografice v podkladu 1066 px aspoň ~75 px (v detailu na mobilu ~15 px).
+
+### Počítač (stará galerie, 15 % návštěv)
 Změřeno přímo na webu 30. 11. 2026 (stránka AkuWand Next Gen). Web fotky neořezává, jen je zmenší, aby se vešly do okna.
 
 | Zobrazení | Okno na webu (CSS px) | Varianta na CDN | Max. rozměr souboru |
@@ -15,10 +24,11 @@ Změřeno přímo na webu 30. 11. 2026 (stránka AkuWand Next Gen). Web fotky ne
 
 Varianty: `https://cdn.ruzovyslon.cz/content/images/product/<varianta>/<id>.png|jpg`. V galerii se soubor zobrazuje na polovinu (ostré na retině). V detailu srcset hlásí `1400w` při `sizes 650px`, proto je fotka zmenšená na 46 % a nikdy nevyplní celou výšku 560.
 
-Jak dělat fotky:
+Jak dělat fotky pro počítač (doplňková sada vedle mobilní):
 - **Produkt bez pozadí**: průhledné PNG oříznuté těsně kolem produktu (okraj pár px), výška 1380 px. Tak to má e-shop i u jiných produktů (AkuWand 280 × 1380). Produkt je pak největší ve všech zobrazeních, i na mobilu.
 - **Infografiky a lifestyle**: **1900 × 1380** (≈ 1,38 : 1). Vyplní obě okna na počítači. Na e-shopu jsou i lifestyle fotky 1900 × 1267 (3 : 2) a 920 × 1380 (2 : 3).
-- **Čtverec nedělat**: na počítači je o čtvrtinu užší (detail 464 × 464, galerie 690 × 690), větší je jen na mobilu.
+- **Čtverec nedělat**: na počítači je o čtvrtinu užší (detail 464 × 464, galerie 690 × 690).
 - Nahrávat v plném rozměru, CDN nezvětšuje. Menší soubor je v galerii měkký.
-- Písmo v infografice v podkladu 1900 px aspoň ~80 px, aby bylo na mobilu (šířka 358 px) čitelné (~16 px).
+
+### Obojí
 - AI fotky: vodoznak „AI“ v pusince v rohu jen tam, kde je člověk. Bez člověka bez vodoznaku, jen „AI“ v názvu souboru.
