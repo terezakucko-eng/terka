@@ -1373,6 +1373,27 @@
       "when": 1796072734030,
       "tag": "0195_combo_popup_pairs",
       "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1796073189949,
+      "tag": "0196_class_fun_facts",
+      "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1796073191576,
+      "tag": "0197_lesson_copy_2027",
+      "breakpoints": true
+    },
+    {
+      "idx": 198,
+      "version": "7",
+      "when": 1796073461696,
+      "tag": "0198_combo_popup_two_pictures",
+      "breakpoints": true
     }
   ]
 }

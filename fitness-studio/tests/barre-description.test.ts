@@ -14,10 +14,10 @@ afterAll(async () => h.close());
 const barre = async () => (await h.db.select().from(classTypes).where(eq(classTypes.slug, "barre")))[0];
 
 describe("migration 0151: Barre isn't ballet", () => {
-  it("describes Barre as strength training with ballet, pilates and DNS – and its props", async () => {
+  it("describes Barre as strength training with ballet, pilates and DNS – and its props (since 0197 in the new words)", async () => {
     const d = (await barre()).description;
-    expect(d).toMatch(/^Barre není balet – je to posilování inspirované baletní technikou, pilates a zdravotním cvičením s prvky DNS\./);
-    expect(d).toContain("u tyče, se zátěžovými míčky, gumičkou i jógovými bločky");
+    expect(d).toMatch(/^Barre není balet\. Je to chytré posilování inspirované baletní technikou, pilates a zdravotním cvičením s prvky DNS/);
+    expect(d).toContain("u tyče se zátěžovými míčky, gumičkou i jógovými bločky");
     // the ready-made template for a new lesson says the same
     expect(templateFor({ slug: "barre", name: "Barre" })?.description).toBe(d);
   });

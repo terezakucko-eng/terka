@@ -13,7 +13,7 @@ beforeAll(async () => {
 afterAll(async () => h.close());
 
 const run = async () => {
-  for (const file of ["0194_december_promo_rotation", "0195_combo_popup_pairs"])
+  for (const file of ["0194_december_promo_rotation", "0195_combo_popup_pairs", "0198_combo_popup_two_pictures"])
     for (const statement of readFileSync(`drizzle/${file}.sql`, "utf8").split("--> statement-breakpoint")) await h.db.execute(sql.raw(statement));
 };
 const set = async (rows: Record<string, string>) => {
@@ -39,10 +39,11 @@ const live = async () => {
 const days = (from: string, n: number) =>
   Array.from({ length: n }, (_, i) => new Date(Date.parse(`${from}T12:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10));
 
-describe("migrations 0194–0195: Barre + Brunch & Reformer Special take turns with the membership from 1 December", () => {
+describe("migrations 0194, 0195, 0198: Barre + Brunch & Reformer Special take turns with the membership from 1 December", () => {
   it("moves the membership pop-up, plans the combo in the pop-up and the bar, keeps the membership bar to the end of the year", async () => {
     await live();
     const [brunch] = await h.db.select().from(classTypes).where(eq(classTypes.slug, "fitness-brunch"));
+    const [special] = await h.db.select().from(classTypes).where(eq(classTypes.slug, "reformer-special"));
     await run();
     await run();
 
@@ -62,6 +63,9 @@ describe("migrations 0194–0195: Barre + Brunch & Reformer Special take turns w
     expect(await get("popupNext.text")).not.toContain("jen ty, reformer a lektorka");
     expect([await get("popupNext.buttonUrl"), await get("popupNext.buttonUrl2")]).toEqual(["/lekce/fitness-brunch", "/lekce/reformer-special"]);
     expect(await get("popupNext.image")).toBe(brunch?.imageUrl ?? "");
+    // 0198: two pictures side by side, short equal buttons
+    expect(await get("popupNext.image2")).toBe(special?.imageUrl || "");
+    expect([await get("popupNext.buttonLabel"), await get("popupNext.buttonLabel2")]).toEqual(["Barre + Brunch", "Reformer Special"]);
     expect(await get("popupNext.until")).toBe("2027-01-29");
     // the bar: membership to the end of the year (Ježíšek tonight), the combo planned
     expect(await get("promoBar.text")).toBe("🎁 Členství 2027: přihlas se do konce roku a máš 4× Reformer bez doplatku");

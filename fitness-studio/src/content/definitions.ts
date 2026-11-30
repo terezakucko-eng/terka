@@ -121,6 +121,13 @@ const POPUP_FIELDS = {
     optional: true,
     hint: "Na výšku 4 : 5 (např. 1080 × 1350) s větším písmem – na telefonu se ukáže místo obrázku na šířku, jehož text je tam moc drobný. Prázdné = i na mobilu ten na šířku.",
   },
+  image2: {
+    label: "Druhý obrázek (nepovinný)",
+    type: "image",
+    default: "",
+    optional: true,
+    hint: "Když okno zve na dvě věci – dva obrázky vedle sebe (každý vede tam, kam jeho tlačítko) a obě tlačítka stejně velká. Prázdné = jeden obrázek.",
+  },
   buttonLabel: opt("Text tlačítka", "Chci to"),
   buttonUrl: t(
     "Kam tlačítko vede",
