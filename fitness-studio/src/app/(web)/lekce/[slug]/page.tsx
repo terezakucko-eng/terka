@@ -143,6 +143,8 @@ export default async function LessonPage({ params }: PageProps<"/lekce/[slug]">)
       </section>
 
       <Container className="space-y-14 py-12">
+        {/* right under the lesson – further down, below all the dates, nobody scrolled to it */}
+        <FunFacts facts={t.funFacts} />
         {t.videoUrl && <VideoEmbed url={t.videoUrl} title={t.name} className="max-w-3xl" />}
 
         <section>
@@ -163,8 +165,6 @@ export default async function LessonPage({ params }: PageProps<"/lekce/[slug]">)
             </Empty>
           )}
         </section>
-
-        <FunFacts facts={t.funFacts} />
 
         {tags.length > 0 && (
           <section aria-label="Štítky">
