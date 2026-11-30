@@ -55,14 +55,14 @@ export const LESSON_TEMPLATES: LessonTemplate[] = [
     name: "Zdravé tělo | silový trénink",
     slug: "zdrave-telo-silovy-trenink",
     description:
-      "Zdravé tělo je posilování pro skutečný život – aby nákup, děti, schody i zahrada šly samy. Střídáme stroje, veslo, SkiErg a činky, takže posílíš celé tělo a přidáš i kondici. Lektorka ti pohlídá techniku a náročnost si upravíš podle sebe: začínáš tam, kde jsi dnes. A odcházíš silnější, než jsi přišla.",
+      "Zdravé tělo je posilování pro skutečný život – aby nákup, děti, schody i zahrada šly samy. A vybavené jsme jako velká posilovna: posilovací klec s kladkami, olympijské osy, kettlebelly, činky, GHD, žebřiny a hrazdy, expandery, zátěžové míče, slam bally i medicinbaly. Na kondici čeká veslo, SkiErg, BikeErg, airbike, běžecký pás, eliptický trenažér i rotoped. Lektorka ti pohlídá techniku a náročnost si upravíš podle sebe – a když se odvážíš, mrkneme se spolu i na stojku. 🤸‍♀️ Odcházíš silnější, než jsi přišla.",
     keywords: "posilování Ostrava, silový trénink pro ženy, fitko pro ženy, posilování pro začátečníky, zdravá záda",
   },
   {
     name: "Zdravé tělo | cardio trénink",
     slug: "zdrave-telo-cardio-trenink",
     description:
-      "Zdravé tělo cardio je kondiční trénink pro srdce, plíce i dobrou náladu. V intervalech střídáme veslo, SkiErg a další cviky, takže se pořádně zadýcháš – a vždycky přijde chvilka na vydechnutí. Odcházíš s červenými tvářemi a čistou hlavou.",
+      "Zdravé tělo cardio je kondiční trénink pro srdce, plíce i dobrou náladu. V intervalech se střídá veslo, SkiErg, BikeErg, airbike, běžecký pás, eliptický trenažér i rotoped, k tomu slam bally, medicinbaly a kettlebelly – nuda tu nemá šanci. Pořádně se zadýcháš a vždycky přijde chvilka na vydechnutí. Odcházíš s červenými tvářemi a čistou hlavou.",
     keywords: "cardio Ostrava, kardio trénink, spalování tuků, kondiční cvičení, cvičení pro ženy",
   },
   {

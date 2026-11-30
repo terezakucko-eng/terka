@@ -115,3 +115,18 @@ describe("migration 0199: the 0197 texts tidied up", () => {
   });
 });
 
+describe("migration 0200: Zdravé tělo shows off the kit", () => {
+  it("names the equipment and the handstand where the earlier text is still there", async () => {
+    const bySlug = async (slug: string) => (await h.db.select().from(classTypes).where(eq(classTypes.slug, slug)))[0];
+    await run();
+    for (const statement of readFileSync("drizzle/0199_lesson_copy_polish.sql", "utf8").split("--> statement-breakpoint")) await h.db.execute(sql.raw(statement));
+    for (let i = 0; i < 2; i++)
+      for (const statement of readFileSync("drizzle/0200_zdrave_telo_equipment.sql", "utf8").split("--> statement-breakpoint")) await h.db.execute(sql.raw(statement));
+    const strength = await bySlug("zdrave-telo-silovy-trenink");
+    for (const kit of ["posilovací klec s kladkami", "olympijské osy", "GHD", "žebřiny a hrazdy", "slam bally", "medicinbaly", "BikeErg", "airbike", "běžecký pás", "eliptický trenažér", "rotoped", "stojku"])
+      expect(strength.description).toContain(kit);
+    expect(benefitList(strength.benefits)).toHaveLength(5);
+    expect((await bySlug("zdrave-telo-cardio-trenink")).description).toContain("BikeErg, airbike, běžecký pás");
+  });
+});
+
