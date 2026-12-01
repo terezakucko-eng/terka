@@ -39,3 +39,9 @@ Jak dělat fotky pro počítač (doplňková sada vedle mobilní):
 
 ### Obojí
 - AI fotky: vodoznak „AI“ v pusince v rohu jen tam, kde je člověk. Bez člověka bez vodoznaku, jen „AI“ v názvu souboru.
+
+## Kondomshop (kondomshop.cz, kondomshop.sk)
+
+- AI obrázky s člověkem: jen jemný nápis „AI“ v rohu, **bez pusinky** (pusinka patří Růžovému slonovi). Skutečné fotky z fotobanky štítek „AI“ nemají.
+- Bannery na úvodní stránku: desktop 1350 × 480, mobil 599 × 767, CZ a SK (na SK hranice v eurech).
+- Vizuál: tmavě fialové až modré pozadí (#1F0F36 → #0B1240), magenta #E000B5 / #AE0289 (tlačítko), modrá #4182E3, žlutá #FFCD35. Nadpisy Montserrat 800, text Roboto. Maskot je 3D kondom v brýlích.
