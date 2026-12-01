@@ -11,7 +11,6 @@ import { ContentImage } from "@/components/content-image";
 import { VideoEmbed } from "@/components/video-embed";
 import { BenefitList } from "@/components/benefit-list";
 import { FunFactTeaser } from "@/components/fun-facts";
-import { benefitList } from "@/lib/benefits";
 import { Em } from "@/components/em";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -50,10 +49,12 @@ export default async function ClassesPage() {
                 <span className="size-3 rounded-full" style={{ background: t.color }} />
                 <Link href={`/lekce/${t.slug}`} className="hover:underline">{t.name}</Link>
               </h2>
-              <p className={`mt-4 text-les/70 ${benefitList(t.benefits).length ? "" : "flex-1"}`}><Em text={t.description} /></p>
-              <BenefitList benefits={t.benefits} className="mt-5 flex-1 text-sm" />
+              <p className="mt-4 text-les/70"><Em text={t.description} /></p>
+              <BenefitList benefits={t.benefits} className="mt-5 text-sm" />
               <FunFactTeaser facts={t.funFacts} href={`/lekce/${t.slug}#vis-ze`} className="mt-5" />
               <VideoEmbed url={t.videoUrl} title={t.name} className="mt-5" />
+              {/* the cards in a row are as tall as the tallest – the space goes here, so the price line and links line up */}
+              <div className="flex-1" aria-hidden />
               <p className="mt-6 text-sm text-les/60">
                 {t.durationMin} min{!t.noCredits && ` · ${credits(t.creditCost)}`}
                 {t.dropInPrice !== null && ` · jednorázově ${formatPrice(t.dropInPrice)}`}
