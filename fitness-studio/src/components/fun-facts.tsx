@@ -35,7 +35,7 @@ export function FunFactTeaser({ facts, href, className = "" }: { facts: string; 
   const list = funFactList(facts);
   if (!list.length) return null;
   return (
-    <Link href={href} className={`group block rounded-2xl bg-krem/60 p-4 text-center text-sm text-les/80 hover:bg-krem ${className}`}>
+    <Link href={href} className={`group flex flex-col justify-center rounded-2xl bg-krem/60 p-4 text-center text-sm text-les/80 hover:bg-krem ${className}`}>
       <span className="eyebrow flex items-center justify-center gap-1.5 text-zeme">
         <Lightbulb className="size-4" aria-hidden /> Víš, že…?
       </span>
