@@ -12,7 +12,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { formatDay, formatShortDay, formatTime } from "@/lib/dates";
 import { formatPrice } from "@/lib/money";
 import { cardPayments } from "@/lib/payments";
-import { nbsp } from "@/lib/typography";
+import { Em } from "@/components/em";
 
 async function load(slug: string) {
   const services = await activeMassageServices(await getDb());
@@ -64,7 +64,7 @@ export default async function MassagePage({ params, searchParams }: PageProps<"/
             )}
           </p>
           {member && <p className="mt-3 text-sm text-zlato-light">Máš aktivní členství – platíš cenu pro členy.</p>}
-          {service.description && <p className="mt-6 max-w-2xl whitespace-pre-line text-papir/75">{nbsp(service.description)}</p>}
+          {service.description && <p className="mt-6 max-w-2xl whitespace-pre-line text-papir/75"><Em text={service.description} strongClassName="font-semibold text-papir" /></p>}
         </Container>
       </section>
 

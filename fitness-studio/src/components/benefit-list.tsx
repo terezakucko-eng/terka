@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
 import { benefitList } from "@/lib/benefits";
-import { nbsp } from "@/lib/typography";
+import { Em } from "@/components/em";
 
 /** "Co ti lekce dá": a lesson's benefits as a short checked list – nothing when the lesson has none. */
 export function BenefitList({ benefits, title, className = "" }: { benefits: string; title?: string; className?: string }) {
@@ -13,7 +13,7 @@ export function BenefitList({ benefits, title, className = "" }: { benefits: str
         {list.map((b) => (
           <li key={b} className="flex gap-2.5">
             <Check className="mt-[0.2em] size-[1.1em] shrink-0 text-zeme" aria-hidden />
-            <span>{nbsp(b)}</span>
+            <span><Em text={b} /></span>
           </li>
         ))}
       </ul>

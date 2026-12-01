@@ -6,9 +6,9 @@ import { Badge, ButtonLink, cx } from "@/components/ui";
 import type { Product } from "@/db/schema";
 import { credits, entries, formatPrice } from "@/lib/money";
 import { cardPayments } from "@/lib/payments";
-import { nbsp } from "@/lib/typography";
 import { STUDENT_CONFIRM } from "@/lib/student";
 import { placesLeftLabel } from "@/lib/price-list";
+import { Em } from "@/components/em";
 
 const weeks = (n: number) => (n === 1 ? "týden" : n < 5 ? `${n} týdny` : `${n} týdnů`);
 
@@ -118,7 +118,7 @@ export function ProductCard({
                       <h3 className="text-xl font-semibold">{p.name}</h3>
                       {p.highlight && <Badge tone="solid">Oblíbené</Badge>}
                     </div>
-                    <p className={cx("mt-2 text-sm", p.highlight ? "text-papir/70" : "text-les/60")}>{nbsp(p.description)}</p>
+                    <p className={cx("mt-2 text-sm", p.highlight ? "text-papir/70" : "text-les/60")}><Em text={p.description} strongClassName="font-semibold" /></p>
                     <p className={cx("mt-6 text-4xl font-light", p.highlight && "text-gold")}>
                       {formatPrice(p.price)}
                       {p.kind === "membership" && p.recurring && <span className="text-base"> / měsíc</span>}

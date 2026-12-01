@@ -11,6 +11,9 @@ import { sectionValues } from "@/content";
 import { SECTIONS, type SectionDef } from "@/content/definitions";
 import { requireAdmin } from "@/lib/auth";
 
+/** Sections whose texts show **bold** words on the web (Em). */
+const BOLD_SECTIONS = new Set(["homeCharacter", "homeTour", "homeSteps", "site", "classes", "popup", "popupNext", "promoBar", "promoBarNext"]);
+
 export default async function EditSection({ params }: PageProps<"/admin/obsah/[section]">) {
   await requireAdmin();
   const { section: id } = await params;
@@ -27,6 +30,11 @@ export default async function EditSection({ params }: PageProps<"/admin/obsah/[s
           <Link href={section.page} target="_blank" className="text-sm font-semibold text-zeme underline underline-offset-4">Zobrazit na webu ↗</Link>
         )}
       </AdminTitle>
+      {BOLD_SECTIONS.has(id) && (
+        <p className="mb-4 max-w-3xl rounded-xl bg-krem/50 p-3 text-xs text-les/70">
+          Tip: důležitá slova v textech zvýrazníš tučně hvězdičkami – <code>**takhle**</code> se na webu ukáže jako <strong>takhle</strong>.
+        </p>
+      )}
       <Card className="max-w-3xl">
         <ActionForm action={saveContentAction} className="space-y-6">
           <input type="hidden" name="section" value={id} />

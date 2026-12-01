@@ -3,7 +3,7 @@ import { eq, like, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { classTypes, content } from "@/db/schema";
 import { benefitList } from "@/lib/benefits";
-import { MAX_FUN_FACTS, funFactLines, funFactList } from "@/lib/fun-facts";
+import { MAX_FUN_FACTS, factTeaser, funFactLines, funFactList } from "@/lib/fun-facts";
 import { testDb } from "./helpers";
 
 let h: Awaited<ReturnType<typeof testDb>>;
@@ -163,3 +163,50 @@ describe("migration 0201: the texts edited by a native speaker", () => {
     }
   });
 });
+
+describe("migration 0204: Balanchine, said so it makes sense", () => {
+  it("tells the story of the dancer he sent to Pilates instead of the signing-in detail", async () => {
+    await h.db.update(classTypes).set({ funFacts: "" });
+    await run();
+    const file = (name: string) => readFileSync(`drizzle/${name}.sql`, "utf8").split("--> statement-breakpoint");
+    for (const name of ["0199_lesson_copy_polish", "0200_zdrave_telo_equipment", "0201_lesson_copy_fixes", "0204_fact_balanchine", "0204_fact_balanchine"])
+      for (const statement of file(name)) await h.db.execute(sql.raw(statement));
+    const [special] = await h.db.select().from(classTypes).where(eq(classTypes.slug, "reformer-special"));
+    expect(special.funFacts).not.toContain("nemusel zapisovat");
+    expect(special.funFacts).toContain("posílal k Pilatesovi i své tanečnice – třeba mladou Romanu Kryzanowskou se slabými kotníky");
+    expect(funFactList(special.funFacts)).toHaveLength(3);
+  });
+});
+
+describe("factTeaser", () => {
+  it("takes the first sentence, marks that more follows, cuts a long one at a word", () => {
+    expect(factTeaser("Zumba vznikla omylem. Mladý lektor zapomněl kazetu.")).toBe("Zumba vznikla omylem. …");
+    expect(factTeaser("Posilování pomáhá i hlavě.")).toBe("Posilování pomáhá i hlavě.");
+    expect(factTeaser("„Fyzická zdatnost je prvním předpokladem štěstí,“ napsal Joseph Pilates.")).toBe("„Fyzická zdatnost je prvním předpokladem štěstí,“ napsal Joseph Pilates.");
+    const long = factTeaser("Slovo ".repeat(40).trim() + ".");
+    expect(long.length).toBeLessThanOrEqual(141);
+    expect(long.endsWith("…")).toBe(true);
+  });
+});
+
+describe("migration 0205: dancing, memory and happiness", () => {
+  it("adds the dementia and silent-disco studies to Zumba, moves the calories to Toning", async () => {
+    await h.db.update(classTypes).set({ funFacts: "" });
+    await run();
+    const file = (name: string) => readFileSync(`drizzle/${name}.sql`, "utf8").split("--> statement-breakpoint");
+    for (const name of ["0199_lesson_copy_polish", "0200_zdrave_telo_equipment", "0201_lesson_copy_fixes", "0205_dance_memory_happiness", "0205_dance_memory_happiness"])
+      for (const statement of file(name)) await h.db.execute(sql.raw(statement));
+    const bySlug = async (slug: string) => funFactList((await h.db.select().from(classTypes).where(eq(classTypes.slug, slug)))[0].funFacts);
+    const zumba = await bySlug("zumba-fitness");
+    expect(zumba.map((f) => f.source)).toEqual([
+      "https://thenationalnews.com/lifestyle/wellbeing/guest-column-beto-perez-on-creating-zumba-and-the-importance-of-having-fun-1.10793",
+      "https://doi.org/10.1056/NEJMoa022252",
+      "https://doi.org/10.1016/j.evolhumbehav.2016.02.004",
+    ]);
+    expect(zumba[1].text).toContain("tanec byl jediný pohyb, který souvisel s výrazně nižším rizikem demence");
+    const toning = await bySlug("zumba-toning");
+    expect(toning).toHaveLength(3);
+    expect(toning[2].text).toContain("369 kcal");
+  });
+});
+

@@ -6,8 +6,9 @@ import { activeMassageServices } from "@/domain/massages";
 import { formatPrice } from "@/lib/money";
 import { activeClassTypes, activeProducts } from "@/lib/queries";
 import { real } from "@/lib/seo";
+import { stripEm } from "@/lib/em";
 
-const plain = (s: string) => s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+const plain = (s: string) => stripEm(s).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
 /** https://llmstxt.org – a plain summary of the studio for AI assistants. */
 export async function GET() {
