@@ -4,12 +4,12 @@ import { getDb } from "@/db";
 import { seatsLeft } from "@/domain/booking";
 import { dateKey } from "@/lib/dates";
 import { popupOver, popupSlot, weekdayIndex } from "@/lib/popup-seen";
-import { nbsp } from "@/lib/typography";
 import { isYes, sessionOf, spotsHint } from "@/lib/spots";
 import { inFinalStretch, upcomingDeadlines } from "@/lib/countdown";
 import { ContentImage } from "./content-image";
 import { Countdown } from "./countdown";
 import { PopupShell } from "./popup-shell";
+import { Em } from "@/components/em";
 
 
 /**
@@ -178,7 +178,7 @@ export async function Popup() {
           )}
           {!final && countdown && <div className="mb-5 pr-8">{countdown}</div>}
           <h2 className="pr-8 text-2xl font-semibold tracking-tight">{title}</h2>
-          {text && <p className="mt-3 whitespace-pre-line text-les/75">{nbsp(text)}</p>}
+          {text && <p className="mt-3 whitespace-pre-line text-les/75"><Em text={text} /></p>}
           {buttonRow}
         </div>
       )}

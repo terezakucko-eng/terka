@@ -1443,6 +1443,20 @@
       "when": 1796110151426,
       "tag": "0205_dance_memory_happiness",
       "breakpoints": true
+    },
+    {
+      "idx": 206,
+      "version": "7",
+      "when": 1796110799647,
+      "tag": "0206_bold_lesson_texts",
+      "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1796110823281,
+      "tag": "0207_bold_site_texts",
+      "breakpoints": true
     }
   ]
 }

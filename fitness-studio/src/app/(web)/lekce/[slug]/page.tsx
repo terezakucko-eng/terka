@@ -22,7 +22,8 @@ import { splitKeywords } from "@/lib/keywords";
 import { dateKey, formatShortDay } from "@/lib/dates";
 import { priceNoteOn, typeOn } from "@/lib/price-list";
 import { getSettings } from "@/lib/settings";
-import { nbsp } from "@/lib/typography";
+import { Em } from "@/components/em";
+import { stripEm } from "@/lib/em";
 
 const CITY = "Ostrava";
 /** "Individuální trénink" is one-to-one – everything else is a group class. */
@@ -42,7 +43,7 @@ export async function generateMetadata({ params }: PageProps<"/lekce/[slug]">): 
   const intro = `${t.name} v Ostravě – ${kindOf(t.name)} ve studiu ${site.name}.`;
   return {
     title: `${t.name} ${CITY}`,
-    description: `${intro} ${t.description.replace(/\s+/g, " ")}`.slice(0, 160),
+    description: `${intro} ${stripEm(t.description).replace(/\s+/g, " ")}`.slice(0, 160),
     keywords: splitKeywords(t.keywords),
     alternates: { canonical: `/lekce/${t.slug}` },
     // a prepared lesson stays out of search engines until it's switched on
@@ -82,7 +83,7 @@ export default async function LessonPage({ params }: PageProps<"/lekce/[slug]">)
                 "@id": `${url}#lekce`,
                 name: `${t.name} ${CITY}`,
                 serviceType: t.name,
-                description: t.description,
+                description: stripEm(t.description),
                 url,
                 areaServed: { "@type": "City", name: CITY },
                 provider: { "@id": `${site.url}/#studio` },
@@ -119,7 +120,7 @@ export default async function LessonPage({ params }: PageProps<"/lekce/[slug]">)
               <span className="size-4 shrink-0 rounded-full" style={{ background: t.color }} aria-hidden />
               {t.name}
             </h1>
-            <p className="mt-6 max-w-xl text-lg text-les/75">{nbsp(t.description)}</p>
+            <p className="mt-6 max-w-xl text-lg text-les/75"><Em text={t.description} /></p>
             <BenefitList benefits={t.benefits} title="Co ti lekce dá" className="mt-6 max-w-xl" />
             {funFactList(t.funFacts).length > 0 && (
               <a href="#vis-ze" className="mt-5 inline-flex items-center gap-2 rounded-full bg-krem/70 px-4 py-2 text-sm font-semibold text-zeme hover:bg-krem">

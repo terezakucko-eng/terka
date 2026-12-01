@@ -9,6 +9,7 @@ import { seatsLeft } from "@/domain/booking";
 import { isYes, sessionOf, spotsHint } from "@/lib/spots";
 import { inFinalStretch, upcomingDeadlines } from "@/lib/countdown";
 import { Countdown } from "./countdown";
+import { Em } from "@/components/em";
 
 /** Thin announcement bar above the menu, edited in Obsah webu → Akční lišta. */
 export async function PromoBar() {
@@ -40,7 +41,7 @@ export async function PromoBar() {
   return (
     <PromoBarShell id={id} festive={final}>
       <span className="inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5">
-        <span className="font-semibold">{text}</span>
+        <span className="font-semibold"><Em text={text} strongClassName="font-extrabold" /></span>
         {deadlines.length > 0 && <Countdown deadlines={deadlines} variant="bar" light={final} />}
         {left !== undefined && (
           <span className={left <= 4 ? `rounded-full px-2.5 py-0.5 text-xs font-bold ${final ? "bg-papir text-chyba" : "bg-chyba text-white"}` : "text-xs font-semibold"}>

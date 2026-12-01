@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Lightbulb, RefreshCw } from "lucide-react";
-import { nbsp } from "@/lib/typography";
+import { Em } from "@/components/em";
 
 export type LessonFact = { text: string; source: string | null; lesson: string; slug: string };
 
@@ -21,7 +21,7 @@ export function FactOfTheDay({ facts, start }: { facts: LessonFact[]; start: num
         <Lightbulb className="size-5" aria-hidden /> Víš, že…?
       </p>
       <p className="mt-4 text-xl leading-relaxed text-les sm:text-2xl sm:leading-relaxed" aria-live="polite">
-        {nbsp(f.text)}
+        <Em text={f.text} strongClassName="font-semibold" />
       </p>
       <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
         <Link href={`/lekce/${f.slug}#vis-ze`} className="eyebrow inline-flex items-center gap-2 text-zeme underline underline-offset-4 hover:text-les">

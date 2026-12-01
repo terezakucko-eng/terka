@@ -26,6 +26,7 @@ import { ReviewRating, Stars } from "@/components/stars";
 import { ExternalRating } from "@/components/external-rating";
 import { AutoplayVideo } from "@/components/autoplay-video";
 import { HeroSlides } from "@/components/hero-slides";
+import { Em } from "@/components/em";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
@@ -105,7 +106,7 @@ export default async function Home() {
           <div className="mt-6 flex flex-col justify-between gap-6 md:flex-row md:items-end">
             <div>
               <h2 className="text-5xl font-semibold tracking-tight sm:text-7xl">{c("homeCharacter.headline")}</h2>
-              <p className="mt-5 max-w-2xl text-lg text-les/70 empty:hidden">{c("homeCharacter.lead")}</p>
+              <p className="mt-5 max-w-2xl text-lg text-les/70 empty:hidden"><Em text={c("homeCharacter.lead")} /></p>
             </div>
             <p className="eyebrow empty:hidden max-w-xs whitespace-pre-line leading-7 text-les/70">{c("homeCharacter.side")}</p>
           </div>
@@ -166,7 +167,7 @@ export default async function Home() {
             ))}
           </div>
           <p className="mt-14 max-w-2xl text-xl leading-relaxed text-les/85 empty:hidden sm:text-2xl sm:leading-relaxed">
-            {c("site.claim")}
+            <Em text={c("site.claim")} />
           </p>
         </Container>
       </section>
@@ -178,7 +179,7 @@ export default async function Home() {
             <div className="max-w-xl">
               <Eyebrow className="text-zeme">{c("homeTour.eyebrow")}</Eyebrow>
               <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">{c("homeTour.title")}</h2>
-              <p className="mt-5 text-lg text-les/70 empty:hidden">{c("homeTour.text")}</p>
+              <p className="mt-5 text-lg text-les/70 empty:hidden"><Em text={c("homeTour.text")} /></p>
               <div className="mt-8">
                 <ButtonLink href="/rozvrh" variant="gold">{c("homeTour.cta")}</ButtonLink>
               </div>
@@ -205,7 +206,7 @@ export default async function Home() {
               <li key={i} className="border-t border-zlato/30 pt-6">
                 <span className="text-gold text-5xl font-light">0{i + 1}</span>
                 <h3 className="mt-4 text-xl font-semibold">{s.title}</h3>
-                <p className="mt-2 text-papir/70">{s.text}</p>
+                <p className="mt-2 text-papir/70"><Em text={s.text} strongClassName="font-semibold text-papir" /></p>
               </li>
             ))}
           </ol>

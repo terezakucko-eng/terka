@@ -8,11 +8,11 @@ import { activeClassTypes, activeProducts } from "@/lib/queries";
 import { typeOn } from "@/lib/price-list";
 import { getContent } from "@/content";
 import { ContentImage } from "@/components/content-image";
-import { nbsp } from "@/lib/typography";
 import { VideoEmbed } from "@/components/video-embed";
 import { BenefitList } from "@/components/benefit-list";
 import { FunFactTeaser } from "@/components/fun-facts";
 import { benefitList } from "@/lib/benefits";
+import { Em } from "@/components/em";
 
 export async function generateMetadata(): Promise<Metadata> {
   const names = (await activeClassTypes(await getDb())).map((t) => t.name);
@@ -33,7 +33,7 @@ export default async function ClassesPage() {
   return (
     <>
       <PageHeader eyebrow={c("classes.eyebrow")} title={c("classes.title")}>
-        {c("classes.intro")}
+        <Em text={c("classes.intro")} />
       </PageHeader>
       <Container className="py-12">
         <div className="grid gap-px overflow-hidden rounded-2xl border border-linka/60 bg-linka/60 md:grid-cols-2 md:[&>*:last-child:nth-child(odd)]:col-span-2">
@@ -50,7 +50,7 @@ export default async function ClassesPage() {
                 <span className="size-3 rounded-full" style={{ background: t.color }} />
                 <Link href={`/lekce/${t.slug}`} className="hover:underline">{t.name}</Link>
               </h2>
-              <p className={`mt-4 text-les/70 ${benefitList(t.benefits).length ? "" : "flex-1"}`}>{nbsp(t.description)}</p>
+              <p className={`mt-4 text-les/70 ${benefitList(t.benefits).length ? "" : "flex-1"}`}><Em text={t.description} /></p>
               <BenefitList benefits={t.benefits} className="mt-5 flex-1 text-sm" />
               <FunFactTeaser facts={t.funFacts} href={`/lekce/${t.slug}#vis-ze`} className="mt-5" />
               <VideoEmbed url={t.videoUrl} title={t.name} className="mt-5" />
