@@ -26,7 +26,8 @@ describe("migration 0181: countdown to the end of the Membership 2027 offer", ()
     expect(v).toMatchObject({
       "promoBar.linkLabel": "Chci členství",
       "promoBar.linkUrl": "/cenik?rok=2027",
-      "promoBar.until": "2026-12-31",
+      // 0202: the membership bar ended on 30 Nov after all
+      "promoBar.until": "2026-11-30",
     });
     const bar = parseCountdown(v["promoBar.countdown"]);
     expect(bar[0]).toEqual({ at: pragueLocalToDate("2026-12-01T00:00").getTime(), label: "🎅 Fitness Ježíšek už jen" });

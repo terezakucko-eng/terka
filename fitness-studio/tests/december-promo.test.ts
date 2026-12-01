@@ -138,3 +138,25 @@ describe("migrations 0194, 0195, 0198: Barre + Brunch & Reformer Special take tu
     expect(closedBars(undefined)).toEqual([]);
   });
 });
+
+describe("migration 0202: the membership bar and pop-up end on 30 Nov", () => {
+  it("from 1 Dec only the combo shows, in the bar and the pop-up, every day", async () => {
+    await live();
+    await run();
+    for (let i = 0; i < 2; i++)
+      for (const statement of readFileSync("drizzle/0202_membership_promo_off.sql", "utf8").split("--> statement-breakpoint")) await h.db.execute(sql.raw(statement));
+    expect([await get("promoBar.until"), await get("popup.until"), await get("promoBarNext.from")]).toEqual(["2026-11-30", "2026-11-30", "2026-12-01"]);
+    const pop = { title: await get("popupNext.title"), from: await get("popupNext.from"), alternate: await get("popupNext.alternate"), until: await get("popupNext.until") };
+    const popCur = { title: await get("popup.title"), until: await get("popup.until") };
+    const bar = { text: await get("promoBarNext.text"), from: await get("promoBarNext.from"), alternate: await get("promoBarNext.alternate"), until: await get("promoBarNext.until") };
+    const barCur = { text: await get("promoBar.text"), until: await get("promoBar.until") };
+    for (const d of days("2026-12-01", 60)) {
+      expect(popupSlot(pop, d, popCur), d).toBe("popupNext");
+      expect(barSlot(bar, d, barCur), d).toBe("promoBarNext");
+    }
+    // the membership texts themselves stay in Obsah webu (just ended), nothing else changes
+    expect(await get("promoBar.text")).toContain("4× Reformer");
+    expect(await get("popupNext.title")).toBe("Dvě akce, na které se budeš těšit ✨");
+  });
+});
+
