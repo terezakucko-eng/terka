@@ -14,7 +14,10 @@ import { Values } from "@/components/values";
 import { getCurrentUser } from "@/lib/auth";
 import { formatDate, formatShortDay } from "@/lib/dates";
 import { formatPrice } from "@/lib/money";
-import { activeProducts, listSessions, publishedAnnouncements } from "@/lib/queries";
+import { activeClassTypes, activeProducts, listSessions, publishedAnnouncements } from "@/lib/queries";
+import { FactOfTheDay, type LessonFact } from "@/components/fact-of-the-day";
+import { funFactList } from "@/lib/fun-facts";
+import { dateKey } from "@/lib/dates";
 import { nbsp } from "@/lib/typography";
 import { approvedReviews, reviewStats, reviewsLabel } from "@/domain/reviews";
 import { opensFor, viewerWindows } from "@/domain/booking";
@@ -29,7 +32,7 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 export default async function Home() {
   const db = await getDb();
   const now = new Date();
-  const [user, c, upcoming, news, productList, topReviews, stats] = await Promise.all([
+  const [user, c, upcoming, news, productList, topReviews, stats, lessons] = await Promise.all([
     getCurrentUser(),
     getContent(),
     listSessions(db, now, new Date(now.getTime() + 14 * 86_400_000), { includeCancelled: false }),
@@ -37,7 +40,12 @@ export default async function Home() {
     activeProducts(db),
     approvedReviews(db, 3),
     reviewStats(db),
+    activeClassTypes(db),
   ]);
+  // „Víš, že…?“ – every lesson's facts; a different one each day (the same for everyone that day), more on a tap
+  const facts: LessonFact[] = lessons.flatMap((t) => funFactList(t.funFacts).map((f) => ({ ...f, lesson: t.name, slug: t.slug })));
+  const today = dateKey(now);
+  const factStart = facts.length ? (Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)) / 86_400_000) % facts.length : 0;
   const cfg = await getSettings(db);
   const windows = await viewerWindows(db, cfg, user?.id ?? null, now);
   const opens = (s: { startsAt: Date; classTypeId: string }) => opensFor(s, windows.forSession(s), cfg, now);
@@ -128,6 +136,15 @@ export default async function Home() {
           </div>
         </Container>
       </section>
+
+      {/* VÍŠ, ŽE…? – zajímavosti o lekcích, ať nezůstanou schované na stránkách lekcí */}
+      {facts.length > 0 && (
+        <section className="bg-forest">
+          <Container className="py-16 sm:py-20">
+            <FactOfTheDay facts={facts} start={factStart} />
+          </Container>
+        </section>
+      )}
 
       {/* GALERIE – čtyři fotky jako čtyři pilíře */}
       <section>

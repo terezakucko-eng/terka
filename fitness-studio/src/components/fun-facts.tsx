@@ -1,5 +1,7 @@
 import { Lightbulb } from "lucide-react";
-import { funFactList } from "@/lib/fun-facts";
+import Link from "next/link";
+import { czPlural } from "@/lib/countdown";
+import { factTeaser, funFactList } from "@/lib/fun-facts";
 import { nbsp } from "@/lib/typography";
 
 /** „Víš, že…?“ – a few facts about the lesson (studies, the founders' stories), each with its source; nothing when none. */
@@ -8,7 +10,7 @@ export function FunFacts({ facts, className = "" }: { facts: string; className?:
   if (!list.length) return null;
   return (
     <section aria-labelledby="vis-ze" className={className}>
-      <h2 id="vis-ze" className="flex items-center gap-2.5 text-2xl font-semibold">
+      <h2 id="vis-ze" className="flex scroll-mt-24 items-center gap-2.5 text-2xl font-semibold">
         <Lightbulb className="size-6 text-zeme" aria-hidden /> Víš, že…?
       </h2>
       {/* on a phone the cards slide sideways (the next one peeks in), from a tablet up they sit side by side */}
@@ -27,3 +29,21 @@ export function FunFacts({ facts, className = "" }: { facts: string; className?:
     </section>
   );
 }
+
+/** A peek at the first fact under a lesson's text – the rest is on the lesson page, a tap away. */
+export function FunFactTeaser({ facts, href, className = "" }: { facts: string; href: string; className?: string }) {
+  const list = funFactList(facts);
+  if (!list.length) return null;
+  return (
+    <Link href={href} className={`group block rounded-2xl bg-krem/60 p-4 text-sm text-les/80 hover:bg-krem ${className}`}>
+      <span className="eyebrow flex items-center gap-1.5 text-zeme">
+        <Lightbulb className="size-4" aria-hidden /> Víš, že…?
+      </span>
+      <span className="mt-2 block">{nbsp(factTeaser(list[0].text))}</span>
+      <span className="mt-2 block font-semibold text-zeme group-hover:underline">
+        {list.length > 1 ? `${list.length} ${czPlural(list.length, ["zajímavost", "zajímavosti", "zajímavostí"])} o lekci →` : "Číst dál →"}
+      </span>
+    </Link>
+  );
+}
+

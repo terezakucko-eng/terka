@@ -26,3 +26,14 @@ export function funFactLines(text: string | null | undefined): string[] {
 
 /** A lesson's facts to show, each with its source when there is one. */
 export const funFactList = (text: string | null | undefined): FunFact[] => funFactLines(text).map(parse);
+
+/**
+ * The first sentence of a fact – a teaser that makes you want to read on (lesson cards). Ends with "…" when the
+ * fact goes on; a sentence longer than `max` is cut at a word.
+ */
+export function factTeaser(text: string, max = 140): string {
+  const first = text.match(/^.+?[.!?…“”](?=\s+[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ„"(])/u)?.[0] ?? text;
+  if (first.length <= max) return first.length < text.length ? `${first} …` : first;
+  return `${first.slice(0, max).replace(/\s+\S*$/, "")}…`;
+}
+

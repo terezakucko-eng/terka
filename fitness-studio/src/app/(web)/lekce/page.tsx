@@ -11,6 +11,7 @@ import { ContentImage } from "@/components/content-image";
 import { nbsp } from "@/lib/typography";
 import { VideoEmbed } from "@/components/video-embed";
 import { BenefitList } from "@/components/benefit-list";
+import { FunFactTeaser } from "@/components/fun-facts";
 import { benefitList } from "@/lib/benefits";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -51,6 +52,7 @@ export default async function ClassesPage() {
               </h2>
               <p className={`mt-4 text-les/70 ${benefitList(t.benefits).length ? "" : "flex-1"}`}>{nbsp(t.description)}</p>
               <BenefitList benefits={t.benefits} className="mt-5 flex-1 text-sm" />
+              <FunFactTeaser facts={t.funFacts} href={`/lekce/${t.slug}#vis-ze`} className="mt-5" />
               <VideoEmbed url={t.videoUrl} title={t.name} className="mt-5" />
               <p className="mt-6 text-sm text-les/60">
                 {t.durationMin} min{!t.noCredits && ` · ${credits(t.creditCost)}`}
