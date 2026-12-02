@@ -38,7 +38,7 @@ Jak dělat fotky pro počítač (doplňková sada vedle mobilní):
 - Nahrávat v plném rozměru, CDN nezvětšuje. Menší soubor je v galerii měkký.
 
 ### Obojí
-- AI fotky: vodoznak „AI“ v pusince v rohu jen tam, kde je člověk. Bez člověka bez vodoznaku, jen „AI“ v názvu souboru.
+- AI fotky: vodoznak „AI“ v pusince jen tam, kde je člověk, a **vždy v pravém dolním rohu** ve všech formátech, i v IG story (Tereza, 2. 12. 2026). Bez člověka bez vodoznaku, jen „AI“ v názvu souboru.
 
 ## Bannery na HP ruzovyslon.cz – zamčená mřížka (počítač 1350 × 480)
 
@@ -77,3 +77,9 @@ Ke každé kampani (bannery na HP) rovnou udělat i tyhle dva formáty, bez ptan
 - AI obrázky s člověkem: jen jemný nápis „AI“ v rohu, **bez pusinky** (pusinka patří Růžovému slonovi). Skutečné fotky z fotobanky štítek „AI“ nemají.
 - Bannery na úvodní stránku: desktop 1350 × 480, mobil 599 × 767, CZ a SK (na SK hranice v eurech).
 - Vizuál: tmavě fialové až modré pozadí (#1F0F36 → #0B1240), magenta #E000B5 / #AE0289 (tlačítko), modrá #4182E3, žlutá #FFCD35. Nadpisy Montserrat 800, text Roboto. Maskot je 3D kondom v brýlích.
+
+## Heureka – boční bannery (branding 330 × 1000)
+
+- Hlavní sdělení (logo, nadpis, sleva, produkty, tlačítko) jen v bezpečné zóně 160 × 800 nahoře u vnitřní hrany, tj. u obsahu stránky: levý banner (1) x 170–330, pravý banner (2) x 0–160. Zbytek je jen pozadí a dekorace, která se smí oříznout (Tereza, 2. 12. 2026: na obrazovce 1910 px je vidět jen ~177 px u obsahu, širší obsah se usekl).
+- Max. 150 kB na kus. Rozložení = layout 160 × 800 posunutý do vnitřního sloupce.
+- Kontakt na Heurece: Jarda (Jaroslav Píbil, Senior Key Account Manager), stahuje si bannery a zadává je do Jiry.
