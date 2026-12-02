@@ -70,7 +70,7 @@ Jak dělat fotky pro počítač (doplňková sada vedle mobilní):
 
 Ke každé kampani (bannery na HP) rovnou udělat i tyhle dva formáty, bez ptaní. Na Disk do složek „Firmy.cz“ a „Google Firmy“ v kořeni kampaně.
 - **Firmy.cz: 900 × 600 px, jen CZ.** Bez textu a bez loga, jen scéna/produkt a pusinka se slevou nebo cenou. Název `<kampan>-firmy-cz-900x600.png`. Vzor: `povanoce_CZ_900x600` (2025), Vánoce a advent 2026.
-- **Google Firmy (titulní fotka profilu): 1080 × 608 px, CZ a SK** (`google_cover_ruzovyslon_<kampan>_CZ|SK.png`). Rozložení podle dřívějších obálek: vlevo nadtitulek, nadpis ve 2–3 řádcích, pusinka se slevou, „Akce platí do …“ a www.ruzovyslon.cz / .sk; vpravo scéna nebo produkt, vpravo dole pusinka s „S“. Datum platnosti nevymýšlet: když ho nemám, zeptat se Terezy.
+- **Google Firmy (titulní fotka profilu): 1080 × 608 px, úplně bez textu**, jedna verze pro CZ i SK (`google_cover_ruzovyslon_<kampan>.png`). Jen scéna nebo produkt na střed. Žádný nadpis, sleva, cena, pusinka se slevou, datum, www ani logo. Důvod jsou pravidla Google (ověřeno 2. 12. 2026): profil firmy nesmí obsahovat časově omezené akce, ceny ani výzvy k akci, jinak fotku neschválí. Fotka má „represent reality“, nejbezpečnější je skutečná fotka prodejny nebo produktů. Akce s datem patří do příspěvku „Nabídka“, ten ale u erotického zboží nemusí projít („do not include content about the products“).
 
 ## Kondomshop (kondomshop.cz, kondomshop.sk)
 
