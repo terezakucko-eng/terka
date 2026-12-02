@@ -39,3 +39,41 @@ Jak dělat fotky pro počítač (doplňková sada vedle mobilní):
 
 ### Obojí
 - AI fotky: vodoznak „AI“ v pusince v rohu jen tam, kde je člověk. Bez člověka bez vodoznaku, jen „AI“ v názvu souboru.
+
+## Bannery na HP ruzovyslon.cz – zamčená mřížka (počítač 1350 × 480)
+
+**Text i tlačítko jsou na všech bannerech na stejném místě**, aby v posuvníku nic neskákalo (Tereza, 1. 12. 2026, vzor je adventní banner). Měřeno v hotovém obrázku, všechno od x 48:
+
+| Prvek | Písmo | Poloha |
+|---|---|---|
+| Nadtitulek | Roboto 500, verzálky, 25 px, prostrkání 0,23 em | horní hrana písmen y 53, účaří y 70 |
+| Nadpis (2 řádky) | Inter Tight 800, 62 px, řádkování 67 px | horní hrana y 98, účaří y 145 a 212 |
+| Podnadpis | Roboto 400, 24 px, řádkování ~31 px | účaří 1. řádku y 268 |
+| Tlačítko (CTA) | 24 px, vnitřní okraj 40 px | y 370–432 (výška 62) → 48 px od levého i spodního okraje |
+
+**Mobil (599 × 767), vše na střed (x 299,5), vzor adventní banner:**
+
+| Prvek | Písmo | Poloha |
+|---|---|---|
+| Nadtitulek | Roboto 500, verzálky, 25 px, prostrkání 0,23 em | horní hrana y 53, účaří y 70 |
+| Nadpis | Inter Tight 800, 58 px, řádkování 59 px | účaří y 138, 197 (3. řádek 256) |
+| Podnadpis | Roboto 400, 24 px, řádkování 31 px | účaří 56 px pod posledním řádkem nadpisu (u 2 řádků y 253) |
+| Tlačítko (CTA) | 22 px, vnitřní okraj 42 px, výška 66 | y 650–716, nad tečkami posuvníku (ty jsou na y ~730–756) |
+
+- Ilustrace a produkty končí nejpozději ~14 px nad tlačítkem (dno scény y ≤ 636).
+- Dlouhý nadpis se láme na víc řádků, nezmenšuje se (Vánoce 2026 mají na mobilu 3 řádky). Zmenšit se smí jen jazyk, kterému nestačí ani to (BG).
+- Banner bez nadtitulku nebo podnadpisu nechá místo prázdné, ostatní se neposouvá. Delší jazyk se zmenší (do max. šířky), horní hrana nadpisu zůstává.
+- Kontrola: změřit účaří ve výsledném PNG a porovnat s adventem (odchylka max. 1–2 px).
+- Barva CTA: podle visualbooku primární růžová #DC004E s bílým textem. Výjimka: vánoční kampaň 2026 má bílé CTA (rozhodnutí Terezy).
+
+## Firmy.cz a Google Firmy – ke každé kampani VŽDY (Tereza, 2. 12. 2026)
+
+Ke každé kampani (bannery na HP) rovnou udělat i tyhle dva formáty, bez ptaní. Na Disk do složek „Firmy.cz“ a „Google Firmy“ v kořeni kampaně.
+- **Firmy.cz: 900 × 600 px, jen CZ.** Bez textu a bez loga, jen scéna/produkt a pusinka se slevou nebo cenou. Název `<kampan>-firmy-cz-900x600.png`. Vzor: `povanoce_CZ_900x600` (2025), Vánoce a advent 2026.
+- **Google Firmy (titulní fotka profilu): 1080 × 608 px, CZ a SK** (`google_cover_ruzovyslon_<kampan>_CZ|SK.png`). Rozložení podle dřívějších obálek: vlevo nadtitulek, nadpis ve 2–3 řádcích, pusinka se slevou, „Akce platí do …“ a www.ruzovyslon.cz / .sk; vpravo scéna nebo produkt, vpravo dole pusinka s „S“. Datum platnosti nevymýšlet: když ho nemám, zeptat se Terezy.
+
+## Kondomshop (kondomshop.cz, kondomshop.sk)
+
+- AI obrázky s člověkem: jen jemný nápis „AI“ v rohu, **bez pusinky** (pusinka patří Růžovému slonovi). Skutečné fotky z fotobanky štítek „AI“ nemají.
+- Bannery na úvodní stránku: desktop 1350 × 480, mobil 599 × 767, CZ a SK (na SK hranice v eurech).
+- Vizuál: tmavě fialové až modré pozadí (#1F0F36 → #0B1240), magenta #E000B5 / #AE0289 (tlačítko), modrá #4182E3, žlutá #FFCD35. Nadpisy Montserrat 800, text Roboto. Maskot je 3D kondom v brýlích.
