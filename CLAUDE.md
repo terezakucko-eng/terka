@@ -83,3 +83,7 @@ Ke každé kampani (bannery na HP) rovnou udělat i tyhle dva formáty, bez ptan
 - Hlavní sdělení (logo, nadpis, sleva, produkty, tlačítko) jen v bezpečné zóně 160 × 800 nahoře u vnitřní hrany, tj. u obsahu stránky: levý banner (1) x 170–330, pravý banner (2) x 0–160. Zbytek je jen pozadí a dekorace, která se smí oříznout (Tereza, 2. 12. 2026: na obrazovce 1910 px je vidět jen ~177 px u obsahu, širší obsah se usekl).
 - Max. 150 kB na kus. Rozložení = layout 160 × 800 posunutý do vnitřního sloupce.
 - Kontakt na Heurece: Jarda (Jaroslav Píbil, Senior Key Account Manager), stahuje si bannery a zadává je do Jiry.
+
+## Basecamp
+
+- Do Basecampu nikdy nedávat přílohy (zabírají místo), jen odkaz na složku nebo soubor na Disku (Tereza, 2. 12. 2026). Před vložením odkazu ověřit, že označení lidé mají ke složce přístup.
