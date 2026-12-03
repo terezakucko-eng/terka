@@ -56,7 +56,7 @@ export function TemplateModal({ template, isNew, lists, teams, onSave, onClose }
       <form className="space-y-5" onSubmit={(e) => (e.preventDefault(), void save())}>
         <div className="grid gap-3 sm:grid-cols-[1fr_11rem]">
           <Field label="Název" required>
-            <input className={inputClass} value={t.name} onChange={(e) => set('name', e.target.value)} placeholder="např. Newsletter CZ" autoFocus={isNew} />
+            <input className={inputClass} value={t.name} onChange={(e) => set('name', e.target.value)} placeholder="např. Newsletter CZ + SK" autoFocus={isNew} />
           </Field>
           <Field label="Tým" hint="Seskupí šablony ve formuláři.">
             <input className={inputClass} value={t.team} onChange={(e) => set('team', e.target.value)} placeholder="CRM, Sociální sítě…" list="sablona-tymy-editor" />

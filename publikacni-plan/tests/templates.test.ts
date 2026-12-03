@@ -64,6 +64,15 @@ describe('templates', () => {
     expect(new Set(DEFAULT_TEMPLATES.map((t) => t.id)).size).toBe(DEFAULT_TEMPLATES.length)
   })
 
+  it('default presets follow how the team sends: CZ + SK together, abroad separately, one IG profile', () => {
+    const countries = (id: string) => DEFAULT_TEMPLATES.find((t) => t.id === id)?.domains.map((d) => d.replace('Růžový Slon ', '')).join(' ')
+    for (const channel of ['newsletter', 'sms']) {
+      expect(countries(`${channel}-cz-sk`)).toBe('CZ SK')
+      expect(countries(`${channel}-zahranici`)).toBe('HU RO SI HR BG')
+    }
+    for (const t of DEFAULT_TEMPLATES.filter((x) => x.team === 'Sociální sítě')) expect(countries(t.id), t.name).toBe('CZ SK')
+  })
+
   it('works without browser storage', () => {
     rememberTemplate('n')
     expect([null, 'n']).toContain(rememberedTemplateId())

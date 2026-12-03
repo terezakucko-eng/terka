@@ -115,16 +115,22 @@ const RS = (...countries: string[]) => countries.map((c) => `Růžový Slon ${c}
 const preset = (id: string, team: string, name: string, channel: string, domains: string[], days = 1): Template =>
   ({ id, team, name, channels: [channel], domains, stores: [], days, description: '' })
 
-// Výchozí šablony: nejčastější zadání v kalendáři 2025–2026 (newsletter a IG pro CZ na jeden den,
-// banner na úvodní stránce pro všechny země na týden). Tým si je upraví v Nastavení.
+const HOME = ['CZ', 'SK']
+const ABROAD = ['HU', 'RO', 'SI', 'HR', 'BG']
+
+// Výchozí šablony podle toho, jak tým publikuje: newsletter a SMS jdou zvlášť na CZ + SK a zvlášť
+// na zahraničí, Instagram je jeden profil pro CZ i SK, banner na úvodní stránce platí pro všechny
+// země na týden. Tým si je upraví v Nastavení.
 export const DEFAULT_TEMPLATES: Template[] = [
-  preset('newsletter-cz', 'CRM', 'Newsletter CZ', 'Newsletter', RS('CZ')),
-  preset('sms-cz-sk', 'CRM', 'SMS CZ + SK', 'SMS', RS('CZ', 'SK')),
-  preset('ig-post', 'Sociální sítě', 'IG post', 'IG - post', RS('CZ')),
-  preset('ig-reels', 'Sociální sítě', 'IG reels', 'IG - reels', RS('CZ', 'SK')),
-  preset('ig-stories', 'Sociální sítě', 'IG stories', 'IG - stories', RS('CZ')),
-  preset('ig-influenceri', 'Sociální sítě', 'Influenceři', 'IG - Influenceři', RS('CZ')),
-  preset('hp-banner', 'Web', 'HP banner – všechny země', 'HP Banner', RS('CZ', 'SK', 'HU', 'RO', 'SI', 'HR', 'BG'), 7),
+  preset('newsletter-cz-sk', 'CRM', 'Newsletter CZ + SK', 'Newsletter', RS(...HOME)),
+  preset('newsletter-zahranici', 'CRM', 'Newsletter zahraničí', 'Newsletter', RS(...ABROAD)),
+  preset('sms-cz-sk', 'CRM', 'SMS CZ + SK', 'SMS', RS(...HOME)),
+  preset('sms-zahranici', 'CRM', 'SMS zahraničí', 'SMS', RS(...ABROAD)),
+  preset('ig-post', 'Sociální sítě', 'IG post', 'IG - post', RS(...HOME)),
+  preset('ig-reels', 'Sociální sítě', 'IG reels', 'IG - reels', RS(...HOME)),
+  preset('ig-stories', 'Sociální sítě', 'IG stories', 'IG - stories', RS(...HOME)),
+  preset('ig-influenceri', 'Sociální sítě', 'Influenceři', 'IG - Influenceři', RS(...HOME)),
+  preset('hp-banner', 'Web', 'HP banner – všechny země', 'HP Banner', RS(...HOME, ...ABROAD), 7),
   preset('magazin', 'Obsah', 'Článek v magazínu', 'Magazín - články', RS('CZ')),
 ]
 

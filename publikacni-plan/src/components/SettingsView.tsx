@@ -121,6 +121,7 @@ export function SettingsView({ lists, templates, akce, person, year }: { lists: 
   })
 
   const restoreTemplates = () => run('Obnovení šablon', async () => {
+    if (templates.length > 0 && !(await ask('Nahradit všechny šablony výchozí sadou? Vlastní šablony a úpravy týmu se smažou.', { ok: 'Nahradit', danger: true }))) return
     await saveTemplates(DEFAULT_TEMPLATES)
     toast('Výchozí šablony obnoveny')
   })
@@ -187,7 +188,7 @@ export function SettingsView({ lists, templates, akce, person, year }: { lists: 
             {templates.length === 0 && <p className="text-sm text-muted">Žádné šablony. Přidej vlastní, nebo obnov výchozí sadu.</p>}
             <div className="flex flex-wrap gap-2">
               <Button variant="primary" onClick={() => setEditing({ template: blankTemplate(), isNew: true, key: Date.now() })}><Plus className="size-4" /> Nová šablona</Button>
-              {templates.length === 0 && <Button onClick={restoreTemplates} disabled={!!busy}>Obnovit výchozí šablony</Button>}
+              <Button onClick={restoreTemplates} disabled={!!busy}>Obnovit výchozí šablony</Button>
             </div>
           </div>
         </Card>
