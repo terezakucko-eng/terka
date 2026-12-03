@@ -9,8 +9,12 @@ rs-publikacni-plan.netlify.app.
 - **Seznam**: totéž jako tabulka po měsících, s exportem pro Excel.
 - **Prodejny**: publikaci i akci jde přiřadit ke kamenným prodejnám Růžového slona; filtr v levém
   panelu a v ročním přehledu řádky po prodejnách.
-- **Nastavení**: seznamy domén, kanálů, prodejen a typů akcí, významné dny na další rok, import ze
-  staré appky a záloha.
+- **Šablony publikací**: co který tým zadává pořád stejně (kanály, domény, prodejny, délka). V nové
+  publikaci se vyberou jedním kliknutím, appka si u každého pamatuje naposledy použitou (v prohlížeči)
+  a rovnou ji předvyplní. Šablony jsou společné pro tým (`plan_settings/templates`), spravují se
+  v Nastavení nebo se uloží přímo z formuláře publikace.
+- **Nastavení**: seznamy domén, kanálů, prodejen a typů akcí, šablony publikací, významné dny na
+  další rok, import ze staré appky a záloha.
 
 Filtry (značka, země, kanál, hledání) i otevřený záznam jsou v adrese stránky, takže jde poslat
 odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publikaci.

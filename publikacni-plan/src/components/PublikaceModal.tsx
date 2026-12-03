@@ -1,12 +1,14 @@
-import { Copy, Link2, Trash2 } from 'lucide-react'
+import { BookmarkPlus, Copy, Link2, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { isDemo } from '../config'
-import { deletePublikace, savePublikace } from '../data/store'
+import { deletePublikace, savePublikace, saveTemplates } from '../data/store'
+import { hue } from '../lib/colors'
 import { formatRange, overlaps, yearOf } from '../lib/dates'
 import { personLine } from '../lib/format'
-import { type Akce, type Links, LINK_LABELS, type Lists, type Person, type PublikaceInput, statusOf } from '../lib/model'
+import { type Akce, type Links, LINK_LABELS, type Lists, type Person, type PublikaceInput, statusOf, type Template, uniq } from '../lib/model'
+import { applyTemplate, clearTemplate, groupByTeam, rememberTemplate, templateFromDraft, templateSummary } from '../lib/templates'
 import { ChannelPicker, DomainPicker, StorePicker } from './pickers'
-import { Button, Field, inputClass, Sheet, StatusPill, useConfirm, useToast } from './ui'
+import { Button, Chip, Field, inputClass, Sheet, StatusPill, useConfirm, useToast } from './ui'
 
 export interface PublikaceDraft extends PublikaceInput {
   id: string | null
@@ -27,6 +29,9 @@ function toInput(d: PublikaceDraft): PublikaceInput {
 interface Props {
   draft: PublikaceDraft
   lists: Lists
+  templates: Template[]
+  /** The preset the new form was opened with. */
+  templateId?: string | null
   akce: Akce[]
   person: Person
   today: string
@@ -35,8 +40,10 @@ interface Props {
   onOpenAkce: (id: string) => void
 }
 
-export function PublikaceModal({ draft, lists, akce, person, today, onClose, onDuplicate, onOpenAkce }: Props) {
+export function PublikaceModal({ draft, lists, templates, templateId = null, akce, person, today, onClose, onDuplicate, onOpenAkce }: Props) {
   const [d, setD] = useState<PublikaceDraft>(draft)
+  const [picked, setPicked] = useState<string | null>(templateId)
+  const [saveAs, setSaveAs] = useState<{ name: string; team: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const toast = useToast()
@@ -74,6 +81,37 @@ export function PublikaceModal({ draft, lists, akce, person, today, onClose, onD
     } catch (e) {
       setError(`Uložení se nepovedlo: ${(e as Error).message}`)
       setSaving(false)
+    }
+  }
+
+  const current = templates.find((t) => t.id === picked)
+
+  /** Picking the active preset again switches it off. */
+  const pick = (t: Template) => {
+    const next = t.id === picked ? null : t
+    setD((x) => (next ? applyTemplate(x, next, 'replace', current) : clearTemplate(x, current)))
+    setPicked(next?.id ?? null)
+    rememberTemplate(next?.id ?? null)
+    setError(null)
+  }
+
+  const saveTemplate = async () => {
+    if (!saveAs) return
+    const name = saveAs.name.trim()
+    if (!name) return setError('Pojmenuj šablonu.')
+    if (d.channels.length === 0) return setError('Šablona potřebuje aspoň jeden kanál.')
+    const same = templates.find((t) => t.name.toLowerCase() === name.toLowerCase() && t.team.toLowerCase() === saveAs.team.trim().toLowerCase())
+    if (same && !(await ask(`Šablona „${same.name}“ už existuje. Přepsat ji tímto výběrem?`, { ok: 'Přepsat' }))) return
+    const t = { ...templateFromDraft(d, name, saveAs.team, same?.id), description: same?.description ?? '' }
+    try {
+      await saveTemplates(same ? templates.map((x) => (x.id === same.id ? t : x)) : [...templates, t])
+      setPicked(t.id)
+      rememberTemplate(t.id)
+      setSaveAs(null)
+      setError(null)
+      toast(`Šablona „${t.name}“ uložena`)
+    } catch (e) {
+      setError(`Šablonu se nepovedlo uložit: ${(e as Error).message}`)
     }
   }
 
@@ -121,6 +159,41 @@ export function PublikaceModal({ draft, lists, akce, person, today, onClose, onD
       }
     >
       <form className="space-y-5" onSubmit={(e) => (e.preventDefault(), void save())}>
+        {!d.id && (
+          <div>
+            <Field label="Šablona" group hint="Předvyplní kanály, domény, prodejny a délku. Naposledy použitou si appka pamatuje.">
+              <div className="space-y-1.5">
+                {groupByTeam(templates).map(([team, ts]) => (
+                  <div key={team} className="flex flex-wrap items-center gap-1.5">
+                    <span className="w-24 shrink-0 text-xs font-semibold text-ink">{team || 'Ostatní'}</span>
+                    {ts.map((t) => (
+                      <Chip key={t.id} active={t.id === picked} onClick={() => pick(t)} hue={hue(t.channels[0] ?? '')} title={templateSummary(t, lists)}>
+                        {t.name}
+                      </Chip>
+                    ))}
+                  </div>
+                ))}
+                {templates.length === 0 && <p className="text-sm text-muted">Zatím žádné šablony. Vyplň formulář a ulož ho jako šablonu.</p>}
+              </div>
+            </Field>
+            {saveAs ? (
+              <div className="mt-2.5 grid gap-2 rounded-xl bg-raised p-3 sm:grid-cols-[1fr_9.5rem]">
+                <input className={inputClass} value={saveAs.name} onChange={(e) => setSaveAs({ ...saveAs, name: e.target.value })} placeholder="Název šablony" aria-label="Název šablony" autoFocus />
+                <input className={inputClass} value={saveAs.team} onChange={(e) => setSaveAs({ ...saveAs, team: e.target.value })} placeholder="Tým (CRM…)" aria-label="Tým" list="sablona-tymy" />
+                <datalist id="sablona-tymy">{uniq(templates.map((t) => t.team).filter(Boolean)).map((t) => <option key={t} value={t} />)}</datalist>
+                <p className="text-xs text-muted sm:col-span-2">Uloží se vybrané kanály, domény, prodejny a délka. Šablonu uvidí celý tým.</p>
+                <div className="flex gap-2 sm:col-span-2">
+                  <Button variant="primary" onClick={saveTemplate}>Uložit šablonu</Button>
+                  <Button onClick={() => setSaveAs(null)}>Zrušit</Button>
+                </div>
+              </div>
+            ) : (
+              <button type="button" onClick={() => setSaveAs({ name: '', team: current?.team ?? '' })} className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline">
+                <BookmarkPlus className="size-3.5" aria-hidden /> Uložit výběr jako šablonu
+              </button>
+            )}
+          </div>
+        )}
         <Field label="Název" required>
           <input className={inputClass} value={d.name} onChange={(e) => set('name', e.target.value)} placeholder="např. Newsletter – Valentýn pro páry" autoFocus={!d.id} />
         </Field>

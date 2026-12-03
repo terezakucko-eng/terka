@@ -28,6 +28,7 @@ describe.skipIf(!host)('firestore.rules', () => {
     await assertSucceeds(getDoc(doc(db, 'plan_publikace/p1')))
     await assertSucceeds(setDoc(doc(db, 'plan_akce/a1'), akce))
     await assertSucceeds(setDoc(doc(db, 'plan_settings/lists'), { domains: [], channels: [], akceTypes: [] }))
+    await assertSucceeds(setDoc(doc(db, 'plan_settings/templates'), { items: [{ id: 't1', name: 'Newsletter CZ', team: 'CRM', channels: ['Newsletter'], domains: [], stores: [], days: 1, description: '' }] }))
     await assertSucceeds(deleteDoc(doc(db, 'plan_publikace/p1')))
   })
 
