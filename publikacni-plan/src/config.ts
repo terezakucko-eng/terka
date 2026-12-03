@@ -1,11 +1,27 @@
 const env = import.meta.env
 
+const PROJECT_ID: string = env.VITE_FIREBASE_PROJECT_ID ?? 'publikacni-plan'
+
+/**
+ * Where Google sign-in runs. Firebase Hosting serves the sign-in helper (/__/auth/…) on the app's own
+ * address too; using it keeps the whole sign-in on one site. Across two sites (app on web.app, helper
+ * on firebaseapp.com) phones lose the sign-in halfway ("missing initial state"). Only the project's two
+ * hosting addresses qualify: their helper URLs are registered with Google, a preview address is not.
+ */
+export function authDomainFor(hostname: string | undefined, projectId = PROJECT_ID): string {
+  const fallback = `${projectId}.firebaseapp.com`
+  return hostname === `${projectId}.web.app` || hostname === fallback ? hostname : fallback
+}
+
 export const firebaseConfig = {
   apiKey: env.VITE_FIREBASE_API_KEY ?? 'AIzaSyBNK4BLdITsJYfaW9zzUzK51knZfvuZIRw',
-  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN ?? 'publikacni-plan.firebaseapp.com',
-  projectId: env.VITE_USE_EMULATORS === 'true' ? 'demo-publikacni-plan' : env.VITE_FIREBASE_PROJECT_ID ?? 'publikacni-plan',
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN ?? authDomainFor(typeof location === 'undefined' ? undefined : location.hostname),
+  projectId: env.VITE_USE_EMULATORS === 'true' ? 'demo-publikacni-plan' : PROJECT_ID,
   appId: env.VITE_FIREBASE_APP_ID ?? '1:181178329527:web:a85dd1e9a542f03ec16032',
 }
+
+/** Sign-in helper and app on one address: the sign-in may leave the page and come back (see signIn). */
+export const authOnOwnAddress = typeof location !== 'undefined' && firebaseConfig.authDomain === location.hostname
 
 export const useEmulators = env.VITE_USE_EMULATORS === 'true'
 

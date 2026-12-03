@@ -28,6 +28,9 @@ odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publika
   Server ani databázi tu není potřeba spravovat.
 - Přihlášení firemním Google účtem. Kdo smí dovnitř, hlídají **pravidla ve Firestore**
   (`firestore.rules`), ne jen appka.
+  Přihlašovací stránky Firebase (`/__/auth/…`) běží na stejné adrese jako appka (`authDomainFor`
+  v `src/config.ts`); na telefonu se přihlašuje přesměrováním celé stránky, na počítači v okně.
+  Když běží přihlášení na jiné adrese než appka, iPhone ho v půlce ztratí („missing initial state“).
 - Kolekce: `plan_akce` (roční plán), `plan_publikace`, `plan_settings`. Staré kolekce `campaigns` a
   `yearlyPlans` zůstávají, jak byly, dokud stará appka běží.
 - Stav (V přípravě / Ke spuštění / Aktivní / Ukončená) se počítá z data. Ručně se nastavuje jen
