@@ -1,10 +1,10 @@
-import { GoogleAuthProvider, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut, type User } from 'firebase/auth'
+import { getRedirectResult, GoogleAuthProvider, onAuthStateChanged, signInWithCredential, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth'
 import {
   addDoc, collection, deleteDoc, doc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch,
   type DocumentData, type QuerySnapshot,
 } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
-import { allowedDomains, isAllowedEmail, useEmulators } from '../config'
+import { allowedDomains, authOnOwnAddress, isAllowedEmail, useEmulators } from '../config'
 import { type Akce, type AkceInput, DEFAULT_LISTS, DEFAULT_TEMPLATES, type Lists, type Person, type Publikace, type PublikaceInput, type Template, emptyLinks } from '../lib/model'
 import { normalizeTemplates } from '../lib/templates'
 import { type Migrated } from '../lib/migrate'
@@ -29,13 +29,33 @@ export function useAuth(): AuthState {
     }
     setState({ status: 'in', user, person: { uid: user.uid, name: user.displayName || user.email || '', email: user.email || '' } })
   }), [])
+  useEffect(() => {
+    // Coming back from Google after signIn() left the page: success arrives through the listener above, a failure only here.
+    getRedirectResult(auth).catch((e: Error) => setState((s) => (s.status === 'in' ? s : { status: 'out', error: `Přihlášení se nepovedlo: ${e.message}` })))
+  }, [])
   return state
 }
 
-export async function signIn() {
+/** Phones and tablets: a sign-in window opens there as another tab and the way back to the app gets lost. */
+const isTouchDevice = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+
+const POPUP_UNAVAILABLE = ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment']
+
+export async function signIn(): Promise<void> {
   const provider = new GoogleAuthProvider()
   provider.setCustomParameters(allowedDomains.length === 1 ? { hd: allowedDomains[0], prompt: 'select_account' } : { prompt: 'select_account' })
-  await signInWithPopup(auth, provider)
+  // On a phone the whole page goes to Google and returns. That is only reliable with the sign-in helper on
+  // the app's own address; elsewhere (local development) the window stays.
+  if (authOnOwnAddress && isTouchDevice()) {
+    await signInWithRedirect(auth, provider)
+    return
+  }
+  try {
+    await signInWithPopup(auth, provider)
+  } catch (e) {
+    if (!authOnOwnAddress || !POPUP_UNAVAILABLE.includes((e as { code?: string }).code ?? '')) throw e
+    await signInWithRedirect(auth, provider)
+  }
 }
 
 /** Emulator only: a fake Google account, so the app can be tried without real sign-in. */
