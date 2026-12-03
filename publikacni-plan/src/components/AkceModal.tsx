@@ -5,7 +5,8 @@ import { hue } from '../lib/colors'
 import { formatRange } from '../lib/dates'
 import { personLine } from '../lib/format'
 import { HELP } from '../lib/help'
-import { type AkceInput, type Links, LINK_LABELS, type Lists, type Person, type Publikace, SIGNIFICANT_DAY, uniq } from '../lib/model'
+import { type AkceInput, type Links, type Lists, type Person, type Publikace, SIGNIFICANT_DAY, uniq } from '../lib/model'
+import { LinkFields } from './LinkFields'
 import { DomainPicker, StorePicker } from './pickers'
 import { Button, Field, HelpDot, inputClass, Sheet, Tag, useConfirm, useToast } from './ui'
 
@@ -154,15 +155,7 @@ export function AkceModal({ draft, lists, publikace, person, onClose, onOpenPubl
           <textarea className={`${inputClass} min-h-20`} value={d.info} onChange={(e) => set('info', e.target.value)} />
         </Field>
         {!isDay && (
-          <fieldset className="space-y-2 rounded-xl bg-raised p-3">
-            <legend className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">Odkazy</legend>
-            {(Object.keys(LINK_LABELS) as (keyof Links)[]).map((k) => (
-              <label key={k} className="grid items-center gap-1 sm:grid-cols-[130px_1fr] sm:gap-2">
-                <span className="text-[13px] text-muted">{LINK_LABELS[k]}</span>
-                <input type="url" className={inputClass} value={d.links[k]} onChange={(e) => setLink(k, e.target.value)} placeholder="https://…" />
-              </label>
-            ))}
-          </fieldset>
+          <LinkFields links={d.links} onChange={setLink} />
         )}
 
         <section className="rounded-xl ring-1 ring-line">

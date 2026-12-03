@@ -18,6 +18,9 @@ export const LINK_LABELS: Record<keyof Links, string> = {
 
 export const emptyLinks = (): Links => ({ basecamp: '', products: '', birthSheet: '', graphics: '', sms: '' })
 
+/** Only web addresses are offered as clickable links; the old app left stray text in some link fields. */
+export const isWebLink = (value: string): boolean => /^https?:\/\/\S+$/i.test(value.trim())
+
 export interface Person {
   uid: string
   name: string

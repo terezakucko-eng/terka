@@ -2,7 +2,7 @@ import { ExternalLink, Store } from 'lucide-react'
 import { hue } from '../lib/colors'
 import { formatRange, iso, monthOf, monthTitle, type ISODate } from '../lib/dates'
 import { domainSummary, storeSummary } from '../lib/format'
-import { type Akce, type Links, LINK_LABELS, type Publikace, statusOf } from '../lib/model'
+import { type Akce, isWebLink, type Links, LINK_LABELS, type Publikace, statusOf } from '../lib/model'
 import { cx, StatusPill, Tag } from './ui'
 
 export type Row =
@@ -36,12 +36,12 @@ export function groupByMonth(rows: Row[], year: number): [number, Row[]][] {
 }
 
 function LinkIcons({ links }: { links: Links }) {
-  const set = (Object.keys(LINK_LABELS) as (keyof Links)[]).filter((k) => links[k])
+  const set = (Object.keys(LINK_LABELS) as (keyof Links)[]).filter((k) => isWebLink(links[k]))
   if (set.length === 0) return null
   return (
     <span className="flex flex-wrap gap-1">
       {set.map((k) => (
-        <a key={k} href={links[k]} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 rounded-md bg-raised px-1.5 py-0.5 text-[11px] font-medium text-muted hover:text-ink">
+        <a key={k} href={links[k].trim()} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 rounded-md bg-raised px-1.5 py-0.5 text-[11px] font-medium text-muted hover:text-ink">
           {LINK_LABELS[k].split(' ')[0]}
           <ExternalLink className="size-3" />
         </a>
