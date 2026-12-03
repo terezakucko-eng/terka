@@ -1,0 +1,253 @@
+import { describe, expect, it } from 'vitest'
+import { niceScale } from '../src/components/charts'
+import {
+  channelStats, compare, costLines, coverage, dailyMonths, emptyMetrics, formatDelta, formatPoints, formatShortCount, formatShortMoney,
+  type Metrics, monthsOf, mtd, normalizeMetrics, scopesOf, shiftMonth, totals, yearBefore, yearSeries,
+} from '../src/lib/metrics'
+
+const CZ = 'Růžový Slon CZ'
+const SK = 'Růžový Slon SK'
+const KS = 'Kondomshop CZ'
+const STORES = 'Prodejny'
+
+const month = (m: string, market: string, revenue: number | null, orders: number | null = null, sessions: number | null = null, target: number | null = null, goods = false) =>
+  ({ m, market, revenue, orders, sessions, target, goods })
+const day = (d: string, market: string, revenue: number | null, plan: number, lastYear: number, sessions: number | null = null, orders: number | null = null) =>
+  ({ d, market, revenue, plan, lastYear, sessions, orders })
+
+const data = (over: Partial<Metrics> = {}): Metrics => ({
+  ...emptyMetrics(),
+  asOf: '2026-12-03', closedThrough: '2026-10', lastMonth: '2026-11',
+  months: [
+    month('2025-10', CZ, 100, 10, 1000), month('2025-11', CZ, 200, 20, 2000),
+    month('2026-10', CZ, 150, 12, 1500, 140), month('2026-11', CZ, 300, 25, 2500, 280),
+    month('2025-11', SK, 50, 5), month('2026-11', SK, 60, 6, null, 70),
+    month('2025-11', KS, 40, null, null, null, true), month('2026-11', KS, 44),
+    month('2025-11', STORES, 500), month('2026-11', STORES, null),
+  ],
+  costs: [
+    { m: '2026-11', market: CZ, tag: 'Performance', line: 'Google Ads', actual: 30, plan: 28, forecast: null },
+    { m: '2026-11', market: 'Růžový Slon', tag: 'Brand', line: 'TV', actual: 20, plan: 25, forecast: null },
+    { m: '2026-11', market: '', tag: 'Ostatní', line: 'Mzdy', actual: 99, plan: null, forecast: null },
+    { m: '2025-11', market: CZ, tag: 'Performance', line: 'Google Ads', actual: 20, plan: null, forecast: null },
+    { m: '2025-11', market: 'Růžový Slon', tag: 'Brand', line: 'TV', actual: 10, plan: null, forecast: null },
+  ],
+  channels: [
+    { m: '2026-11', market: CZ, channel: 'Google ads sea', group: 'Paid', brand: false, sessions: 600, orders: 6, revenue: 60, cost: 30 },
+    { m: '2026-11', market: CZ, channel: 'Newsletter', group: 'CRM', brand: false, sessions: 400, orders: 8, revenue: 80, cost: 0 },
+    { m: '2025-11', market: CZ, channel: 'Google ads sea', group: 'Paid', brand: false, sessions: 300, orders: 3, revenue: 40, cost: 20 },
+    { m: '2026-11', market: SK, channel: 'Newsletter', group: 'CRM', brand: false, sessions: 50, orders: 1, revenue: 9, cost: 0 },
+  ],
+  days: [
+    day('2026-12-01', CZ, 10, 12, 11, 100, 1), day('2026-12-02', CZ, 12, 12, 10, 120, 2), day('2026-12-03', CZ, 14, 12, 12, 140, 3),
+    day('2026-12-04', CZ, null, 12, 13), day('2026-12-05', CZ, null, 12, 14),
+  ],
+  ...over,
+})
+
+const scope = (metrics: Metrics, id: string) => {
+  const found = scopesOf(metrics).find((s) => s.id === id)
+  if (!found) throw new Error(`no scope ${id}`)
+  return found
+}
+const plain = (s: string) => s.replace(/\u00a0/g, ' ')
+
+describe('period', () => {
+  it('lists the months of a period and steps over a year end', () => {
+    expect(monthsOf('2026-03', 'month')).toEqual(['2026-03'])
+    expect(monthsOf('2026-03', 'ytd')).toEqual(['2026-01', '2026-02', '2026-03'])
+    expect(yearBefore('2026-11')).toBe('2025-11')
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12')
+    expect(shiftMonth('2025-12', 1)).toBe('2026-01')
+  })
+})
+
+describe('scopes', () => {
+  it('offers all e-shops first, then the company, brands with more countries and single markets', () => {
+    const scopes = scopesOf(data())
+    expect(scopes.map((s) => s.id)).toEqual(['eshopy', 'firma', 'Růžový Slon', CZ, SK, KS, STORES])
+    expect(scopes[0].markets).toEqual([CZ, SK, KS])
+    expect(scopes[0].shared).toEqual(['Růžový Slon', 'Kondomshop', ''])
+    expect(scopes[0].whole).toBe(true)
+    expect(scope(data(), 'Růžový Slon')).toMatchObject({ markets: [CZ, SK], shared: ['Růžový Slon'], whole: false })
+    expect(scope(data(), CZ)).toMatchObject({ markets: [CZ], shared: [], whole: false })
+  })
+
+  it('has no company scope when there are only e-shops', () => {
+    const only = data({ months: data().months.filter((r) => r.market !== STORES) })
+    expect(scopesOf(only).map((s) => s.id)).not.toContain('firma')
+  })
+})
+
+describe('totals', () => {
+  it('leaves out markets whose data for the period have not arrived', () => {
+    const m = data()
+    expect(coverage(m, scope(m, 'firma'), ['2026-11'])).toEqual({ markets: [CZ, SK, KS], missing: [STORES] })
+    expect(coverage(m, scope(m, 'eshopy'), ['2026-10', '2026-11'])).toEqual({ markets: [CZ], missing: [SK, KS] })
+  })
+
+  it('adds up the period with costs of the markets and the shared ones', () => {
+    const m = data()
+    const s = scope(m, 'eshopy')
+    const t = totals(m, s.markets, s.shared, ['2026-11'], true)
+    expect(t).toMatchObject({ revenue: 404, orders: 31, sessions: 2500, target: 350, targetRevenue: 360, brand: 20, performance: 30, other: 99, ads: 50, adsPlan: 53 })
+    expect(t.pno).toBeCloseTo(50 / 404)
+    expect(t.costPerSession).toBeCloseTo(30 / 2500)
+    // Conversion counts only markets that report visits.
+    expect(t.conversion).toBeCloseTo(25 / 2500)
+    expect(t.aov).toBeCloseTo(404 / 31)
+  })
+
+  it('counts a single market with the costs allocated to it only, and without the plan', () => {
+    const m = data()
+    const s = scope(m, CZ)
+    const t = totals(m, s.markets, s.shared, ['2026-11'], s.whole)
+    expect(t).toMatchObject({ revenue: 300, brand: 0, performance: 30, ads: 30, adsPlan: null })
+  })
+
+  it('has no costs rather than zero when none are recorded for the period', () => {
+    const m = data()
+    const t = totals(m, [CZ], [], ['2026-10'])
+    expect(t).toMatchObject({ revenue: 150, brand: null, performance: null, ads: null, pno: null, costPerSession: null })
+  })
+
+  it('compares with the year before over the same markets and flags mixed revenue definitions', () => {
+    const m = data()
+    const c = compare(m, scope(m, 'firma'), ['2026-11'])
+    expect(c.missing).toEqual([STORES])
+    expect(c.now.revenue).toBe(404)
+    // The stores had 500 a year ago, but they are not in this year's number, so they stay out of last year's too.
+    expect(c.before.revenue).toBe(290)
+    expect(c.before.ads).toBe(30)
+    expect(c.mixed).toBe(true)
+    expect(compare(m, scope(m, CZ), ['2026-11']).mixed).toBe(false)
+  })
+
+  it('draws the year month by month and stops after the last month with data', () => {
+    const m = data()
+    const { now, before } = yearSeries(m, scope(m, CZ), 2026, 'revenue')
+    expect(now).toHaveLength(12)
+    expect(now[9]).toBe(150)
+    expect(now[10]).toBe(300)
+    expect(now[11]).toBeNull()
+    expect(before[9]).toBe(100)
+    expect(before[10]).toBe(200)
+    expect(before[11]).toBeNull()
+  })
+})
+
+describe('month to date', () => {
+  it('runs to the last settled day and compares with the plan and last year to that day', () => {
+    const m = data()
+    const r = mtd(m, scope(m, 'Růžový Slon'), '2026-12')
+    expect(r).toMatchObject({
+      through: '2026-12-03', dayCount: 3, revenue: 36, planToDate: 36, lastYearToDate: 33, monthPlan: 60, lastYearMonth: 60,
+      sessions: { value: 360, through: '2026-12-03' }, orders: { value: 6, through: '2026-12-03' }, missing: [SK],
+    })
+    expect(r?.outlook).toBeCloseTo(60)
+    expect(r?.points.map((p) => p.cumRevenue)).toEqual([10, 22, 36, null, null])
+    expect(r?.points.map((p) => p.cumPlan)).toEqual([12, 24, 36, 48, 60])
+    expect(dailyMonths(m)).toEqual(['2026-12'])
+  })
+
+  it('gives no outlook from the first two days', () => {
+    const m = data({ days: data().days.map((d) => (d.d === '2026-12-03' ? { ...d, revenue: null } : d)) })
+    const r = mtd(m, scope(m, CZ), '2026-12')
+    expect(r).toMatchObject({ through: '2026-12-02', dayCount: 2, revenue: 22, outlook: null })
+  })
+
+  it('has nothing for a month without a settled day or a market without daily data', () => {
+    const m = data()
+    expect(mtd(m, scope(m, CZ), '2026-10')).toBeNull()
+    expect(mtd(m, scope(m, STORES), '2026-12')).toBeNull()
+  })
+})
+
+describe('channels', () => {
+  it('ranks channels by visits with shares, efficiency and the change against last year', () => {
+    const [sea, newsletter] = channelStats(data(), [CZ], ['2026-11'])
+    expect(sea).toMatchObject({ channel: 'Google ads sea', group: 'Paid', sessions: 600, share: 0.6, pno: 0.5, costPerSession: 0.05, conversion: 0.01, sessionsChange: 1 })
+    expect(sea.revenueChange).toBeCloseTo(0.5)
+    // A channel without spend has no PNO or price per visit; a channel new this year has no change.
+    expect(newsletter).toMatchObject({ channel: 'Newsletter', pno: null, costPerSession: null, sessionsChange: null, revenueChange: null })
+  })
+
+  it('sums markets and folds channels into groups', () => {
+    const groups = channelStats(data(), [CZ, SK], ['2026-11'], 'group')
+    expect(groups.map((g) => [g.channel, g.sessions])).toEqual([['Paid', 600], ['CRM', 450]])
+  })
+})
+
+describe('cost lines', () => {
+  it('lists Brand, Performance and the rest with the plan and last year', () => {
+    const m = data()
+    const s = scope(m, 'eshopy')
+    expect(costLines(m, s.markets, s.shared, ['2026-11'], true)).toEqual([
+      { tag: 'Brand', line: 'TV', actual: 20, plan: 25, before: 10 },
+      { tag: 'Performance', line: 'Google Ads', actual: 30, plan: 28, before: 20 },
+      { tag: 'Ostatní', line: 'Mzdy', actual: 99, plan: 0, before: 0 },
+    ])
+    expect(costLines(m, [CZ], [], ['2026-11'], false)).toEqual([{ tag: 'Performance', line: 'Google Ads', actual: 30, plan: null, before: 20 }])
+  })
+})
+
+describe('stored data', () => {
+  it('reads what is well-formed and drops the rest', () => {
+    const m = normalizeMetrics({
+      asOf: '2026-12-01', lastMonth: '2026-11', closedThrough: 7,
+      months: [{ m: '2026-11', market: CZ, revenue: 5, goods: 'yes' }, { m: 'listopad', market: CZ, revenue: 1 }, { m: '2026-11', revenue: 1 }, null],
+      channels: [{ m: '2026-11', market: CZ, channel: 'Direct', sessions: '12' }],
+      costs: [{ m: '2026-11', market: '', tag: 'Něco', actual: 3 }],
+      days: [{ d: '2026-12-01', market: CZ, revenue: 9 }, { d: '1. 12.', market: CZ, revenue: 9 }],
+      sources: [{ name: 'Power BI', what: 'tržby', range: '2025–2026' }, { what: 'bez názvu' }],
+    })
+    expect(m.closedThrough).toBe('')
+    expect(m.months).toEqual([{ m: '2026-11', market: CZ, revenue: 5, orders: null, sessions: null, target: null, goods: false }])
+    expect(m.channels).toEqual([{ m: '2026-11', market: CZ, channel: 'Direct', group: 'Other', brand: false, sessions: 0, orders: 0, revenue: 0, cost: 0 }])
+    expect(m.costs).toEqual([{ m: '2026-11', market: '', tag: 'Ostatní', line: 'Ostatní', actual: 3, plan: null, forecast: null }])
+    expect(m.days.map((d) => d.d)).toEqual(['2026-12-01'])
+    expect(m.sources).toHaveLength(1)
+    expect(normalizeMetrics(undefined)).toEqual(emptyMetrics())
+    expect(normalizeMetrics('x')).toEqual(emptyMetrics())
+  })
+})
+
+describe('formatting', () => {
+  it('shortens money and counts', () => {
+    expect(plain(formatShortMoney(24972525))).toBe('24,97 mil. Kč')
+    expect(plain(formatShortMoney(258_500_000))).toBe('258,5 mil. Kč')
+    expect(plain(formatShortMoney(420930))).toBe('421 tis. Kč')
+    expect(plain(formatShortMoney(9500))).toBe('9 500 Kč')
+    expect(formatShortMoney(null)).toBe('–')
+    expect(plain(formatShortCount(266713))).toBe('266,7 tis.')
+    expect(plain(formatShortCount(3_370_000))).toBe('3,37 mil.')
+    expect(plain(formatShortCount(8270))).toBe('8 270')
+    expect(formatShortCount(null)).toBe('–')
+  })
+
+  it('writes changes with a sign', () => {
+    expect(plain(formatDelta(0.034))).toBe('+3,4 %')
+    expect(plain(formatDelta(0.21))).toBe('+21 %')
+    expect(plain(formatDelta(-0.25))).toBe('−25 %')
+    expect(plain(formatDelta(0))).toBe('0,0 %')
+    expect(formatDelta(null)).toBe('–')
+    expect(plain(formatPoints(0.182, 0.161))).toBe('+2,1 p. b.')
+    expect(plain(formatPoints(0.0739, 0.0764, 2))).toBe('−0,25 p. b.')
+    expect(formatPoints(null, 0.1)).toBe('–')
+  })
+})
+
+describe('chart axis', () => {
+  it('ends on a round value just above the largest one, in at most five steps', () => {
+    expect(niceScale(40)).toEqual({ max: 40, step: 10 })
+    expect(niceScale(46_400_000)).toEqual({ max: 50_000_000, step: 10_000_000 })
+    expect(niceScale(7.64)).toEqual({ max: 8, step: 2 })
+    expect(niceScale(0)).toEqual({ max: 1, step: 1 })
+    for (const top of [0.03, 1, 9.9, 12, 37, 61, 99, 101, 250, 404_500, 31_550_000]) {
+      const { max, step } = niceScale(top)
+      expect(max).toBeGreaterThanOrEqual(top)
+      expect(max / step).toBeLessThanOrEqual(5 + 1e-9)
+      expect(max - step).toBeLessThan(top)
+    }
+  })
+})

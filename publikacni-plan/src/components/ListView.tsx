@@ -1,6 +1,7 @@
 import { ExternalLink, Store } from 'lucide-react'
 import { hue } from '../lib/colors'
 import { formatRange, iso, monthOf, monthTitle, type ISODate } from '../lib/dates'
+import { costTotals, type Finance, formatMoney, formatPercent, kpis } from '../lib/finance'
 import { domainSummary, storeSummary } from '../lib/format'
 import { type Akce, isWebLink, type Links, LINK_LABELS, type Publikace, statusOf } from '../lib/model'
 import { cx, StatusPill, Tag } from './ui'
@@ -16,7 +17,24 @@ interface Props {
   akceById: Map<string, Akce>
   allDomains: string[]
   allStores: string[]
+  /** Costs and results by plan item; left out for people without finance access. */
+  finance?: Map<string, Finance>
+  /** Plan items waiting for their evaluation. */
+  pending?: Set<string>
   onOpen: (kind: Row['kind'], id: string) => void
+}
+
+/** 'Náklady 200 000 Kč (Brand 120 000 Kč, Performance 80 000 Kč) · Tržby 1 250 000 Kč · PNO 16,0 %' */
+export function financeLine(f: Finance | undefined): string {
+  if (!f) return ''
+  const t = costTotals(f.costs)
+  const split = t.Brand && t.Performance ? ` (Brand ${formatMoney(t.Brand)}, Performance ${formatMoney(t.Performance)})` : t.Brand ? ' (Brand)' : t.Performance ? ' (Performance)' : ''
+  const pno = kpis(f).pno
+  return [
+    t.total ? `Náklady ${formatMoney(t.total)}${split}` : '',
+    f.results.revenue !== null ? `Tržby ${formatMoney(f.results.revenue)}` : '',
+    pno !== null ? `PNO ${formatPercent(pno)}` : '',
+  ].filter(Boolean).join(' · ')
 }
 
 /** Items grouped by the month they start in (items from last year that run into this one go to January). */
@@ -50,7 +68,7 @@ function LinkIcons({ links }: { links: Links }) {
   )
 }
 
-export function ListView({ year, today, rows, akceById, allDomains, allStores, onOpen }: Props) {
+export function ListView({ year, today, rows, akceById, allDomains, allStores, finance, pending, onOpen }: Props) {
   const months = groupByMonth(rows, year)
   if (months.length === 0) {
     return <p className="rounded-2xl bg-surface px-4 py-14 text-center text-sm text-muted ring-1 ring-line">Pro rok {year} tu nic není. Zkus jiný rok nebo zruš filtry.</p>
@@ -68,6 +86,8 @@ export function ListView({ year, today, rows, akceById, allDomains, allStores, o
               const isAkce = r.kind === 'akce'
               const parent = r.kind === 'publikace' && r.item.akceId ? akceById.get(r.item.akceId) : undefined
               const done = statusOf(r.item, today) === 'ukoncena'
+              const money = isAkce ? financeLine(finance?.get(r.item.id)) : ''
+              const evaluated = isAkce && finance?.get(r.item.id)?.evaluated
               return (
                 <li key={`${r.kind}-${r.item.id}`}>
                   <div
@@ -82,6 +102,7 @@ export function ListView({ year, today, rows, akceById, allDomains, allStores, o
                     <span className="min-w-0">
                       <span className={cx('block text-[14px] leading-snug', isAkce ? 'font-bold' : 'font-medium', done ? 'text-muted' : 'text-ink')}>{r.item.name}</span>
                       {isAkce && (r.item.benefit || r.item.info) && <span className="mt-0.5 block text-xs text-muted">{[r.item.benefit, r.item.info].filter(Boolean).join(' · ')}</span>}
+                      {money && <span className="mt-0.5 block text-xs font-medium text-ink tabular-nums">{money}</span>}
                       {parent && <span className="mt-0.5 block text-xs font-medium text-accent">↳ {parent.name}</span>}
                     </span>
                     <span className="flex flex-wrap gap-x-3 gap-y-1">
@@ -94,7 +115,11 @@ export function ListView({ year, today, rows, akceById, allDomains, allStores, o
                       )}
                       <LinkIcons links={r.item.links} />
                     </span>
-                    <span className="md:text-right"><StatusPill status={statusOf(r.item, today)} /></span>
+                    <span className="flex flex-wrap items-center gap-1.5 md:flex-col md:items-end">
+                      <StatusPill status={statusOf(r.item, today)} />
+                      {isAkce && pending?.has(r.item.id) && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-accent">K vyhodnocení</span>}
+                      {evaluated && <span className="rounded-full bg-ok/15 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-ok">Vyhodnoceno</span>}
+                    </span>
                   </div>
                 </li>
               )

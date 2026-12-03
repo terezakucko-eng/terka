@@ -18,8 +18,23 @@ rs-publikacni-plan.netlify.app.
   Na telefonu se otazník otevře ťuknutím.
 - **Odkazy** (Basecamp, soupis produktů, rodný list, grafika, SMS) u akce i publikace: vyplněné pole má
   vedle sebe „Otevřít“, v seznamu jsou odkazy jako štítky. Nabízí se jen webové adresy (`isWebLink`).
+- **Náklady kampaně**: u akce z ročního plánu řádky „částka, štítek Brand / Performance, za co“.
+  Součty po štítcích jsou vidět ve formuláři, v seznamu i v dashboardu.
+- **Vyhodnocení kampaně**: jakmile kampaň skončí, nahoře v appce se objeví upozornění „čekají na
+  vyhodnocení“ (60 dní od konce, dokud není zaškrtnuté „Vyhodnoceno“). V detailu akce je seznam
+  „Jaká data dodat“ sestavený podle kanálů publikací, které ke kampani patří (navázané publikace;
+  když žádná navázaná není, ty, které během kampaně běžely ve stejných zemích), pole pro výsledky
+  (tržby, objednávky, návštěvy, zhlédnutí) a z nich spočítané PNO, cena za návštěvu, cena za
+  zhlédnutí, průměrná objednávka a konverze. Logika je v `src/lib/finance.ts`.
+- **Dashboard**: tržby po dnech proti plánu a loňsku (MTD), hlavní čísla za měsíc nebo od ledna
+  s meziročním srovnáním (tržby, objednávky, návštěvy, konverze, průměrná objednávka, náklady na
+  reklamu, PNO, cena za návštěvu), vývoj po měsících, kanály, náklady Brand / Performance proti
+  plánu a kampaně z plánu. Výběr trhu, měsíce a období je v adrese stránky. Výpočty jsou
+  v `src/lib/metrics.ts`, grafy v `src/components/charts.tsx`.
+- **Kdo vidí peníze**: náklady, výsledky a dashboard vidí jen lidé ze seznamu v Nastavení
+  (`plan_access/finance`), ne celá firma. Hlídají to pravidla ve Firestore.
 - **Nastavení**: seznamy domén, kanálů, prodejen a typů akcí, šablony publikací, významné dny na
-  další rok, import ze staré appky a záloha.
+  další rok, přístup k penězům, import ze staré appky a záloha.
 
 Filtry (značka, země, kanál, hledání) i otevřený záznam jsou v adrese stránky, takže jde poslat
 odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publikaci.
@@ -38,6 +53,13 @@ odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publika
   Když běží přihlášení na jiné adrese než appka, iPhone ho v půlce ztratí („missing initial state“).
 - Kolekce: `plan_akce` (roční plán), `plan_publikace`, `plan_settings`. Staré kolekce `campaigns` a
   `yearlyPlans` zůstávají, jak byly, dokud stará appka běží.
+- Peníze jsou zvlášť, aby je pravidla mohla schovat: `plan_finance/{id akce}` (náklady, výsledky,
+  vyhodnocení), `plan_access/finance` (`admins` a `viewers`, e-maily malými písmeny; dokud dokument
+  neexistuje, nevidí peníze nikdo, první verzi je potřeba založit ručně) a `plan_metrics`.
+- Data dashboardu (`plan_metrics`) se do appky jen nahrávají, appka je nepočítá ani neupravuje.
+  Je to pět dokumentů `meta`, `months`, `channels`, `costs` a `days`, každý s polem `json` (text)
+  a `updatedAt`. Tvar dat popisuje `src/lib/metrics.ts` (`Metrics`). Číst je smí lidé s přístupem
+  k penězům, zapisovat jen správci. Zdrojové tabulky ani čísla z nich do repozitáře nepatří.
 - Stav (V přípravě / Ke spuštění / Aktivní / Ukončená) se počítá z data. Ručně se nastavuje jen
   „Vše připraveno“.
 
@@ -87,5 +109,8 @@ npm run build:demo                                        # prázdná ukázka
 npx vite build --mode demo --outDir dist-demo && node scripts/bundle-demo.mjs export-stare-appky.json
 ```
 
+Třetí argument `bundle-demo.mjs` je soubor s daty dashboardu (stejný tvar jako `Metrics`); ukázka
+pak má i dashboard. Soubor se skutečnými čísly nech jen u sebe, nikam ho nenahrávej.
+
 Kontroly: `npm run lint`, `npm run typecheck`, `npm test` (logika: data, stavy, převod starých dat,
-významné dny) a `npm run test:rules` (pravidla ve Firestore proti emulátoru).
+významné dny, náklady a vyhodnocení, výpočty dashboardu) a `npm run test:rules` (pravidla ve Firestore proti emulátoru).
