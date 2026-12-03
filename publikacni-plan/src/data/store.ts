@@ -5,7 +5,8 @@ import {
 } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { allowedDomains, isAllowedEmail, useEmulators } from '../config'
-import { type Akce, type AkceInput, DEFAULT_LISTS, type Lists, type Person, type Publikace, type PublikaceInput, emptyLinks } from '../lib/model'
+import { type Akce, type AkceInput, DEFAULT_LISTS, DEFAULT_TEMPLATES, type Lists, type Person, type Publikace, type PublikaceInput, type Template, emptyLinks } from '../lib/model'
+import { normalizeTemplates } from '../lib/templates'
 import { type Migrated } from '../lib/migrate'
 import { auth, db } from './firebase'
 
@@ -101,6 +102,15 @@ export function useLists(enabled: boolean): Lists {
   return live.data ?? DEFAULT_LISTS
 }
 
+/** Presets of the publication form; until the team saves its own, the defaults apply. */
+export function useTemplates(enabled: boolean): Template[] {
+  const live = useLive<Template[]>((ok, fail) => {
+    if (!enabled) return () => {}
+    return onSnapshot(doc(db, COL.settings, 'templates'), (s) => ok(s.exists() ? normalizeTemplates(s.data().items) : DEFAULT_TEMPLATES), fail)
+  }, [enabled])
+  return live.data ?? DEFAULT_TEMPLATES
+}
+
 // ---------- zápis ----------
 
 const stamp = (by: Person) => ({ updatedAt: Date.now(), updatedBy: by })
@@ -143,6 +153,8 @@ export async function deleteAkce(id: string, by: Person) {
 }
 
 export const saveLists = (lists: Lists) => setDoc(doc(db, COL.settings, 'lists'), lists)
+
+export const saveTemplates = (items: Template[]) => setDoc(doc(db, COL.settings, 'templates'), { items })
 
 /** Creates only documents that do not exist yet, in batches within Firestore's 500-write limit. */
 export async function createMissing<T extends object>(col: 'akce' | 'publikace', items: Migrated<T>[], by: Person): Promise<number> {

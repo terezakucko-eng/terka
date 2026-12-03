@@ -1,5 +1,6 @@
-import { X } from 'lucide-react'
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { CircleHelp, X } from 'lucide-react'
+import { cloneElement, createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { tint } from '../lib/colors'
 import { STATUS, type Status } from '../lib/model'
 
@@ -53,20 +54,86 @@ export function toggle<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
 }
 
-export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label?: string }) {
+const HINT_WIDTH = 272
+
+/**
+ * Explanation in a bubble under what it wraps, on mouse hover or keyboard focus (with `tap` also on click,
+ * for a help icon on touch screens). Drawn at the page level, so a scrolling panel does not clip it.
+ */
+export function Hint({ text, children, className, tap }: { text: ReactNode; children: ReactElement<{ 'aria-describedby'?: string }>; className?: string; tap?: boolean }) {
+  const id = useId()
+  const wrap = useRef<HTMLSpanElement>(null)
+  const [at, setAt] = useState<{ left: number; top: number; width: number; above: boolean } | null>(null)
+  const show = () => {
+    const r = wrap.current?.getBoundingClientRect()
+    if (!r) return
+    const width = Math.min(HINT_WIDTH, window.innerWidth - 16)
+    const above = r.bottom + 130 > window.innerHeight
+    setAt({ left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)), top: above ? r.top - 8 : r.bottom + 8, width, above })
+  }
+  const hide = () => setAt(null)
+  const open = at !== null
+  useEffect(() => {
+    if (!open || !tap) return
+    // A tapped help icon may never get focus (and so no blur): close on the next tap elsewhere.
+    const away = (e: PointerEvent) => !wrap.current?.contains(e.target as Node) && setAt(null)
+    document.addEventListener('pointerdown', away)
+    return () => document.removeEventListener('pointerdown', away)
+  }, [open, tap])
   return (
-    <div className="inline-flex rounded-lg bg-raised p-0.5" role="group" aria-label={label}>
-      {options.map(([v, text]) => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={value === v}
-          onClick={() => onChange(v)}
-          className={cx('rounded-md px-2.5 py-1 text-[13px] font-semibold transition', value === v ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}
+    <span
+      ref={wrap}
+      className={cx('inline-flex', className)}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && show()}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && hide()}
+      onFocus={(e) => e.target.matches(':focus-visible') && show()}
+      onBlur={hide}
+      onClick={() => (tap && !open ? show() : hide())}
+    >
+      {cloneElement(children, { 'aria-describedby': open ? id : undefined })}
+      {at && createPortal(
+        <span
+          role="tooltip"
+          id={id}
+          style={{ left: at.left, top: at.top, width: at.width, transform: at.above ? 'translateY(-100%)' : undefined }}
+          className="fade-in pointer-events-none fixed z-[80] rounded-lg bg-ink px-3 py-2 text-left text-xs leading-relaxed font-medium text-surface shadow-panel"
         >
           {text}
-        </button>
-      ))}
+        </span>,
+        document.body,
+      )}
+    </span>
+  )
+}
+
+/** Small "?" next to a heading; the explanation shows on hover, focus or tap. */
+export function HelpDot({ text, label = 'Nápověda' }: { text: ReactNode; label?: string }) {
+  return (
+    <Hint text={text} tap className="align-middle">
+      <button type="button" aria-label={label} className="rounded-full p-0.5 text-faint hover:text-ink">
+        <CircleHelp className="size-4" aria-hidden />
+      </button>
+    </Hint>
+  )
+}
+
+export function Segmented<T extends string>({ value, options, onChange, label, hints }: { value: T; options: [T, string][]; onChange: (v: T) => void; label?: string; hints?: Partial<Record<T, string>> }) {
+  return (
+    <div className="inline-flex rounded-lg bg-raised p-0.5" role="group" aria-label={label}>
+      {options.map(([v, text]) => {
+        const button = (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={value === v}
+            onClick={() => onChange(v)}
+            className={cx('rounded-md px-2.5 py-1 text-[13px] font-semibold transition', value === v ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}
+          >
+            {text}
+          </button>
+        )
+        return hints?.[v] ? <Hint key={v} text={hints[v]}>{button}</Hint> : button
+      })}
     </div>
   )
 }

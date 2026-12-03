@@ -1,12 +1,15 @@
-import { Download, Plus, Upload, X } from 'lucide-react'
+import { Download, Pencil, Plus, Trash2, Upload, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { isDemo } from '../config'
-import { createMissing, readEverything, readOldApp, saveLists } from '../data/store'
+import { createMissing, readEverything, readOldApp, saveLists, saveTemplates } from '../data/store'
+import { hue } from '../lib/colors'
 import { download } from '../lib/csv'
 import { significantDayId, significantDays } from '../lib/holidays'
 import { type Migrated, migrateCampaign, migrateYearly, type OldCampaign, type OldYearDoc, unknownDomains } from '../lib/migrate'
-import { type Akce, type AkceInput, type Lists, type Person, type PublikaceInput, SIGNIFICANT_DAY } from '../lib/model'
-import { Button, inputClass, useToast } from './ui'
+import { type Akce, type AkceInput, DEFAULT_TEMPLATES, type Lists, type Person, type PublikaceInput, SIGNIFICANT_DAY, type Template, uniq } from '../lib/model'
+import { groupByTeam, newTemplateId, templateSummary } from '../lib/templates'
+import { TemplateModal } from './TemplateModal'
+import { Button, inputClass, useConfirm, useToast } from './ui'
 
 function Card({ title, children, description }: { title: string; description?: ReactNode; children: ReactNode }) {
   return (
@@ -55,8 +58,10 @@ interface Preview {
   unknown: string[]
 }
 
-export function SettingsView({ lists, akce, person, year }: { lists: Lists; akce: Akce[]; person: Person; year: number }) {
+export function SettingsView({ lists, templates, akce, person, year }: { lists: Lists; templates: Template[]; akce: Akce[]; person: Person; year: number }) {
   const toast = useToast()
+  const ask = useConfirm()
+  const [editing, setEditing] = useState<{ template: Template; isNew: boolean; key: number } | null>(null)
   const [draft, setDraft] = useState<Lists>(lists)
   const [savingLists, setSavingLists] = useState(false)
   const [daysYear, setDaysYear] = useState(Math.max(year, new Date().getFullYear() + 1))
@@ -102,6 +107,24 @@ export function SettingsView({ lists, akce, person, year }: { lists: Lists; akce
     setPreview(null)
   })
 
+  const blankTemplate = (): Template => ({ id: newTemplateId(), name: '', team: '', channels: [], domains: [], stores: [], days: 1, description: '' })
+
+  const storeTemplate = async (t: Template) => {
+    await saveTemplates(templates.some((x) => x.id === t.id) ? templates.map((x) => (x.id === t.id ? t : x)) : [...templates, t])
+    toast(`Šablona „${t.name}“ uložena`)
+  }
+
+  const removeTemplate = (t: Template) => run('Smazání šablony', async () => {
+    if (!(await ask(`Smazat šablonu „${t.name}“? Už vytvořených publikací se to nedotkne.`, { ok: 'Smazat', danger: true }))) return
+    await saveTemplates(templates.filter((x) => x.id !== t.id))
+    toast('Šablona smazána')
+  })
+
+  const restoreTemplates = () => run('Obnovení šablon', async () => {
+    await saveTemplates(DEFAULT_TEMPLATES)
+    toast('Výchozí šablony obnoveny')
+  })
+
   const backup = () => run('Záloha', async () => {
     if (isDemo) return toast('V ukázce se soubory nestahují, v ostré verzi ano.')
     const data = await readEverything()
@@ -109,7 +132,7 @@ export function SettingsView({ lists, akce, person, year }: { lists: Lists; akce
   })
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
       <div className="space-y-5 lg:col-span-2">
         <Card title="Seznamy" description="Co se nabízí ve formulářích. Odebraná položka u starších záznamů zůstane, jen ji nepůjde vybrat znovu.">
           <div className="space-y-5">
@@ -133,6 +156,39 @@ export function SettingsView({ lists, akce, person, year }: { lists: Lists; akce
               Uložit seznamy
             </Button>
             {listsDirty && <Button onClick={() => setDraft(lists)}>Vrátit změny</Button>}
+          </div>
+        </Card>
+      </div>
+
+      <div className="lg:col-span-2">
+        <Card
+          title="Šablony publikací"
+          description="Co který tým zadává pořád stejně: kanály, domény, prodejny a délka. V nové publikaci se šablona vybere jedním kliknutím a appka si u každého pamatuje tu naposledy použitou. Šablonu jde uložit i přímo z formuláře publikace."
+        >
+          <div className="space-y-4">
+            {groupByTeam(templates).map(([team, ts]) => (
+              <div key={team}>
+                <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">{team || 'Ostatní'}</h3>
+                <ul className="divide-y divide-line rounded-xl ring-1 ring-line">
+                  {ts.map((t) => (
+                    <li key={t.id} className="flex items-center gap-3 px-3 py-2">
+                      <span className="size-2.5 shrink-0 rounded-full" style={{ background: hue(t.channels[0] ?? '') }} aria-hidden />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold text-ink">{t.name}</span>
+                        <span className="block truncate text-xs text-muted">{templateSummary(t, lists)}</span>
+                      </span>
+                      <Button variant="ghost" className="px-2" onClick={() => setEditing({ template: t, isNew: false, key: Date.now() })} aria-label={`Upravit šablonu ${t.name}`}><Pencil className="size-4" /></Button>
+                      <Button variant="ghost" className="px-2" onClick={() => removeTemplate(t)} disabled={!!busy} aria-label={`Smazat šablonu ${t.name}`}><Trash2 className="size-4" /></Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+            {templates.length === 0 && <p className="text-sm text-muted">Žádné šablony. Přidej vlastní, nebo obnov výchozí sadu.</p>}
+            <div className="flex flex-wrap gap-2">
+              <Button variant="primary" onClick={() => setEditing({ template: blankTemplate(), isNew: true, key: Date.now() })}><Plus className="size-4" /> Nová šablona</Button>
+              {templates.length === 0 && <Button onClick={restoreTemplates} disabled={!!busy}>Obnovit výchozí šablony</Button>}
+            </div>
           </div>
         </Card>
       </div>
@@ -175,6 +231,18 @@ export function SettingsView({ lists, akce, person, year }: { lists: Lists; akce
           )}
         </Card>
       </div>
+
+      {editing && (
+        <TemplateModal
+          key={editing.key}
+          template={editing.template}
+          isNew={editing.isNew}
+          lists={lists}
+          teams={uniq(templates.map((t) => t.team).filter(Boolean))}
+          onSave={storeTemplate}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   )
 }

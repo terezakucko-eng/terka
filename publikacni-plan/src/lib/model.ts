@@ -96,6 +96,38 @@ export const DEFAULT_LISTS: Lists = {
   ],
 }
 
+/** Preset of the publication form: what one team fills in the same way every time. */
+export interface Template {
+  id: string
+  name: string
+  /** Who it is for (CRM, Sociální sítě…); groups the presets in the form. */
+  team: string
+  channels: string[]
+  domains: string[]
+  stores: string[]
+  /** Length in days; 1 = the publication starts and ends the same day. */
+  days: number
+  /** Outline copied into the description of a new publication. */
+  description: string
+}
+
+const RS = (...countries: string[]) => countries.map((c) => `Růžový Slon ${c}`)
+const preset = (id: string, team: string, name: string, channel: string, domains: string[], days = 1): Template =>
+  ({ id, team, name, channels: [channel], domains, stores: [], days, description: '' })
+
+// Výchozí šablony: nejčastější zadání v kalendáři 2025–2026 (newsletter a IG pro CZ na jeden den,
+// banner na úvodní stránce pro všechny země na týden). Tým si je upraví v Nastavení.
+export const DEFAULT_TEMPLATES: Template[] = [
+  preset('newsletter-cz', 'CRM', 'Newsletter CZ', 'Newsletter', RS('CZ')),
+  preset('sms-cz-sk', 'CRM', 'SMS CZ + SK', 'SMS', RS('CZ', 'SK')),
+  preset('ig-post', 'Sociální sítě', 'IG post', 'IG - post', RS('CZ')),
+  preset('ig-reels', 'Sociální sítě', 'IG reels', 'IG - reels', RS('CZ', 'SK')),
+  preset('ig-stories', 'Sociální sítě', 'IG stories', 'IG - stories', RS('CZ')),
+  preset('ig-influenceri', 'Sociální sítě', 'Influenceři', 'IG - Influenceři', RS('CZ')),
+  preset('hp-banner', 'Web', 'HP banner – všechny země', 'HP Banner', RS('CZ', 'SK', 'HU', 'RO', 'SI', 'HR', 'BG'), 7),
+  preset('magazin', 'Obsah', 'Článek v magazínu', 'Magazín - články', RS('CZ')),
+]
+
 /** 'Růžový Slon CZ' → { brand: 'Růžový Slon', country: 'CZ' } */
 export function splitDomain(domain: string): { brand: string; country: string } {
   const i = domain.lastIndexOf(' ')

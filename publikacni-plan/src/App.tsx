@@ -11,13 +11,15 @@ import { Logo, Sidebar } from './components/Sidebar'
 import { Button, cx, inputClass, Segmented, Spinner, toggle, useToast } from './components/ui'
 import { type TimelineItem, YearTimeline } from './components/YearTimeline'
 import { isDemo } from './config'
-import { movePublikace, resetDemo, useAkce, useAuth, useLists, usePublikace } from './data/store'
+import { movePublikace, resetDemo, useAkce, useAuth, useLists, usePublikace, useTemplates } from './data/store'
 import { hue } from './lib/colors'
 import { download, toCsv } from './lib/csv'
 import { addDays, daysInMonth, formatDate, formatRange, iso, monthOf, monthTitle, todayISO, yearOf, type ISODate } from './lib/dates'
 import { isFiltered, matchAkce, matchPublikace } from './lib/filters'
+import { HELP } from './lib/help'
 import { domainSummary, storeSummary } from './lib/format'
 import { type Akce, brandsOf, emptyLinks, type Lists, type Person, type Publikace, SIGNIFICANT_DAY, splitDomain, STATUS, statusOf, uniq } from './lib/model'
+import { applyTemplate, rememberedTemplateId } from './lib/templates'
 import { type Mode, useUrlState } from './lib/urlState'
 
 export default function App() {
@@ -28,7 +30,7 @@ export default function App() {
 }
 
 type Dialog =
-  | { kind: 'p'; draft: PublikaceDraft; key: number }
+  | { kind: 'p'; draft: PublikaceDraft; key: number; templateId?: string | null }
   | { kind: 'a'; draft: AkceDraft; key: number }
 
 const GROUPS: Record<'akce' | 'publikace', [string, string][]> = {
@@ -52,6 +54,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
   const pubs = usePublikace(year, true)
   const akceLive = useAkce(true)
   const lists = useLists(true)
+  const templates = useTemplates(true)
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -118,12 +121,13 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
 
   const defaultDate = (): ISODate => (yearOf(today) === year && monthOf(today) === month0 ? today : iso(year, view === 'kalendar' ? month0 : 0, 1))
 
-  const newPublikace = (date: ISODate = defaultDate(), over: Partial<PublikaceDraft> = {}) =>
-    setDialog({
-      kind: 'p',
-      key: ++dialogKey,
-      draft: { id: null, name: '', dateFrom: date, dateTo: date, channels: [], domains: [], stores: [], akceId: null, description: '', links: emptyLinks(), ready: false, ...over },
-    })
+  /** A new form starts from the preset this person used last; what the caller sets (dates, domains of a plan item) wins. */
+  const newPublikace = (date: ISODate = defaultDate(), over: Partial<PublikaceDraft> = {}) => {
+    const blank: PublikaceDraft = { id: null, name: '', dateFrom: date, dateTo: date, channels: [], domains: [], stores: [], akceId: null, description: '', links: emptyLinks(), ready: false, ...over }
+    const remembered = rememberedTemplateId()
+    const template = templates.find((t) => t.id === remembered)
+    setDialog({ kind: 'p', key: ++dialogKey, draft: template ? applyTemplate(blank, template, 'fill') : blank, templateId: template?.id ?? null })
+  }
 
   const newAkce = () =>
     setDialog({
@@ -232,13 +236,13 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                 )}
                 {view === 'rok' && (
                   <>
-                    <Segmented label="Co zobrazit" value={mode} onChange={(m) => update({ mode: m, group: '' })} options={[['akce', 'Roční plán'], ['publikace', 'Publikace']]} />
+                    <Segmented label="Co zobrazit" value={mode} onChange={(m) => update({ mode: m, group: '' })} options={[['akce', 'Roční plán'], ['publikace', 'Publikace']]} hints={HELP} />
                     <Segmented label="Řádky podle" value={groupKey} onChange={(group) => update({ group })} options={GROUPS[mode as 'akce' | 'publikace']} />
                   </>
                 )}
                 {view === 'seznam' && (
                   <>
-                    <Segmented label="Co zobrazit" value={mode} onChange={(m) => update({ mode: m })} options={[['akce', 'Roční plán'], ['publikace', 'Publikace'], ['vse', 'Vše']]} />
+                    <Segmented label="Co zobrazit" value={mode} onChange={(m) => update({ mode: m })} options={[['akce', 'Roční plán'], ['publikace', 'Publikace'], ['vse', 'Vše']]} hints={HELP} />
                     <Button variant="ghost" onClick={() => (isDemo ? toast('V ukázce se soubory nestahují, v ostré verzi ano.') : exportCsv(listRows(mode, fa, fp), year, akceById, lists, today))}>
                       <Download className="size-4" /> Excel
                     </Button>
@@ -259,7 +263,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
           )}
 
           {view === 'nastaveni' ? (
-            <SettingsView key={JSON.stringify(lists)} lists={lists} akce={allAkce} person={person} year={year} />
+            <SettingsView key={JSON.stringify(lists)} lists={lists} templates={templates} akce={allAkce} person={person} year={year} />
           ) : loading && !error ? (
             <Spinner />
           ) : (
@@ -324,6 +328,8 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
           key={dialog.key}
           draft={dialog.draft}
           lists={lists}
+          templates={templates}
+          templateId={dialog.templateId}
           akce={allAkce}
           person={person}
           today={today}

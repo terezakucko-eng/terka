@@ -4,9 +4,10 @@ import { deleteAkce, saveAkce } from '../data/store'
 import { hue } from '../lib/colors'
 import { formatRange } from '../lib/dates'
 import { personLine } from '../lib/format'
+import { HELP } from '../lib/help'
 import { type AkceInput, type Links, LINK_LABELS, type Lists, type Person, type Publikace, SIGNIFICANT_DAY, uniq } from '../lib/model'
 import { DomainPicker, StorePicker } from './pickers'
-import { Button, Field, inputClass, Sheet, Tag, useConfirm, useToast } from './ui'
+import { Button, Field, HelpDot, inputClass, Sheet, Tag, useConfirm, useToast } from './ui'
 
 export interface AkceDraft extends AkceInput {
   id: string | null
@@ -105,7 +106,7 @@ export function AkceModal({ draft, lists, publikace, person, onClose, onOpenPubl
 
   return (
     <Sheet
-      title={d.id ? (isDay ? 'Významný den' : 'Akce z ročního plánu') : 'Nová akce do ročního plánu'}
+      title={<span className="inline-flex items-center gap-1.5">{d.id ? (isDay ? 'Významný den' : 'Akce z ročního plánu') : 'Nová akce do ročního plánu'} {!isDay && <HelpDot text={HELP.akce} label="Co je akce" />}</span>}
       subtitle={d.id && d.dateFrom && d.dateTo ? <span className="flex items-center gap-2"><Tag hue={hue(d.type)}>{d.type}</Tag> · {formatRange(d.dateFrom, d.dateTo)}</span> : undefined}
       onClose={close}
       footer={

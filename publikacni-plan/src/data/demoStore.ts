@@ -7,7 +7,8 @@ import type { User } from 'firebase/auth'
 import { useMemo, useSyncExternalStore } from 'react'
 import { significantDayId, significantDays } from '../lib/holidays'
 import { type Migrated, migrateCampaign, migrateYearly, type OldCampaign, type OldYearDoc } from '../lib/migrate'
-import { type Akce, type AkceInput, DEFAULT_LISTS, type Lists, type Person, type Publikace, type PublikaceInput } from '../lib/model'
+import { type Akce, type AkceInput, DEFAULT_LISTS, DEFAULT_TEMPLATES, type Lists, type Person, type Publikace, type PublikaceInput, type Template } from '../lib/model'
+import { normalizeTemplates } from '../lib/templates'
 import type { AuthState, Live } from './store'
 
 export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
@@ -24,6 +25,7 @@ interface DB {
   akce: Akce[]
   publikace: Publikace[]
   lists: Lists | null
+  templates: Template[] | null
 }
 
 function readOld(): Old {
@@ -46,6 +48,7 @@ function seed(): DB {
     akce: [...migrateYearly(old.yearly).map((m) => ({ id: m.id, ...m.data, ...tracked(DEMO_PERSON, at) })), ...days],
     publikace: old.campaigns.map(migrateCampaign).filter((m) => m !== null).map((m) => ({ id: m.id, ...m.data, ...tracked(DEMO_PERSON, at) })),
     lists: null,
+    templates: null,
   }
 }
 
@@ -54,11 +57,12 @@ function load(): DB | null {
     const raw = localStorage.getItem(KEY)
     if (!raw) return null
     const saved = JSON.parse(raw) as DB
-    // Saved before stores existed: fill in the field, keep the viewer's edits.
+    // Saved by an older version: fill in what it lacked, keep the viewer's edits.
     return {
       ...saved,
       akce: saved.akce.map((a) => ({ ...a, stores: a.stores ?? [] })),
       publikace: saved.publikace.map((p) => ({ ...p, stores: p.stores ?? [] })),
+      templates: saved.templates ? normalizeTemplates(saved.templates) : null,
     }
   } catch {
     return null
@@ -127,6 +131,11 @@ export function useLists(enabled: boolean): Lists {
   return enabled && lists ? { ...DEFAULT_LISTS, ...lists } : DEFAULT_LISTS
 }
 
+export function useTemplates(enabled: boolean): Template[] {
+  const { templates } = useDb()
+  return enabled && templates ? templates : DEFAULT_TEMPLATES
+}
+
 // ---------- zápis ----------
 
 const stamp = (by: Person) => ({ updatedAt: Date.now(), updatedBy: by })
@@ -175,6 +184,10 @@ export async function saveLists(lists: Lists) {
   commit({ ...db, lists })
 }
 
+export async function saveTemplates(items: Template[]) {
+  commit({ ...db, templates: items })
+}
+
 export async function createMissing<T extends object>(col: 'akce' | 'publikace', items: Migrated<T>[], by: Person): Promise<number> {
   const existing = new Set(db[col].map((x) => x.id))
   const todo = items.filter((m) => !existing.has(m.id)).map((m) => ({ id: m.id, ...m.data, createdAt: Date.now(), createdBy: by, ...stamp(by) }))
@@ -188,5 +201,5 @@ export async function readOldApp() {
 }
 
 export async function readEverything() {
-  return { exportedAt: new Date().toISOString(), akce: db.akce, publikace: db.publikace, settings: db.lists ? [{ id: 'lists', ...db.lists }] : [] }
+  return { exportedAt: new Date().toISOString(), akce: db.akce, publikace: db.publikace, settings: [...(db.lists ? [{ id: 'lists', ...db.lists }] : []), ...(db.templates ? [{ id: 'templates', items: db.templates }] : [])] }
 }
