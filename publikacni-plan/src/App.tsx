@@ -16,6 +16,7 @@ import { hue } from './lib/colors'
 import { download, toCsv } from './lib/csv'
 import { addDays, daysInMonth, formatDate, formatRange, iso, monthOf, monthTitle, todayISO, yearOf, type ISODate } from './lib/dates'
 import { isFiltered, matchAkce, matchPublikace } from './lib/filters'
+import { HELP } from './lib/help'
 import { domainSummary, storeSummary } from './lib/format'
 import { type Akce, brandsOf, emptyLinks, type Lists, type Person, type Publikace, SIGNIFICANT_DAY, splitDomain, STATUS, statusOf, uniq } from './lib/model'
 import { applyTemplate, rememberedTemplateId } from './lib/templates'
@@ -235,13 +236,13 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                 )}
                 {view === 'rok' && (
                   <>
-                    <Segmented label="Co zobrazit" value={mode} onChange={(m) => update({ mode: m, group: '' })} options={[['akce', 'Roční plán'], ['publikace', 'Publikace']]} />
+                    <Segmented label="Co zobrazit" value={mode} onChange={(m) => update({ mode: m, group: '' })} options={[['akce', 'Roční plán'], ['publikace', 'Publikace']]} hints={HELP} />
                     <Segmented label="Řádky podle" value={groupKey} onChange={(group) => update({ group })} options={GROUPS[mode as 'akce' | 'publikace']} />
                   </>
                 )}
                 {view === 'seznam' && (
                   <>
-                    <Segmented label="Co zobrazit" value={mode} onChange={(m) => update({ mode: m })} options={[['akce', 'Roční plán'], ['publikace', 'Publikace'], ['vse', 'Vše']]} />
+                    <Segmented label="Co zobrazit" value={mode} onChange={(m) => update({ mode: m })} options={[['akce', 'Roční plán'], ['publikace', 'Publikace'], ['vse', 'Vše']]} hints={HELP} />
                     <Button variant="ghost" onClick={() => (isDemo ? toast('V ukázce se soubory nestahují, v ostré verzi ano.') : exportCsv(listRows(mode, fa, fp), year, akceById, lists, today))}>
                       <Download className="size-4" /> Excel
                     </Button>

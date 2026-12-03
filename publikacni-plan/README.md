@@ -13,6 +13,9 @@ rs-publikacni-plan.netlify.app.
   publikaci se vyberou jedním kliknutím, appka si u každého pamatuje naposledy použitou (v prohlížeči)
   a rovnou ji předvyplní. Šablony jsou společné pro tým (`plan_settings/templates`), spravují se
   v Nastavení nebo se uloží přímo z formuláře publikace.
+- **Nápověda po najetí myší**: tlačítka „+ Publikace“ a „+ Akce“, přepínač Roční plán / Publikace
+  a otazník v záhlaví obou formulářů vysvětlí rozdíl mezi akcí a publikací (texty v `src/lib/help.ts`).
+  Na telefonu se otazník otevře ťuknutím.
 - **Nastavení**: seznamy domén, kanálů, prodejen a typů akcí, šablony publikací, významné dny na
   další rok, import ze staré appky a záloha.
 

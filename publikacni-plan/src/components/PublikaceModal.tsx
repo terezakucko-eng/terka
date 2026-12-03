@@ -5,10 +5,11 @@ import { deletePublikace, savePublikace, saveTemplates } from '../data/store'
 import { hue } from '../lib/colors'
 import { formatRange, overlaps, yearOf } from '../lib/dates'
 import { personLine } from '../lib/format'
+import { HELP } from '../lib/help'
 import { type Akce, type Links, LINK_LABELS, type Lists, type Person, type PublikaceInput, statusOf, type Template, uniq } from '../lib/model'
 import { applyTemplate, clearTemplate, groupByTeam, rememberTemplate, templateFromDraft, templateSummary } from '../lib/templates'
 import { ChannelPicker, DomainPicker, StorePicker } from './pickers'
-import { Button, Chip, Field, inputClass, Sheet, StatusPill, useConfirm, useToast } from './ui'
+import { Button, Chip, Field, HelpDot, inputClass, Sheet, StatusPill, useConfirm, useToast } from './ui'
 
 export interface PublikaceDraft extends PublikaceInput {
   id: string | null
@@ -138,7 +139,7 @@ export function PublikaceModal({ draft, lists, templates, templateId = null, akc
 
   return (
     <Sheet
-      title={d.id ? 'Publikace' : 'Nová publikace'}
+      title={<span className="inline-flex items-center gap-1.5">{d.id ? 'Publikace' : 'Nová publikace'} <HelpDot text={HELP.publikace} label="Co je publikace" /></span>}
       subtitle={status && d.id ? <span className="flex items-center gap-2"><StatusPill status={status} /> {formatRange(d.dateFrom, d.dateTo)}</span> : undefined}
       onClose={close}
       footer={

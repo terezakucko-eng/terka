@@ -4,10 +4,11 @@ import { isDemo } from '../config'
 import { logOut } from '../data/store'
 import { hue } from '../lib/colors'
 import { EMPTY_FILTERS, type Filters, isFiltered } from '../lib/filters'
+import { HELP } from '../lib/help'
 import { brandsOf, countriesOf, type Lists, type Person } from '../lib/model'
 import { useTheme, type ThemePref } from '../lib/theme'
 import { type View } from '../lib/urlState'
-import { Button, cx, toggle } from './ui'
+import { Button, cx, Hint, toggle } from './ui'
 
 const NAV: [View, string, typeof CalendarDays][] = [
   ['kalendar', 'Kalendář', CalendarDays],
@@ -76,8 +77,8 @@ export function Sidebar({ view, onView, lists, filters, onFilters, showChannels,
       </div>
 
       <div className="grid grid-cols-[1fr_auto] gap-2 px-1">
-        <Button variant="primary" onClick={onNewPublikace}><Plus className="size-4" /> Publikace</Button>
-        <Button onClick={onNewAkce} title="Nová akce do ročního plánu"><Plus className="size-4" /> Akce</Button>
+        <Hint text={HELP.publikace}><Button variant="primary" className="flex-1" onClick={onNewPublikace}><Plus className="size-4" /> Publikace</Button></Hint>
+        <Hint text={HELP.akce}><Button onClick={onNewAkce}><Plus className="size-4" /> Akce</Button></Hint>
       </div>
 
       <nav aria-label="Pohledy" className="space-y-0.5">
