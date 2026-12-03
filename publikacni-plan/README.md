@@ -31,6 +31,10 @@ odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publika
 Appka běží na **Firebase Hosting** ve stejném projektu jako data:
 **https://publikacni-plan.web.app**. Tahle adresa je pro přihlášení povolená automaticky.
 
+Stav k 3. 12. 2026: kroky 1 a 2 jsou hotové (Google přihlášení je zapnuté, appka i pravidla jsou
+nasazené ručně). Secret pro automatické nasazování zatím nastavený není, další nasazení je tedy
+zase ruční.
+
 1. **Google přihlášení**: Firebase console → projekt *publikacni-plan* → Authentication →
    Sign-in method → Google → Enable.
 2. **Nasazení appky i pravidel** (`firestore.rules`, firemní doména `ruzovyslon.cz`):
