@@ -26,6 +26,9 @@ odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publika
 
 - Statická React appka (Vite) na Firebase Hosting, data ve Firebase (projekt `publikacni-plan`, Firestore).
   Server ani databázi tu není potřeba spravovat.
+- Stránku appky si prohlížeč do mezipaměti neukládá (`no-cache` ve `firebase.json`, platí pro všechny
+  adresy kromě `/assets/`), soubory v `/assets/` ano, protože mají v názvu otisk obsahu. Nová verze je
+  tak po nasazení vidět hned, i na telefonu. Chybějící soubor v `/assets/` vrací 404, ne stránku appky.
 - Přihlášení firemním Google účtem. Kdo smí dovnitř, hlídají **pravidla ve Firestore**
   (`firestore.rules`), ne jen appka.
   Přihlašovací stránky Firebase (`/__/auth/…`) běží na stejné adrese jako appka (`authDomainFor`
