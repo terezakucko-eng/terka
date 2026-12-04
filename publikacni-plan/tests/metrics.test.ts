@@ -26,11 +26,11 @@ const data = (over: Partial<Metrics> = {}): Metrics => ({
     month('2025-11', STORES, 500), month('2026-11', STORES, null),
   ],
   costs: [
-    { m: '2026-11', market: CZ, tag: 'Performance', line: 'Google Ads', actual: 30, plan: 28, forecast: null },
-    { m: '2026-11', market: 'Růžový Slon', tag: 'Brand', line: 'TV', actual: 20, plan: 25, forecast: null },
-    { m: '2026-11', market: '', tag: 'Ostatní', line: 'Mzdy', actual: 99, plan: null, forecast: null },
-    { m: '2025-11', market: CZ, tag: 'Performance', line: 'Google Ads', actual: 20, plan: null, forecast: null },
-    { m: '2025-11', market: 'Růžový Slon', tag: 'Brand', line: 'TV', actual: 10, plan: null, forecast: null },
+    { m: '2026-11', market: CZ, tag: 'Performance', line: 'Google Ads', actual: 30, plan: 28, forecast: null, spend: null },
+    { m: '2026-11', market: 'Růžový Slon', tag: 'Brand', line: 'TV', actual: 20, plan: 25, forecast: null, spend: null },
+    { m: '2026-11', market: '', tag: 'Ostatní', line: 'Mzdy', actual: 99, plan: null, forecast: null, spend: null },
+    { m: '2025-11', market: CZ, tag: 'Performance', line: 'Google Ads', actual: 20, plan: null, forecast: null, spend: null },
+    { m: '2025-11', market: 'Růžový Slon', tag: 'Brand', line: 'TV', actual: 10, plan: null, forecast: null, spend: null },
   ],
   channels: [
     { m: '2026-11', market: CZ, channel: 'Google ads sea', group: 'Paid', brand: false, sessions: 600, orders: 6, revenue: 60, cost: 30 },
@@ -283,9 +283,9 @@ describe('channels', () => {
   })
 
   it('keeps the day the running month counts through only when it is a day', () => {
-    expect(normalizeMetrics({ channelsThrough: '2026-12-02' }).channelsThrough).toBe('2026-12-02')
-    expect(normalizeMetrics({ channelsThrough: '2026-12' }).channelsThrough).toBe('')
-    expect(normalizeMetrics({}).channelsThrough).toBe('')
+    expect(normalizeMetrics({ runningThrough: '2026-12-02' }).runningThrough).toBe('2026-12-02')
+    expect(normalizeMetrics({ runningThrough: '2026-12' }).runningThrough).toBe('')
+    expect(normalizeMetrics({}).runningThrough).toBe('')
   })
 })
 
@@ -302,11 +302,24 @@ describe('cost lines', () => {
   })
 
   it('carries the marketing plan, which a single market has too', () => {
-    const line = { m: '2026-11', market: CZ, tag: 'Performance' as const, line: 'Sklik', plan: null }
+    const line = { m: '2026-11', market: CZ, tag: 'Performance' as const, line: 'Sklik', plan: null, spend: null }
     const m = data({ costs: [{ ...line, actual: 8, forecast: 10 }] })
     expect(costLines(m, [CZ], [], ['2026-11'], false)).toEqual([{ tag: 'Performance', line: 'Sklik', actual: 8, plan: null, forecast: 10, before: 0 }])
     const ahead = data({ costs: [{ ...line, actual: 0, forecast: 10 }] })                    // planned, nothing spent yet
     expect(costLines(ahead, [CZ], [], ['2026-11'], true).map((l) => [l.line, l.plan, l.forecast])).toEqual([['Sklik', 0, 10]])
+  })
+
+  it('counts a month the books have not caught up with by what the ad systems already spent', () => {
+    const row = { m: '2026-12', market: CZ, tag: 'Performance' as const, plan: null, forecast: 100 }
+    const m = data({ costs: [
+      { ...row, line: 'Google Ads', actual: 0, spend: 40 },      // no invoice yet
+      { ...row, line: 'Sklik', actual: 25, spend: 9 },           // credit bought ahead: the invoice is the bigger number
+      { ...row, tag: 'Brand' as const, line: 'TV', actual: 0, spend: null },
+    ] })
+    expect(costLines(m, [CZ], [], ['2026-12'], false).map((l) => [l.line, l.actual, l.forecast])).toEqual([['TV', 0, 100], ['Google Ads', 40, 100], ['Sklik', 25, 100]])
+    expect(totals(m, [CZ], [], ['2026-12']).performance).toBe(65)
+    expect(normalizeMetrics({ costs: [{ m: '2026-12', market: CZ, tag: 'Performance', line: 'Sklik', actual: 1, spend: 2 }] }).costs[0].spend).toBe(2)
+    expect(normalizeMetrics({ costs: [{ m: '2026-11', market: CZ, tag: 'Performance', line: 'Sklik', actual: 1 }] }).costs[0].spend).toBeNull()
   })
 })
 
@@ -324,7 +337,7 @@ describe('stored data', () => {
     expect(m.closedThrough).toBe('')
     expect(m.months).toEqual([{ m: '2026-11', market: CZ, revenue: 5, orders: null, sessions: null, target: null, goods: false }])
     expect(m.channels).toEqual([{ m: '2026-11', market: CZ, channel: 'Direct', group: 'Other', brand: false, sessions: 0, orders: 0, revenue: 0, cost: 0 }])
-    expect(m.costs).toEqual([{ m: '2026-11', market: '', tag: 'Ostatní', line: 'Ostatní', actual: 3, plan: null, forecast: null }])
+    expect(m.costs).toEqual([{ m: '2026-11', market: '', tag: 'Ostatní', line: 'Ostatní', actual: 3, plan: null, forecast: null, spend: null }])
     expect(m.days.map((d) => d.d)).toEqual(['2026-12-01'])
     expect(m.sources).toEqual([{ name: 'Power BI', what: 'tržby', range: '2025–2026', updated: '2026-12-03' }, { name: 'Plán', what: '', range: '', updated: '' }])
     expect(m.status).toEqual({ checkedAt: 1000, ok: false, problems: ['Chybí list.'] })

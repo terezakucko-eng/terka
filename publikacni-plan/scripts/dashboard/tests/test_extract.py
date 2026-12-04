@@ -86,7 +86,7 @@ class Default(unittest.TestCase):
         self.assertEqual(len([c for c in self.data['channels'] if c['m'] <= '2026-11']), 23 * 3 * 2)
 
     def test_running_month_has_channels_from_the_daily_sheet(self):
-        self.assertEqual(self.data['channelsThrough'], '2026-12-01')
+        self.assertEqual(self.data['runningThrough'], '2026-12-01')
         rows = by([c for c in self.data['channels'] if c['m'] == '2026-12'], 'market', 'channel')
         self.assertEqual({market for market, _ in rows}, set(extract.MARKET.values()))           # every market, not only Power BI's two
         self.assertEqual(sorted(ch for market, ch in rows if market == CZ), ['Brand organic', 'Direct', 'Google ads sea', 'Ostatní performance'])   # nothing for a channel with zeros
@@ -130,6 +130,16 @@ class Default(unittest.TestCase):
         self.assertIn(('2026-03', '', 'Ostatní', 'IT a licence'), self.costs)                  # shared by the brands
         self.assertIn(('2026-03', 'Kondomshop CZ', 'Performance', 'Srovnávače'), self.costs)
 
+    def test_running_month_costs_carry_ad_spend_so_far(self):
+        revenue = fx.day_revenue('RS CZ', dt.date(2026, 12, 1))
+        ads = self.costs[('2026-12', CZ, 'Performance', 'Google Ads')]                          # next to what the finance plan has for the line
+        self.assertEqual((ads['actual'], ads['plan'], ads['spend']), (0, fx.cost(0, 12, 1), round(0.1 * revenue)))
+        other = self.costs[('2026-12', CZ, 'Performance', 'Ostatní performance')]               # a line the finance plan does not have
+        self.assertEqual((other['actual'], other['plan'], other['forecast'], other['spend']), (0, 0, 0, round(0.01 * revenue)))
+        self.assertIn(('2026-12', HU, 'Performance', 'Google Ads'), self.costs)                 # every market of the daily sheet
+        self.assertNotIn('spend', self.costs[('2026-11', CZ, 'Performance', 'Google Ads')])     # a whole month: the books say what it cost
+        self.assertNotIn('spend', self.costs[('2026-12', 'Růžový Slon', 'Brand', 'TV')])        # no ad system behind it
+
     def test_costs_take_each_year_from_its_own_tab(self):
         self.assertEqual(self.report['costYears'], [2026, 2027])
         self.assertEqual(self.costs[('2026-01', CZ, 'Performance', 'Google Ads')]['actual'], fx.cost(0, 1, 3))   # not the copy in the 2027 tab
@@ -162,7 +172,7 @@ class Calendar(unittest.TestCase):
         self.assertEqual(december['revenue'], fx.month_revenue('RS CZ', '2026-12'))
         self.assertEqual((december['sessions'], december['orders']), (fx.estimated('RS CZ', fx.month_visits('RS CZ', '2026-12')), fx.month_orders('RS CZ', '2026-12')))
         channels = by(data['channels'], 'm', 'market', 'channel')                               # and so do its channels: December whole, January so far
-        self.assertEqual(data['channelsThrough'], '2027-01-01')
+        self.assertEqual(data['runningThrough'], '2027-01-01')
         self.assertEqual(channels[('2026-12', CZ, 'Direct')]['revenue'], round(0.3 * fx.month_revenue('RS CZ', '2026-12')))
         self.assertEqual(channels[('2027-01', CZ, 'Direct')]['revenue'], round(0.3 * fx.day_revenue('RS CZ', dt.date(2027, 1, 1))))
         self.assertEqual(months[('2027-01', CZ)]['target'], fx.month_target('RS CZ', '2027-01'))
@@ -190,12 +200,12 @@ class Calendar(unittest.TestCase):
 
     def test_channels_wait_for_the_first_settled_day_of_a_month(self):
         data, _ = built(dt.date(2026, 12, 2))                                                  # 30 Nov is the newest settled day
-        self.assertEqual(data['channelsThrough'], '')
+        self.assertEqual(data['runningThrough'], '')
         self.assertFalse([c for c in data['channels'] if c['m'] == '2026-12'])
 
     def test_month_without_channel_tabs_has_no_channels(self):
         data, _ = built(drop_tabs=('2026_12 Kanály výpočet',))
-        self.assertEqual(data['channelsThrough'], '')
+        self.assertEqual(data['runningThrough'], '')
         self.assertFalse([c for c in data['channels'] if c['m'] == '2026-12'])
 
 

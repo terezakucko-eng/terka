@@ -10,7 +10,7 @@ names tabs and labels only, never values, because the workflow log is public.
 
 Sources (the keys are used everywhere):
   avengers  daily revenue log, daily plans, visits and orders, monthly targets, months closed in the books,
-            channels of the month that is still running
+            channels and ad spend of the month that is still running
   finplan   marketing costs by month with the Brand / Performance / Ostatní label
   drivers   budget model: monthly history of every business, also the ones without an e-shop
   data      Power BI export: monthly totals and the channel breakdown of the two biggest markets
@@ -59,6 +59,9 @@ CHANNEL_NAME = {
     'Seznam organic nonbrand': 'Seznam organic', 'Ostatní performance (bez sessions)': 'Ostatní performance',
 }
 CHANNEL_KIND = {'paid': ('Paid', False), 'brand': ('Brand & Direct', True), 'direct': ('Brand & Direct', False), 'nonpaid': ('Organic', False)}
+# and its ad spend by channel belongs to these cost lines of the finance plan
+SPEND_LINE = [(r'^google ads', 'Google Ads'), (r'^seznam sklik', 'Sklik'), (r'^(heureka|zbozi|srovname|arukereso)', 'Srovnávače'), (r'^affil', 'Affiliate'),
+              (r'^sms', 'SMS'), (r'^newsletter', 'E-mailing')]
 
 SOURCE_LABEL = {'avengers': 'Denní přehled trhů', 'finplan': 'Finanční plán marketingu', 'drivers': 'Rozpočtový model', 'data': 'Export z Power BI'}
 
@@ -643,7 +646,7 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
     # 2b) channels of the months after Power BI's last one, so far: the daily sheet has them for every market
     known_channels = {c['channel']: (c['group'], c['brand']) for c in channels}
     calc_tabs, input_tabs = month_tabs(avengers, 'Kanály výpočet'), month_tabs(avengers, 'Kanály vstupy')
-    channels_through = ''
+    running_through, spend = '', collections.defaultdict(float)
     for m in sorted(calc_tabs):
         if m <= max(power_bi_months, default='') or m > as_of[:7] or m not in input_tabs:
             continue
@@ -659,11 +662,14 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
             row['sessions'] += x['sessions'] * consent(m, market)   # measured there
             for field in ('orders', 'revenue', 'cost'):
                 row[field] += x[field]
+            if x['cost'] > 0:
+                line = next((label for rx, label in SPEND_LINE if re.search(rx, name.lower())), 'Ostatní performance')
+                spend[(m, market, line)] += x['cost']
         for row in merged.values():
             row.update({field: r0(row[field]) for field in ('sessions', 'orders', 'revenue', 'cost')})
             if any(row[field] for field in ('sessions', 'orders', 'revenue', 'cost')):
                 channels.append(row)
-        channels_through = max(channels_through, through)
+        running_through = max(running_through, through)
 
     # 3) invoiced revenue fills what is missing and replaces goods-only numbers
     mismatches = 0
@@ -737,6 +743,18 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
                       'sessions': visits.get(key) if counted else None, 'orders': orders.get(key) if counted else None}
 
     costs, cost_years = read_costs(load(paths['finplan']))
+    # ad spend so far of the months read from the daily sheet, next to what the finance plan has booked for them
+    booked = {}
+    for c in costs:
+        if c['tag'] != 'Ostatní' and (c['tag'] == 'Performance' or (c['m'], c['market'], c['line']) not in booked):
+            booked[(c['m'], c['market'], c['line'])] = c
+    for (m, market, line), value in sorted(spend.items()):
+        row = booked.get((m, market, line))
+        if row is None:
+            row = {'m': m, 'market': market, 'tag': 'Performance', 'line': line, 'actual': 0, 'plan': 0, 'forecast': 0}
+            costs.append(row)
+        row['spend'] = r0(value)
+    costs.sort(key=lambda c: (c['m'], c['market'], c['tag'], c['line']))
 
     def source(key: str, what: str, rng: str) -> dict:
         out = {'name': names.get(key) or SOURCE_LABEL[key], 'what': what, 'range': rng}
@@ -747,16 +765,16 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
     pbi = sorted(power_bi_months)
     daily_from = min(d['d'] for d in days)
     dataset = {
-        'asOf': as_of, 'closedThrough': closed_through, 'lastMonth': last_month, 'channelsThrough': channels_through,
+        'asOf': as_of, 'closedThrough': closed_through, 'lastMonth': last_month, 'runningThrough': running_through,
         'months': month_rows, 'channels': channels, 'costs': costs, 'days': days,
         'sources': [
             source('data', 'Power BI: tržby bez DPH, fakturované objednávky a návštěvy (odhad všech návštěv) po měsících pro Růžový Slon CZ a SK, rozpad na kanály',
                    f'{cz_month(pbi[0])}–{cz_month(pbi[-1])}' if pbi else 'bez dat'),
             source('drivers', 'Měsíční historie tržeb, objednávek a návštěv všech trhů včetně Flagranti, prodejen a B2B',
                    f'{cz_month(START)}–{cz_month(history_end)}'),
-            source('finplan', 'Marketingové náklady se štítkem Brand / Performance / Ostatní: skutečnost, plán a rok předtím',
+            source('finplan', 'Marketingové náklady se štítkem Brand / Performance / Ostatní: skutečnost (schválené faktury), plán a rok předtím',
                    f'{cz_month(max(START, ym(cost_years[0] - 1, 1)))}–{cz_month(ym(cost_years[-1], 12))}'),
-            source('avengers', 'Denní tržby, plán dne, návštěvy a objednávky; měsíční plán tržeb a měsíce uzavřené v účetnictví; kanály měsíce, který ještě běží',
+            source('avengers', 'Denní tržby, plán dne, návštěvy a objednávky; měsíční plán tržeb a měsíce uzavřené v účetnictví; kanály a útrata v reklamních systémech za měsíc, který ještě běží',
                    f'{cz_date(daily_from)}–{cz_date(as_of)}'),
         ],
     }
@@ -765,6 +783,6 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
         'asOf': as_of, 'closedThrough': closed_through, 'lastMonth': last_month, 'historyThrough': history_end,
         'rows': {k: len(dataset[k]) for k in ('months', 'channels', 'costs', 'days')},
         'dailyMonths': sorted(daily_months), 'costYears': cost_years, 'powerBiThrough': pbi[-1] if pbi else '',
-        'sourceMismatches': mismatches, 'channelsThrough': channels_through,
+        'sourceMismatches': mismatches, 'runningThrough': running_through,
     }
     return dataset, report, known

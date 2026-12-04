@@ -35,9 +35,10 @@ rs-publikacni-plan.netlify.app.
   na reklamu, PNO a cena za návštěvu), jeden graf s přepínačem „Dny / Měsíce“ a výběrem metriky
   (po dnech „Nasčítaně / Po dnech“ a u tržeb plán a loňsko „Pondělí na pondělí / Datum na datum“),
   kanály, náklady Brand / Performance proti plánu (finanční plán „Plán FP“ i marketingový
-  „Plán MKT“) a kampaně z plánu. Kanály má i běžící měsíc (z denního přehledu, k poslednímu
-  započtenému dni). U vlastního období kanály a náklady nejsou; stránka to napíše a nabídne
-  poslední celý měsíc. Výběr trhu, období a metriky
+  „Plán MKT“) a kampaně z plánu. Kanály i náklady má i běžící měsíc: kanály z denního přehledu
+  k poslednímu započtenému dni, náklady jako „Zatím“ (schválené faktury a útrata v reklamních
+  systémech) proti oběma plánům. U vlastního období kanály a náklady nejsou; stránka to napíše
+  a nabídne poslední celý měsíc. Výběr trhu, období a metriky
   je v adrese stránky. Výpočty jsou v `src/lib/metrics.ts`, grafy v `src/components/charts.tsx`.
 - **Kdo vidí peníze**: náklady, výsledky a dashboard vidí jen lidé ze seznamu v Nastavení
   (`plan_access/finance`), ne celá firma. Hlídají to pravidla ve Firestore.
@@ -165,7 +166,8 @@ v Google Cloud console (IAM) potřebuje ještě role *Firebase Rules Admin* a *S
   od začátku měsíce, datum „Data k datu“) a `RRRR_MM Kanály vstupy` (měřené návštěvy a objednávky),
   pro všech devět trhů. Kanály se přejmenují na názvy z Power BI (organický brand Google a Seznam
   dohromady jako „Brand organic“), návštěvy se přepočtou koeficientem jako jinde a součet kanálů musí
-  sedět na řádek `TOTAL` trhu. Dashboard u běžícího měsíce píše, ke kterému dni čísla jsou,
+  sedět na řádek `TOTAL` trhu. Den, ke kterému čísla běžícího měsíce jsou, je v datech jako
+  `runningThrough`. Dashboard ho u běžícího měsíce píše
   a meziroční srovnání kanálů neukazuje.
 - **Denní čísla**: den se počítá, až když je jeho snímek aspoň dva dny starý (do té doby dobíhají
   faktury). Zobrazuje se měsíc posledního takového dne a dva měsíce před ním, pokud je log má od 1. dne.
@@ -176,6 +178,11 @@ v Google Cloud console (IAM) potřebuje ještě role *Firebase Rules Admin* a *S
   Ke každému měsíci se bere skutečnost, plán z finančního plánu (v dashboardu „Plán FP“, vedený po
   účtech za celou firmu) a marketingový plán (sloupec „MKT plán“, v dashboardu „Plán MKT“, vedený
   po řádcích). Položka, kterou finanční plán nevyplňuje, tak má aspoň plán marketingový.
+  Objednané brandové kampaně (TV, rádio, billboardy, CLV) a plán SMS jsou v tabulce ve sloupci
+  „MKT plán“ daného měsíce, schválené faktury ve „Skutečnosti“; odtud je dashboard bere i pro měsíc,
+  který ještě běží. K němu úloha navíc ukládá útratu z reklamních systémů od začátku měsíce
+  (pole `spend`, z listu `RRRR_MM Kanály výpočet` denního přehledu: Google Ads, Sklik, srovnávače,
+  affiliate, SMS, e-mailing) a dashboard u každé položky ukáže vyšší z obou čísel.
 
 Nový měsíc ani nový rok nepotřebují zásah: listy `RRRR_MM Přehled trhů`, `RRRR_MM Křivky targetu`,
 `RRRR_MM Kanály výpočet`, `RRRR_MM Kanály vstupy` a `Náklady_MKT_<rok>` si úloha najde podle názvu. Kopie se slovem ZÁLOHA přeskočí.

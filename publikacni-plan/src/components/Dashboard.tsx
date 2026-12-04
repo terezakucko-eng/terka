@@ -94,8 +94,9 @@ function Body({ metrics, akce, finance, auto, pending, dash, onDash, onOpenAkce 
   const from = byDays ? dayFrom : `${months[0]}-01`
   const to = byDays ? dayTo : monthEnd(months[months.length - 1])
   const toLastMonth = () => onDash({ span: 'month', month: last })
-  // The running month has channels of its own, counted through a day the source names.
-  const channelsSoFar = byDays && !range && metrics.channelsThrough.slice(0, 7) === month ? metrics.channelsThrough : ''
+  // The running month has channels and ad spend of its own, counted through a day the source names.
+  const soFar = byDays && !range
+  const channelsSoFar = soFar && metrics.runningThrough.slice(0, 7) === month ? metrics.runningThrough : ''
 
   return (
     <>
@@ -174,9 +175,11 @@ function Body({ metrics, akce, finance, auto, pending, dash, onDash, onOpenAkce 
         : byDays
           ? <WholeMonthsOnly title="Kanály" text={range ? 'Rozpad na kanály je po měsících. Za vlastní výběr dnů ho zdroje nemají.' : 'Rozpad na kanály za měsíc, který ještě běží, v denním přehledu trhů zatím není.'} last={last} onMonth={toLastMonth} />
           : <ChannelsCard metrics={metrics} scope={scope} months={months} period={label} />}
-      {byDays
-        ? <WholeMonthsOnly title="Brand a Performance" text="Náklady vede finanční plán po měsících. Za jednotlivé dny ani za měsíc, který ještě běží, je ukázat nejde." last={last} onMonth={toLastMonth} />
-        : <CostCard metrics={metrics} scope={scope} cmp={cmp} months={months} period={label} />}
+      {range
+        ? <WholeMonthsOnly title="Brand a Performance" text="Náklady vede finanční plán po měsících. Za vlastní výběr dnů je ukázat nejde." last={last} onMonth={toLastMonth} />
+        : soFar
+          ? <CostCard metrics={metrics} scope={scope} markets={scope.markets} months={[month]} period={`${monthName(month)} ${yearOfMonth(month)}, měsíc ještě běží`} running through={channelsSoFar} />
+          : <CostCard metrics={metrics} scope={scope} markets={cmp.markets} months={months} period={label} />}
       <CampaignsCard akce={akce} finance={finance} auto={auto} pending={pending} scope={scope} from={from} to={to} period={label} onOpen={onOpenAkce} />
       <SourcesCard metrics={metrics} />
     </>
@@ -599,8 +602,9 @@ function ChannelRowView({ c, max, whole }: { c: ChannelStat; max: number; whole:
 
 // ---------- Brand and Performance ----------
 
-function CostCard({ metrics, scope, cmp, months, period }: { metrics: Metrics; scope: Scope; cmp: Comparison; months: string[]; period: string }) {
-  const lines = useMemo(() => costLines(metrics, cmp.markets, scope.shared, months, scope.whole), [metrics, cmp.markets, scope, months])
+/** `running`: the month is not over, so the first column is what it has cost so far; `through`: the day its ad spend counts through. */
+function CostCard({ metrics, scope, markets, months, period, running = false, through = '' }: { metrics: Metrics; scope: Scope; markets: string[]; months: string[]; period: string; running?: boolean; through?: ISODate | '' }) {
+  const lines = useMemo(() => costLines(metrics, markets, scope.shared, months, scope.whole), [metrics, markets, scope, months])
   const withPlan = lines.some((l) => (l.plan ?? 0) > 0)
   const withForecast = lines.some((l) => l.forecast > 0)
   const of = (tag: string) => lines.filter((l) => l.tag === tag)
@@ -613,6 +617,8 @@ function CostCard({ metrics, scope, cmp, months, period }: { metrics: Metrics; s
       </Card>
     )
   }
+  // A month that has only begun is better split by what is planned for it than by the few invoices that have come.
+  const planned = running && withForecast
   const cell = 'px-2.5 py-1.5 text-right tabular-nums'
   const row = (label: ReactNode, actual: number, plan: number | null, forecast: number, before: number, strong = false) => (
     <>
@@ -623,31 +629,32 @@ function CostCard({ metrics, scope, cmp, months, period }: { metrics: Metrics; s
       {withForecast && <td className={cx(cell, 'text-muted')}>{forecast ? formatMoney(forecast) : '–'}</td>}
       {withForecast && <td className={cx(cell, 'text-muted')}>{forecast ? formatPercent(actual / forecast, 0) : '–'}</td>}
       <td className={cx(cell, 'text-muted')}>{before ? formatMoney(before) : '–'}</td>
-      <td className="px-2.5 py-1.5 text-right"><Delta diff={change(actual, before || null)} good="none" /></td>
+      {!running && <td className="px-2.5 py-1.5 text-right"><Delta diff={change(actual, before || null)} good="none" /></td>}
     </>
   )
   return (
     <Card label="Brand a Performance">
       <SectionTitle note={`Náklady na reklamu podle finančního plánu marketingu · ${period}`}>Brand a Performance</SectionTitle>
       <SplitBar
-        label="Rozdělení nákladů na reklamu" format={formatShortMoney}
+        label={planned ? 'Rozdělení plánu marketingu na celý měsíc' : 'Rozdělení nákladů na reklamu'} format={formatShortMoney}
         segments={[
-          { key: 'Brand', label: 'Brand', value: total('Brand', 'actual'), color: BRAND },
-          { key: 'Performance', label: 'Performance', value: total('Performance', 'actual'), color: PERFORMANCE },
+          { key: 'Brand', label: 'Brand', value: total('Brand', planned ? 'forecast' : 'actual'), color: BRAND },
+          { key: 'Performance', label: 'Performance', value: total('Performance', planned ? 'forecast' : 'actual'), color: PERFORMANCE },
         ]}
       />
+      {planned && <p className="mt-1.5 text-xs text-muted">Pruh ukazuje plán marketingu na celý měsíc (Plán MKT). Kolik z něj už je utraceno, je ve sloupci Zatím.</p>}
       <div className="-mx-4 mt-4 overflow-x-auto px-4 sm:-mx-5 sm:px-5">
-        <table className={cx('w-full text-[13px]', withPlan && withForecast ? 'min-w-[760px]' : 'min-w-[560px]')}>
+        <table className={cx('w-full text-[13px]', withPlan && withForecast ? (running ? 'min-w-[680px]' : 'min-w-[760px]') : 'min-w-[560px]')}>
           <thead className="text-xs text-muted">
             <tr className="border-b border-line">
               <th scope="col" className="py-2 pr-3 text-left font-semibold">Položka</th>
-              <th scope="col" className="px-2.5 py-2 text-right font-semibold">Skutečnost</th>
+              <th scope="col" className="px-2.5 py-2 text-right font-semibold">{running ? 'Zatím' : 'Skutečnost'}</th>
               {withPlan && <th scope="col" className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">Plán FP</th>}
               {withPlan && <th scope="col" className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">Čerpání FP</th>}
               {withForecast && <th scope="col" className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">Plán MKT</th>}
               {withForecast && <th scope="col" className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">Čerpání MKT</th>}
-              <th scope="col" className="px-2.5 py-2 text-right font-semibold">Loni</th>
-              <th scope="col" className="px-2.5 py-2 text-right font-semibold">Meziročně</th>
+              <th scope="col" className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">{running ? 'Loni celý měsíc' : 'Loni'}</th>
+              {!running && <th scope="col" className="px-2.5 py-2 text-right font-semibold">Meziročně</th>}
             </tr>
           </thead>
           {(['Brand', 'Performance'] as const).map((tag) => of(tag).length > 0 && (
@@ -668,6 +675,7 @@ function CostCard({ metrics, scope, cmp, months, period }: { metrics: Metrics; s
         </table>
       </div>
       <Notes>
+        {running && <li>Zatím = schválené faktury z finančního plánu{through ? `, u reklamních systémů (Google Ads, Sklik, srovnávače, affiliate, SMS) útrata k ${formatDate(through, false)}, když je vyšší` : ''}. TV, rádio a billboardy se tu objeví s fakturou, do té doby je jejich objednaná částka ve sloupci Plán MKT.</li>}
         <li>Štítky Brand a Performance jsou převzaté z finančního plánu marketingu. PNO se počítá jen z Brand + Performance.</li>
         {of('Ostatní').length > 0 && <li>Mimo reklamu: {of('Ostatní').map((l) => l.line).join(', ')}. Do PNO se nepočítá.</li>}
         {withPlan && <li>Plán FP = finanční plán na ten rok. Je vedený po účtech, ne po zemích, proto se ukazuje jen u výběru za všechny e-shopy nebo celou firmu.</li>}
