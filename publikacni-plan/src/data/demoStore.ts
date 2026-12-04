@@ -6,12 +6,14 @@
 import type { User } from 'firebase/auth'
 import { useMemo, useSyncExternalStore } from 'react'
 import { significantDayId, significantDays } from '../lib/holidays'
+import { cleanFinance, type Finance, type FinanceAccess } from '../lib/finance'
+import { emptyMetrics, type Metrics, normalizeMetrics } from '../lib/metrics'
 import { type Migrated, migrateCampaign, migrateYearly, type OldCampaign, type OldYearDoc } from '../lib/migrate'
 import { type Akce, type AkceInput, DEFAULT_LISTS, DEFAULT_TEMPLATES, type Lists, type Person, type Publikace, type PublikaceInput, type Template } from '../lib/model'
 import { normalizeTemplates } from '../lib/templates'
 import type { AuthState, Live } from './store'
 
-export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
+export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', finance: 'plan_finance', access: 'plan_access', metrics: 'plan_metrics', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
 
 const KEY = 'publikacni-plan-ukazka-v1'
 const DEMO_PERSON: Person = { uid: 'ukazka', name: 'Ukázkový uživatel', email: 'ukazka@ruzovyslon.cz' }
@@ -26,6 +28,8 @@ interface DB {
   publikace: Publikace[]
   lists: Lists | null
   templates: Template[] | null
+  finance: Record<string, Finance>
+  access: FinanceAccess
 }
 
 function readOld(): Old {
@@ -49,6 +53,9 @@ function seed(): DB {
     publikace: old.campaigns.map(migrateCampaign).filter((m) => m !== null).map((m) => ({ id: m.id, ...m.data, ...tracked(DEMO_PERSON, at) })),
     lists: null,
     templates: null,
+    finance: {},
+    // In the preview everybody sees the money side, so it can be tried out.
+    access: { admins: [DEMO_PERSON.email], viewers: [] },
   }
 }
 
@@ -63,6 +70,8 @@ function load(): DB | null {
       akce: saved.akce.map((a) => ({ ...a, stores: a.stores ?? [] })),
       publikace: saved.publikace.map((p) => ({ ...p, stores: p.stores ?? [] })),
       templates: saved.templates ? normalizeTemplates(saved.templates) : null,
+      finance: saved.finance ?? {},
+      access: saved.access ?? { admins: [DEMO_PERSON.email], viewers: [] },
     }
   } catch {
     return null
@@ -136,6 +145,33 @@ export function useTemplates(enabled: boolean): Template[] {
   return enabled && templates ? templates : DEFAULT_TEMPLATES
 }
 
+export function useFinanceAccess(enabled: boolean): FinanceAccess | null {
+  const { access } = useDb()
+  return enabled ? access : null
+}
+
+let demoMetrics: Metrics | null = null
+/** Dashboard numbers embedded in the preview page (#demo-metrics); without them the dashboard shows its empty state. */
+function readMetrics(): Metrics {
+  if (demoMetrics) return demoMetrics
+  try {
+    const raw = typeof document === 'undefined' ? null : document.getElementById('demo-metrics')?.textContent
+    demoMetrics = raw ? normalizeMetrics(JSON.parse(raw)) : emptyMetrics()
+  } catch {
+    demoMetrics = emptyMetrics()
+  }
+  return demoMetrics
+}
+
+export function useMetrics(enabled: boolean): Live<Metrics> {
+  return useMemo(() => ({ data: enabled ? readMetrics() : null, error: null }), [enabled])
+}
+
+export function useFinance(enabled: boolean): Live<Map<string, Finance>> {
+  const { finance } = useDb()
+  return useMemo(() => ({ data: enabled ? new Map(Object.entries(finance)) : null, error: null }), [finance, enabled])
+}
+
 // ---------- zápis ----------
 
 const stamp = (by: Person) => ({ updatedAt: Date.now(), updatedBy: by })
@@ -172,12 +208,21 @@ export async function moveAkce(id: string, dateFrom: string, dateTo: string, by:
   commit({ ...db, akce: db.akce.map((a) => (a.id === id ? { ...a, dateFrom, dateTo, ...stamp(by) } : a)) })
 }
 
-export async function deleteAkce(id: string, by: Person) {
+export async function deleteAkce(id: string, by: Person, withFinance = false) {
   commit({
     ...db,
     akce: db.akce.filter((a) => a.id !== id),
     publikace: db.publikace.map((p) => (p.akceId === id ? { ...p, akceId: null, ...stamp(by) } : p)),
+    finance: withFinance ? Object.fromEntries(Object.entries(db.finance).filter(([k]) => k !== id)) : db.finance,
   })
+}
+
+export async function saveFinance(akceId: string, finance: Finance, by: Person) {
+  commit({ ...db, finance: { ...db.finance, [akceId]: { ...cleanFinance(finance), ...stamp(by) } } })
+}
+
+export async function saveFinanceAccess(access: FinanceAccess) {
+  commit({ ...db, access })
 }
 
 export async function saveLists(lists: Lists) {
@@ -200,6 +245,8 @@ export async function readOldApp() {
   return { campaigns: old.campaigns as { id: string }[], yearly: old.yearly as Record<string, Record<string, unknown>> }
 }
 
-export async function readEverything() {
-  return { exportedAt: new Date().toISOString(), akce: db.akce, publikace: db.publikace, settings: [...(db.lists ? [{ id: 'lists', ...db.lists }] : []), ...(db.templates ? [{ id: 'templates', items: db.templates }] : [])] }
+export async function readEverything(withFinance = false) {
+  const settings = [...(db.lists ? [{ id: 'lists', ...db.lists }] : []), ...(db.templates ? [{ id: 'templates', items: db.templates }] : [])]
+  const finance = Object.entries(db.finance).map(([id, f]) => ({ id, ...f }))
+  return { exportedAt: new Date().toISOString(), akce: db.akce, publikace: db.publikace, settings, ...(withFinance ? { finance } : {}) }
 }

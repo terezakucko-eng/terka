@@ -6,8 +6,9 @@ import { hue } from '../lib/colors'
 import { formatRange, overlaps, yearOf } from '../lib/dates'
 import { personLine } from '../lib/format'
 import { HELP } from '../lib/help'
-import { type Akce, type Links, LINK_LABELS, type Lists, type Person, type PublikaceInput, statusOf, type Template, uniq } from '../lib/model'
+import { type Akce, type Links, type Lists, type Person, type PublikaceInput, statusOf, type Template, uniq } from '../lib/model'
 import { applyTemplate, clearTemplate, groupByTeam, rememberTemplate, templateFromDraft, templateSummary } from '../lib/templates'
+import { LinkFields } from './LinkFields'
 import { ChannelPicker, DomainPicker, StorePicker } from './pickers'
 import { Button, Chip, Field, HelpDot, inputClass, Sheet, StatusPill, useConfirm, useToast } from './ui'
 
@@ -236,18 +237,7 @@ export function PublikaceModal({ draft, lists, templates, templateId = null, akc
         <Field label="Popis / poznámky">
           <textarea className={`${inputClass} min-h-28`} value={d.description} onChange={(e) => set('description', e.target.value)} placeholder="Co, pro koho, kupon, produkty, claim…" />
         </Field>
-        <fieldset className="space-y-2 rounded-xl bg-raised p-3">
-          <legend className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">Odkazy</legend>
-          {(Object.keys(LINK_LABELS) as (keyof Links)[]).map((k) => (
-            <label key={k} className="grid items-center gap-1 sm:grid-cols-[130px_1fr] sm:gap-2">
-              <span className="text-[13px] text-muted">{LINK_LABELS[k]}</span>
-              <span className="flex gap-1">
-                <input type="url" className={inputClass} value={d.links[k]} onChange={(e) => setLink(k, e.target.value)} placeholder="https://…" />
-                {d.links[k] && <a href={d.links[k]} target="_blank" rel="noreferrer" className="rounded-lg px-2 py-2 text-sm font-semibold text-accent hover:bg-accent-soft">Otevřít</a>}
-              </span>
-            </label>
-          ))}
-        </fieldset>
+        <LinkFields links={d.links} onChange={setLink} />
         <label className="flex cursor-pointer items-center gap-3 rounded-xl p-3 ring-1 ring-line hover:bg-raised/60">
           <input type="checkbox" className="size-4 accent-accent" checked={d.ready} onChange={(e) => set('ready', e.target.checked)} />
           <span className="flex-1 text-sm">

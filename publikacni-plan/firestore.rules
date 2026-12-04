@@ -36,6 +36,45 @@ service cloud.firestore {
       allow read, write: if isTeam();
     }
 
+    // Peníze (náklady a výsledky kampaní, dashboard) vidí jen lidé ze seznamu v plan_access/finance,
+    // ne celá firma. E-maily jsou v seznamu malými písmeny. Dokud seznam neexistuje, nevidí je nikdo.
+    function financeList() {
+      return get(/databases/$(database)/documents/plan_access/finance).data;
+    }
+
+    function isFinanceAdmin() {
+      return isTeam()
+        && exists(/databases/$(database)/documents/plan_access/finance)
+        && request.auth.token.email.lower() in financeList().admins;
+    }
+
+    function canSeeFinance() {
+      return isFinanceAdmin()
+        || (isTeam()
+          && exists(/databases/$(database)/documents/plan_access/finance)
+          && request.auth.token.email.lower() in financeList().viewers);
+    }
+
+    // Seznam si může přečíst každý z týmu (appka podle něj ví, co komu ukázat), měnit ho smí jen správci.
+    // První seznam se zakládá z Firebase konzole nebo příkazové řádky, z appky to nejde.
+    match /plan_access/finance {
+      allow read: if isTeam();
+      allow update: if isFinanceAdmin()
+        && request.resource.data.admins is list && request.resource.data.admins.size() > 0
+        && request.resource.data.viewers is list;
+    }
+
+    // Náklady a výsledky jedné akce; id dokumentu = id akce v plan_akce.
+    match /plan_finance/{id} {
+      allow read, write: if canSeeFinance();
+    }
+
+    // Měsíční čísla pro dashboard (tržby, náklady, návštěvy po trzích a kanálech); nahrávají je správci.
+    match /plan_metrics/{id} {
+      allow read: if canSeeFinance();
+      allow write: if isFinanceAdmin();
+    }
+
     // Stará appka (rs-publikacni-plan.netlify.app) se nepřihlašuje, proto ji zatím nechávám beze změny.
     // Po přechodu na nový plán přepni na:   allow read: if isTeam();   allow write: if false;
     match /campaigns/{id} {

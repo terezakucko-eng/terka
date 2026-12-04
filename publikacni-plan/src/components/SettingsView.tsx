@@ -1,9 +1,10 @@
 import { Download, Pencil, Plus, Trash2, Upload, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { isDemo } from '../config'
-import { createMissing, readEverything, readOldApp, saveLists, saveTemplates } from '../data/store'
+import { isAllowedEmail, isDemo } from '../config'
+import { createMissing, readEverything, readOldApp, saveFinanceAccess, saveLists, saveTemplates } from '../data/store'
 import { hue } from '../lib/colors'
 import { download } from '../lib/csv'
+import { type FinanceAccess, isFinanceAdmin, normalizeAccess } from '../lib/finance'
 import { significantDayId, significantDays } from '../lib/holidays'
 import { type Migrated, migrateCampaign, migrateYearly, type OldCampaign, type OldYearDoc, unknownDomains } from '../lib/migrate'
 import { type Akce, type AkceInput, DEFAULT_TEMPLATES, type Lists, type Person, type PublikaceInput, SIGNIFICANT_DAY, type Template, uniq } from '../lib/model'
@@ -51,6 +52,40 @@ function ListEditor({ label, items, locked = [], onChange }: { label: string; it
   )
 }
 
+/** Who sees costs, results and the dashboard. Only finance admins get this card. */
+function AccessCard({ access, person }: { access: FinanceAccess; person: Person }) {
+  const toast = useToast()
+  const [draft, setDraft] = useState(access)
+  const [saving, setSaving] = useState(false)
+  const next = normalizeAccess(draft)
+  const dirty = JSON.stringify(next) !== JSON.stringify(access)
+  const foreign = [...next.admins, ...next.viewers].filter((e) => !isAllowedEmail(e))
+  const save = async () => {
+    setSaving(true)
+    try {
+      await saveFinanceAccess(next)
+      toast('Přístup uložen')
+    } catch (e) {
+      toast(`Uložení se nepovedlo: ${(e as Error).message}`, 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <Card title="Kdo vidí peníze" description="Náklady a výsledky kampaní i dashboard vidí jen lidé z tohoto seznamu, ostatní z firmy ne. Zapiš firemní e-mail, kterým se člověk do appky přihlašuje.">
+      <div className="space-y-5">
+        <ListEditor label="Vidí a zapisují náklady a výsledky" items={draft.viewers} onChange={(viewers) => setDraft({ ...draft, viewers })} />
+        <ListEditor label="Správci (navíc spravují tento seznam a data dashboardu)" items={draft.admins} locked={[person.email.toLowerCase()]} onChange={(admins) => setDraft({ ...draft, admins })} />
+      </div>
+      {foreign.length > 0 && <p className="mt-3 text-sm text-warn">Tyhle adresy se do appky nepřihlásí, nejsou firemní: {foreign.join(', ')}</p>}
+      <div className="mt-5 flex gap-2">
+        <Button variant="primary" disabled={!dirty || saving} onClick={save}>Uložit přístup</Button>
+        {dirty && <Button onClick={() => setDraft(access)}>Vrátit změny</Button>}
+      </div>
+    </Card>
+  )
+}
+
 interface Preview {
   publikace: Migrated<PublikaceInput>[]
   akce: Migrated<AkceInput>[]
@@ -58,7 +93,19 @@ interface Preview {
   unknown: string[]
 }
 
-export function SettingsView({ lists, templates, akce, person, year }: { lists: Lists; templates: Template[]; akce: Akce[]; person: Person; year: number }) {
+interface Props {
+  lists: Lists
+  templates: Template[]
+  akce: Akce[]
+  person: Person
+  year: number
+  /** Who may see money; null while it loads. */
+  access: FinanceAccess | null
+  /** This person sees costs and results, so the backup includes them. */
+  money: boolean
+}
+
+export function SettingsView({ lists, templates, akce, person, year, access, money }: Props) {
   const toast = useToast()
   const ask = useConfirm()
   const [editing, setEditing] = useState<{ template: Template; isNew: boolean; key: number } | null>(null)
@@ -128,7 +175,7 @@ export function SettingsView({ lists, templates, akce, person, year }: { lists: 
 
   const backup = () => run('Záloha', async () => {
     if (isDemo) return toast('V ukázce se soubory nestahují, v ostré verzi ano.')
-    const data = await readEverything()
+    const data = await readEverything(money)
     download(`publikacni-plan-zaloha-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 1), 'application/json')
   })
 
@@ -205,9 +252,15 @@ export function SettingsView({ lists, templates, akce, person, year }: { lists: 
         </div>
       </Card>
 
-      <Card title="Záloha" description="Všechny akce, publikace a nastavení v jednom souboru.">
+      <Card title="Záloha" description={money ? 'Všechny akce, publikace, nastavení a náklady s výsledky v jednom souboru.' : 'Všechny akce, publikace a nastavení v jednom souboru.'}>
         <Button onClick={backup} disabled={!!busy}><Download className="size-4" /> Stáhnout zálohu (JSON)</Button>
       </Card>
+
+      {access && isFinanceAdmin(access, person.email) && (
+        <div className="lg:col-span-2">
+          <AccessCard key={JSON.stringify(access)} access={access} person={person} />
+        </div>
+      )}
 
       <div className="lg:col-span-2">
         <Card

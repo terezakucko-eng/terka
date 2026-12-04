@@ -1,14 +1,15 @@
 // Packs the preview build (dist-demo, from `vite build --mode demo`) into one HTML fragment
 // with the CSS and JS inlined, optionally embedding an export of the old app as the starting data.
 //
-//   node scripts/bundle-demo.mjs [old-app-export.json] [out.html]
+//   node scripts/bundle-demo.mjs [old-app-export.json] [out.html] [dashboard-metrics.json]
 //
 // The export is { "campaigns": [...], "yearly": { "2026": {...} } } (documents of the old
-// Firestore collections). It holds real plan data, so keep it out of the repo.
+// Firestore collections). It holds real plan data, so keep it out of the repo. The same goes for the
+// dashboard dataset (company numbers): embed it only in a preview that stays on your machine.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const [dataPath, out = 'dist-demo/ukazka.html'] = process.argv.slice(2)
+const [dataPath, out = 'dist-demo/ukazka.html', metricsPath] = process.argv.slice(2)
 const dist = 'dist-demo'
 const html = readFileSync(join(dist, 'index.html'), 'utf8')
 const js = /<script type="module" crossorigin src="\.?\/?([^"]+)"><\/script>/.exec(html)?.[1]
@@ -28,6 +29,7 @@ const parts = [
   '<div id="root"></div>',
 ]
 if (dataPath) parts.push(`<script type="application/json" id="demo-data">${safe(readFileSync(dataPath, 'utf8'))}</script>`)
+if (metricsPath) parts.push(`<script type="application/json" id="demo-metrics">${safe(readFileSync(metricsPath, 'utf8'))}</script>`)
 parts.push(`<script type="module">${safe(readFileSync(join(dist, js), 'utf8'))}</script>`)
 
 writeFileSync(out, parts.join('\n'))

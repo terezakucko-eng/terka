@@ -3,7 +3,7 @@
  * (firebase emulators:exec); without the emulator the suite is skipped.
  */
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore'
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc } from 'firebase/firestore'
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
 
@@ -59,6 +59,62 @@ describe.skipIf(!host)('firestore.rules', () => {
     await assertFails(setDoc(doc(db, 'plan_publikace/p'), { ...pub, dateFrom: '2027-02-10', dateTo: '2027-02-01' }))
     await assertFails(setDoc(doc(db, 'plan_publikace/p'), { ...pub, channels: 'Newsletter' }))
     await assertFails(setDoc(doc(db, 'plan_akce/a'), { ...akce, type: 5 }))
+  })
+
+  describe('money', () => {
+    const as = (email: string) => env.authenticatedContext(email, { email, email_verified: true }).firestore()
+    const seedAccess = (data: object) => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'plan_access/finance'), data))
+    const finance = { costs: [{ amount: 1000, tag: 'Brand', note: 'TV' }], results: { revenue: null, orders: null, sessions: null, views: null }, summary: '', link: '', evaluated: false }
+    const access = { admins: ['tereza@ruzovyslon.cz'], viewers: ['ppc@ruzovyslon.cz'] }
+
+    it('shows money to nobody until the access list exists, and the app cannot create the list', async () => {
+      const db = team()
+      await assertFails(getDocs(collection(db, 'plan_finance')))
+      await assertFails(setDoc(doc(db, 'plan_finance/a1'), finance))
+      await assertFails(getDoc(doc(db, 'plan_metrics/2026-11')))
+      await assertFails(setDoc(doc(db, 'plan_access/finance'), access))
+      await assertSucceeds(getDoc(doc(db, 'plan_access/finance')))
+    })
+
+    it('lets listed people read and write costs, in any letter case of their e-mail', async () => {
+      await seedAccess(access)
+      for (const email of ['tereza@ruzovyslon.cz', 'PPC@RuzovySlon.cz']) {
+        const db = as(email)
+        await assertSucceeds(setDoc(doc(db, 'plan_finance/a1'), finance))
+        await assertSucceeds(getDocs(collection(db, 'plan_finance')))
+        await assertSucceeds(getDoc(doc(db, 'plan_metrics/2026-11')))
+      }
+      await assertSucceeds(deleteDoc(doc(as('ppc@ruzovyslon.cz'), 'plan_finance/a1')))
+    })
+
+    it('keeps the rest of the team and outsiders away from money', async () => {
+      await seedAccess(access)
+      const others = [
+        as('prodejna@ruzovyslon.cz'),
+        env.unauthenticatedContext().firestore(),
+        env.authenticatedContext('g', { email: 'tereza@gmail.com', email_verified: true }).firestore(),
+        env.authenticatedContext('u', { email: 'tereza@ruzovyslon.cz', email_verified: false }).firestore(),
+      ]
+      for (const db of others) {
+        await assertFails(getDocs(collection(db, 'plan_finance')))
+        await assertFails(getDoc(doc(db, 'plan_finance/a1')))
+        await assertFails(setDoc(doc(db, 'plan_finance/a1'), finance))
+        await assertFails(getDoc(doc(db, 'plan_metrics/2026-11')))
+        await assertFails(setDoc(doc(db, 'plan_access/finance'), { admins: ['prodejna@ruzovyslon.cz'], viewers: [] }))
+      }
+    })
+
+    it('lets only admins change the list and load dashboard numbers', async () => {
+      await seedAccess(access)
+      const admin = as('tereza@ruzovyslon.cz')
+      const viewer = as('ppc@ruzovyslon.cz')
+      await assertSucceeds(setDoc(doc(admin, 'plan_metrics/2026-11'), { month: '2026-11', rows: [] }))
+      await assertFails(setDoc(doc(viewer, 'plan_metrics/2026-11'), { month: '2026-11', rows: [] }))
+      await assertFails(setDoc(doc(viewer, 'plan_access/finance'), { admins: ['ppc@ruzovyslon.cz'], viewers: [] }))
+      await assertSucceeds(setDoc(doc(admin, 'plan_access/finance'), { ...access, viewers: ['ppc@ruzovyslon.cz', 'crm@ruzovyslon.cz'] }))
+      await assertFails(setDoc(doc(admin, 'plan_access/finance'), { admins: [], viewers: [] }))
+      await assertFails(deleteDoc(doc(admin, 'plan_access/finance')))
+    })
   })
 
   it('leaves the old app collections as they were until the switch', async () => {

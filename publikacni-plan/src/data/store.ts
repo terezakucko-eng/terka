@@ -5,12 +5,14 @@ import {
 } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { allowedDomains, authOnOwnAddress, isAllowedEmail, useEmulators } from '../config'
+import { cleanFinance, type Finance, type FinanceAccess, NO_ACCESS, normalizeAccess, normalizeFinance } from '../lib/finance'
+import { type Metrics, normalizeMetrics } from '../lib/metrics'
 import { type Akce, type AkceInput, DEFAULT_LISTS, DEFAULT_TEMPLATES, type Lists, type Person, type Publikace, type PublikaceInput, type Template, emptyLinks } from '../lib/model'
 import { normalizeTemplates } from '../lib/templates'
 import { type Migrated } from '../lib/migrate'
 import { auth, db } from './firebase'
 
-export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
+export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', finance: 'plan_finance', access: 'plan_access', metrics: 'plan_metrics', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
 
 // ---------- přihlášení ----------
 
@@ -131,6 +133,49 @@ export function useTemplates(enabled: boolean): Template[] {
   return live.data ?? DEFAULT_TEMPLATES
 }
 
+/**
+ * Who may see money in the plan; null while loading. Until somebody is listed in plan_access/finance,
+ * nobody is: the rules refuse the money collections to everyone else.
+ */
+export function useFinanceAccess(enabled: boolean): FinanceAccess | null {
+  const live = useLive<FinanceAccess>((ok, fail) => {
+    if (!enabled) return () => {}
+    return onSnapshot(doc(db, COL.access, 'finance'), (s) => ok(normalizeAccess(s.data())), fail)
+  }, [enabled])
+  return live.data ?? (live.error ? NO_ACCESS : null)
+}
+
+/** Costs and results of plan items by the item's id; only for people with finance access. */
+/** Dashboard numbers: each document of plan_metrics keeps one part of the dataset as JSON text. null = still loading. */
+export function useMetrics(enabled: boolean): Live<Metrics> {
+  return useLive<Metrics>((ok, fail) => {
+    if (!enabled) return () => {}
+    return onSnapshot(collection(db, COL.metrics), (s) => {
+      const parts: Record<string, unknown> = {}
+      let updatedAt: number | null = null
+      for (const d of s.docs) {
+        const data = d.data()
+        try {
+          const value: unknown = JSON.parse(typeof data.json === 'string' ? data.json : 'null')
+          if (d.id === 'meta') Object.assign(parts, value)
+          else parts[d.id] = value
+        } catch {
+          // a damaged part is left out; the rest of the dashboard still works
+        }
+        if (typeof data.updatedAt === 'number') updatedAt = Math.max(updatedAt ?? 0, data.updatedAt)
+      }
+      ok(normalizeMetrics({ ...parts, updatedAt }))
+    }, fail)
+  }, [enabled])
+}
+
+export function useFinance(enabled: boolean): Live<Map<string, Finance>> {
+  return useLive<Map<string, Finance>>((ok, fail) => {
+    if (!enabled) return () => {}
+    return onSnapshot(collection(db, COL.finance), (s) => ok(new Map(s.docs.map((d) => [d.id, normalizeFinance(d.data())]))), fail)
+  }, [enabled])
+}
+
 // ---------- zápis ----------
 
 const stamp = (by: Person) => ({ updatedAt: Date.now(), updatedBy: by })
@@ -163,14 +208,19 @@ export async function moveAkce(id: string, dateFrom: string, dateTo: string, by:
   await updateDoc(doc(db, COL.akce, id), { dateFrom, dateTo, ...stamp(by) })
 }
 
-/** Publications of a deleted plan item stay, they only lose the link. */
-export async function deleteAkce(id: string, by: Person) {
+/** Publications of a deleted plan item stay, they only lose the link. Its costs go with it when the person may touch them. */
+export async function deleteAkce(id: string, by: Person, withFinance = false) {
   const linked = await getDocs(query(collection(db, COL.publikace), where('akceId', '==', id)))
   const batch = writeBatch(db)
   linked.docs.forEach((d) => batch.update(d.ref, { akceId: null, ...stamp(by) }))
   batch.delete(doc(db, COL.akce, id))
+  if (withFinance) batch.delete(doc(db, COL.finance, id))
   await batch.commit()
 }
+
+export const saveFinance = (akceId: string, finance: Finance, by: Person) => setDoc(doc(db, COL.finance, akceId), { ...cleanFinance(finance), ...stamp(by) })
+
+export const saveFinanceAccess = (access: FinanceAccess) => setDoc(doc(db, COL.access, 'finance'), normalizeAccess(access))
 
 export const saveLists = (lists: Lists) => setDoc(doc(db, COL.settings, 'lists'), lists)
 
@@ -201,10 +251,12 @@ export async function readOldApp() {
 /** Only the preview build (demoStore) has demo data to reset. */
 export function resetDemo() {}
 
-export async function readEverything() {
-  const [akce, publikace, settings] = await Promise.all([
+/** Backup of the plan; costs and results are included only for people who may see them. */
+export async function readEverything(withFinance = false) {
+  const [akce, publikace, settings, finance] = await Promise.all([
     getDocs(collection(db, COL.akce)), getDocs(collection(db, COL.publikace)), getDocs(collection(db, COL.settings)),
+    withFinance ? getDocs(collection(db, COL.finance)) : null,
   ])
   const all = (s: QuerySnapshot) => s.docs.map((d) => ({ id: d.id, ...d.data() }))
-  return { exportedAt: new Date().toISOString(), akce: all(akce), publikace: all(publikace), settings: all(settings) }
+  return { exportedAt: new Date().toISOString(), akce: all(akce), publikace: all(publikace), settings: all(settings), ...(finance ? { finance: all(finance) } : {}) }
 }
