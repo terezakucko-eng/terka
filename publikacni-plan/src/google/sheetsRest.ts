@@ -40,6 +40,7 @@ export async function failure(res: Response, writing: boolean): Promise<SheetsEr
   if (res.status === 400 && /exceeds grid limits|out of range|beyond/i.test(text)) {
     return new SheetsError('sheet_full', 'List v tabulce je zaplněný až do posledního řádku. V tabulce přidej další řádky (Vložit → Řádky níže) a akci zopakuj.')
   }
+  if (res.status === 400 && /Unable to parse range/i.test(text)) return new SheetsError('range_not_found', `V tabulce chybí list nebo oblast, kterou appka čte (${text.replace(/^Unable to parse range:\s*/i, '')}). Byl list přejmenován nebo ještě nevznikl?`)
   if (res.status === 400) return new SheetsError('bad_request', `Google Tabulky požadavek odmítly${text ? `: ${text}` : '.'}`)
   if (res.status >= 500) return new SheetsError('server_unavailable', 'Google Tabulky teď neodpovídají. Zkus to za chvíli znovu.', !writing)
   return new SheetsError('upstream_error', writing

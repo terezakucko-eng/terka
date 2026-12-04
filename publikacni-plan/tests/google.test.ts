@@ -62,6 +62,7 @@ describe('Sheets REST client', () => {
     await expect(answer(403, 'The caller does not have permission').get('A1')).rejects.toMatchObject({ code: 'forbidden' })
     await expect(answer(403, 'Request had insufficient authentication scopes.').get('A1')).rejects.toMatchObject({ code: 'needs_reauth' })
     await expect(answer(404, 'Requested entity was not found.').get('A1')).rejects.toMatchObject({ code: 'not_found' })
+    await expect(answer(400, "Unable to parse range: '2027_01 Přehled trhů'!A2:F8").get('A1')).rejects.toMatchObject({ code: 'range_not_found' })
     await expect(answer(400, 'Range (X!A1:B2) exceeds grid limits. Max rows: 1000').update('X!A1:B2', [['a']])).rejects.toMatchObject({ code: 'sheet_full' })
   })
 
