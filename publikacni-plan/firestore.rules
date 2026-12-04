@@ -76,8 +76,8 @@ service cloud.firestore {
       allow write: if isFinanceAdmin();
     }
 
-    // Export plánu do Google tabulky: kam se zapisuje a jak dopadl poslední běh. Zapisuje jen funkce
-    // na serveru (pravidla se na ni nevztahují), z appky si stav přečtou správci.
+    // Export plánu do Google tabulky: kam se zapisuje a jak dopadl poslední běh. Zapisuje jen úloha,
+    // která exportuje (běží pod servisním účtem, pravidla se na ni nevztahují), z appky si stav přečtou správci.
     match /plan_export/{id} {
       allow read: if isFinanceAdmin();
     }

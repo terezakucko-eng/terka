@@ -7,7 +7,7 @@ export interface ExportRun {
   publikace: number
   error: string
   trigger: 'schedule' | 'manual'
-  /** Who pressed the button; empty for the scheduled run. */
+  /** Who started the run by hand (the GitHub account); empty for the scheduled run. */
   by: string
 }
 

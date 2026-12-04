@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { exportPlan } from '../functions/src/export'
-import { AKCE_HEAD, akceRows, type Outcome, type PlanDoc, PUBLIKACE_HEAD, publikaceRows, stamp, statusRows } from '../functions/src/rows'
-import { grid, overwriteTabs, type SheetsCall, SheetsError, spreadsheetId } from '../functions/src/sheets'
+import { exportPlan, forLog } from '../scripts/export/src/export'
+import { AKCE_HEAD, akceRows, type Outcome, type PlanDoc, PUBLIKACE_HEAD, publikaceRows, stamp, statusRows } from '../scripts/export/src/rows'
+import { grid, overwriteTabs, type SheetsCall, SheetsError, spreadsheetId } from '../scripts/export/src/sheets'
 
 const tereza = { uid: 'u1', name: 'Tereza', email: 'tereza@ruzovyslon.cz' }
 
@@ -89,7 +89,7 @@ describe('rows of the export', () => {
     const failed = Object.fromEntries(statusRows({ ...base, ok: false, error: 'Čtení plánu se nepovedlo', trigger: 'manual', by: 'Tereza', dataAt: null }).slice(1))
     expect(failed['Výsledek']).toBe('chyba')
     expect(failed['Chyby']).toBe('Čtení plánu se nepovedlo')
-    expect(failed['Spuštění']).toBe('ručně z Nastavení (Tereza)')
+    expect(failed['Spuštění']).toBe('ručně na GitHubu (Tereza)')
     expect(failed['Data v listech jsou z']).toBe('zatím žádný úspěšný export')
   })
 })
@@ -195,5 +195,14 @@ describe('one export', () => {
     const outcome = await exportPlan({ ...job, sheets: null, read: async () => { read = true; return { akce, publikace } } })
     expect(outcome).toMatchObject({ ok: false, error: 'Export nemá nastavenou tabulku.' })
     expect(read).toBe(false)
+  })
+})
+
+describe('forLog', () => {
+  it('keeps account names, links and document ids out of the public log', () => {
+    expect(forLog('Tabulka zápis odmítla. Je sdílená jako editor s účtem robot@example.test?')).toBe('Tabulka zápis odmítla. Je sdílená jako editor s účtem <account>?')
+    expect(forLog('Not found: https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd/edit')).toBe('Not found: <link>')
+    expect(forLog('Requested entity 1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd was not found.')).toBe('Requested entity <id> was not found.')
+    expect(forLog('Čtení plánu se nepovedlo: 7 PERMISSION_DENIED')).toBe('Čtení plánu se nepovedlo: 7 PERMISSION_DENIED')
   })
 })

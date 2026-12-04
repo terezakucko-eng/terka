@@ -73,7 +73,7 @@ odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publika
   Každé ráno je obnovuje úloha ze `scripts/dashboard` (viz *Automatické obnovení dat dashboardu*).
   Repozitář je veřejný: zdrojové tabulky, odkazy na ně ani čísla z nich do něj nepatří.
 - Export do Google tabulky (`plan_export/state`: kam se zapisuje a jak dopadl poslední běh) zapisuje
-  jen funkce na serveru, číst ho smí správci. Viz *Export do Google tabulky*.
+  jen úloha, která exportuje, číst ho smí správci. Viz *Export do Google tabulky*.
 - Stav (V přípravě / Ke spuštění / Aktivní / Ukončená) se počítá z data. Ručně se nastavuje jen
   „Vše připraveno“.
 
@@ -245,43 +245,44 @@ npm run test:dashboard        # testy úlohy na vymyšlených tabulkách
 ## Export do Google tabulky
 
 Aby plán mohly číst i nástroje, které se do appky přihlásit neumí, přepisuje se dvakrát denně
-(v 6:00 a 13:00 našeho času) do Google tabulky. Správci ho v Nastavení spustí i ručně tlačítkem
-*Exportovat teď* a vidí tam, jak dopadl poslední běh.
+(kolem 6:00 a 13:00 našeho času) do Google tabulky. Správci v Nastavení vidí, jak dopadl poslední
+běh, a mají tam odkaz na tabulku.
 
 - **Listy**: *Akce* a *Publikace* (jeden řádek na položku, seřazené podle data od) a *Stav exportu*
   (čas, počty, chyby). Každý export listy přepíše celé; jiné listy v tabulce nechá být.
 - **Všechno je text**: data jako `RRRR-MM-DD`, domény, kanály a prodejny oddělené čárkou, časy
   úprav v pražském čase. Poslední sloupec je odkaz, který položku otevře v appce.
-- **Peníze se neexportují**: funkce čte jen `plan_akce` a `plan_publikace`.
+- **Peníze se neexportují**: úloha čte jen `plan_akce` a `plan_publikace`.
 - Když se plán nepodaří přečíst, tabulka zůstane, jak byla, a chyba se zapíše do *Stav exportu*
   a do Nastavení.
 
-Kód je ve `functions/` (Cloud Functions, 2. generace, region `europe-west1`): `exportPlanDaily`
-(plánovač) a `exportPlanNow` (tlačítko; pustí ho jen správce ze seznamu v `plan_access/finance`).
-Funkce zapisuje pod **svým servisním účtem**. Žádný klíč k tomu neexistuje a nikam se neukládá:
-tabulka je s tím účtem nasdílená jako editor.
+Exportuje úloha GitHub Actions **publikacni-plan export do tabulky**
+(`.github/workflows/export-publikacni-plan.yml`, kód ve `scripts/export/`). Projekt je na bezplatném
+tarifu Firebase, kde plánovač ani funkce na serveru nejsou, proto to dělá GitHub:
+
+- **Kdy**: krátce před 6:00 a 13:00. GitHub časy nezaručuje, při vytížení se běh opozdí, někdy
+  výrazně. Kdy export opravdu proběhl, je v listu *Stav exportu* a v Nastavení.
+- **Ručně**: GitHub → Actions → *publikacni-plan export do tabulky* → *Run workflow* (odkaz je
+  i v Nastavení appky). Potřebuje přístup do repozitáře. Tlačítko přímo v appce není: bez serveru
+  ho nemá kdo obsloužit.
+- **Pod kým zapisuje**: pod servisním účtem, jehož klíč má GitHub v tajné hodnotě
+  `FIREBASE_SERVICE_ACCOUNT` (stejný klíč jako úloha dashboardu). Klíč není v repozitáři a ve
+  výpisu úlohy se neobjeví. Tabulka je s tím účtem nasdílená jako editor.
+- Když běh selže, úloha skončí červeně a GitHub pošle e-mail tomu, kdo ji naposledy upravil.
 
 ### Nastavení (jednou)
 
-1. Projekt musí být na tarifu **Blaze** (Cloud Functions na bezplatném tarifu nejdou nasadit).
-   Při tomhle provozu vychází na nulu nebo jednotky korun měsíčně.
-2. Google Cloud console → APIs & Services → Library → **Google Sheets API** → Enable.
-3. Nasadit funkce (viz níže). Po nasazení je u funkce vidět, pod jakým účtem běží
-   (Cloud console → Cloud Run → služba → *Security* → *Service account*).
-4. Založit tabulku a **nasdílet ji tomu účtu jako editor**.
-5. Do Firestore zapsat, kam se exportuje: dokument `plan_export/state`, pole `sheet` = odkaz na
-   tabulku (nebo její ID). Z appky to nejde, dokument smí měnit jen server.
+1. Google Cloud console → APIs & Services → Library → **Google Sheets API** → Enable (v projektu
+   Firebase, kam patří servisní účet).
+2. Založit tabulku a **nasdílet ji servisnímu účtu jako editor** (jeho adresa je v klíči, pole
+   `client_email`).
+3. Do Firestore zapsat, kam se exportuje: dokument `plan_export/state`, pole `sheet` = odkaz na
+   tabulku (nebo její ID). Z appky to nejde, dokument smí měnit jen úloha.
+4. Tajná hodnota `FIREBASE_SERVICE_ACCOUNT` v repozitáři (viz *Automatické obnovení dat dashboardu*).
+   Bez ní se úloha přeskočí.
 
-### Nasazení funkcí
-
-Automatické nasazení po změně v `main` funkce nezahrnuje (robot k tomu nemá oprávnění), nasazují
-se ručně:
-
-```
-npm run deploy:functions
-```
-
-Odkaz na tabulku ani její ID do repozitáře nepatří.
+Odkaz na tabulku ani její ID do repozitáře nepatří. Repozitář i výpis úlohy jsou veřejné: úloha
+vypisuje jen to, jak běh dopadl a kolik položek zapsala.
 
 ## Vývoj
 
@@ -291,9 +292,9 @@ npm run emulators        # Firebase emulátory (potřebuje Javu)
 npm run dev:emulators    # appka proti emulátorům, s testovacím přihlášením
 ```
 
-Tlačítko *Exportovat teď* potřebuje i emulátor funkcí: `npm --prefix functions ci`,
-`npm --prefix functions run build` a emulátory pustit s `--only auth,firestore,functions`.
-S proměnnou `SHEETS_API_URL` (jen v emulátoru) volá funkce místo Googlu zadanou adresu.
+Export jde zkusit proti emulátoru: `npm --prefix scripts/export ci`, `npm --prefix scripts/export run build`
+a `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 node scripts/export/lib/main.js`. S proměnnou
+`SHEETS_API_URL` (jen s emulátorem) volá místo Googlu zadanou adresu.
 
 Ukázka bez Firebase (bez přihlášení, data jen v prohlížeči) jako jeden HTML soubor:
 

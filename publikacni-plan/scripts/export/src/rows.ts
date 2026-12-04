@@ -24,7 +24,7 @@ export interface Outcome {
   publikace: number
   error: string
   trigger: Trigger
-  /** Who pressed the button; empty for the scheduled run. */
+  /** Who started the run by hand (the GitHub account); empty for the scheduled run. */
   by: string
   /** When the data sheets were last written in full; null = never. */
   dataAt: number | null
@@ -114,7 +114,7 @@ export function statusRows(o: Outcome): string[][] {
     ['Údaj', 'Hodnota'],
     ['Poslední export', stamp(o.at)],
     ['Výsledek', o.ok ? 'v pořádku' : 'chyba'],
-    ['Spuštění', o.trigger === 'schedule' ? 'automaticky (denně v 6:00 a 13:00)' : `ručně z Nastavení${o.by ? ` (${o.by})` : ''}`],
+    ['Spuštění', o.trigger === 'schedule' ? 'automaticky (denně kolem 6:00 a 13:00)' : `ručně na GitHubu${o.by ? ` (${o.by})` : ''}`],
     ['Počet akcí', String(o.akce)],
     ['Počet publikací', String(o.publikace)],
     ['Chyby', o.error || 'žádné'],

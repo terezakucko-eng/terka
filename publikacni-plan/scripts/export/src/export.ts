@@ -6,7 +6,7 @@ export interface ExportJob {
   read: () => Promise<{ akce: PlanDoc[]; publikace: PlanDoc[] }>
   /** Calls the Sheets API under the target spreadsheet; null = no spreadsheet is set. */
   sheets: SheetsCall | null
-  /** The account the function writes with, for the hint when the spreadsheet refuses it. */
+  /** The account the export writes with, for the hint when the spreadsheet refuses it. */
   account: string
   now: number
   trigger: Trigger
@@ -16,6 +16,9 @@ export interface ExportJob {
 }
 
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e))
+
+/** For the public log of the job: no account names, no links and nothing that looks like an id of a document. */
+export const forLog = (message: string): string => message.replace(/[\w.+-]+@[\w.-]+/g, '<account>').replace(/https?:\/\/\S+/g, '<link>').replace(/\b[\w-]{30,}\b/g, '<id>')
 
 function sheetsProblem(e: unknown, account: string): string {
   if (e instanceof SheetsError && e.status === 403 && !/has not been used|is disabled/i.test(e.message)) {

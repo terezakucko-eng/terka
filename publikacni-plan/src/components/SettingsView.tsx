@@ -1,7 +1,7 @@
 import { Download, ExternalLink, Pencil, Plus, Sheet, Trash2, Upload, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { isAllowedEmail, isDemo } from '../config'
-import { createMissing, exportNow, readEverything, readOldApp, saveFinanceAccess, saveLists, saveTemplates, useExportState } from '../data/store'
+import { createMissing, readEverything, readOldApp, saveFinanceAccess, saveLists, saveTemplates, useExportState } from '../data/store'
 import { hue } from '../lib/colors'
 import { download } from '../lib/csv'
 import { exportCounts } from '../lib/exportState'
@@ -90,23 +90,16 @@ function AccessCard({ access, person }: { access: FinanceAccess; person: Person 
 const dateTime = (ms: number) => new Date(ms).toLocaleString('cs-CZ', { dateStyle: 'medium', timeStyle: 'short' })
 
 /** The plan copied into a Google spreadsheet twice a day; admins see how it went and can run it now. */
+/** The job that exports the plan; starting it by hand needs access to the repository on GitHub. */
+const EXPORT_JOB_URL = 'https://github.com/terezakucko-eng/terka/actions/workflows/export-publikacni-plan.yml'
+
+const cardLink = 'inline-flex items-center gap-1 rounded-lg px-2.5 py-2 text-sm font-semibold text-accent hover:bg-accent-soft'
+
 function ExportCard() {
-  const toast = useToast()
   const state = useExportState(true)
-  const [running, setRunning] = useState(false)
   const last = state?.last ?? null
-  const run = async () => {
-    setRunning(true)
-    try {
-      toast(`Export hotový: ${exportCounts(await exportNow())}`)
-    } catch (e) {
-      toast(`Export se nepovedl: ${(e as Error).message}`, 'error')
-    } finally {
-      setRunning(false)
-    }
-  }
   return (
-    <Card title="Export do Google tabulky" description="Akce a publikace se každý den v 6:00 a 13:00 přepíšou do Google tabulky. Čtou je z ní nástroje, které se do appky přihlásit neumí. Náklady a výsledky se neexportují.">
+    <Card title="Export do Google tabulky" description="Akce a publikace se každý den kolem 6:00 a 13:00 přepíšou do Google tabulky. Čtou je z ní nástroje, které se do appky přihlásit neumí. Náklady a výsledky se neexportují.">
       {state === null ? <p className="text-sm text-muted">Načítám…</p> : (
         <>
           {!state.sheet && <p className="text-sm text-warn">Tabulka zatím není nastavená, export nemá kam zapisovat.</p>}
@@ -115,14 +108,17 @@ function ExportCard() {
             : last.ok
               ? <p className="text-sm text-ink">Poslední export {dateTime(last.at)}: {exportCounts(last)} <span className="text-muted">({last.trigger === 'manual' ? `ručně${last.by ? `, ${last.by}` : ''}` : 'automaticky'})</span></p>
               : <p className="text-sm text-warn">Poslední export {dateTime(last.at)} se nepovedl: {last.error || 'neznámá chyba'}</p>}
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Button variant="primary" onClick={run} disabled={running || !state.sheet}><Sheet className="size-4" /> {running ? 'Exportuji…' : 'Exportovat teď'}</Button>
+          <div className="mt-3 flex flex-wrap items-center gap-1">
             {state.sheet && (
-              <a href={state.sheet} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg px-2.5 py-2 text-sm font-semibold text-accent hover:bg-accent-soft">
-                Otevřít tabulku <ExternalLink className="size-3.5" />
+              <a href={state.sheet} target="_blank" rel="noreferrer" className={cardLink}>
+                <Sheet className="size-4" /> Otevřít tabulku <ExternalLink className="size-3.5" />
               </a>
             )}
+            <a href={EXPORT_JOB_URL} target="_blank" rel="noreferrer" className={cardLink}>
+              Spustit ručně na GitHubu <ExternalLink className="size-3.5" />
+            </a>
           </div>
+          <p className="mt-1 text-xs text-muted">Ruční spuštění je tlačítko „Run workflow“ a potřebuje přístup do repozitáře na GitHubu.</p>
         </>
       )}
     </Card>

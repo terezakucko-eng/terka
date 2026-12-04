@@ -48,20 +48,20 @@ jobs:
       - run: npm ci
       - run: npm run test:rules
 
-  # the export of the plan into a spreadsheet (Cloud Functions); its logic is tested in `check`, here it must compile
-  functions:
+  # the job that exports the plan into a spreadsheet (Node); its logic is tested in `check`, here it must compile
+  export:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: publikacni-plan/functions
+        working-directory: publikacni-plan/scripts/export
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: publikacni-plan/functions/package-lock.json
-      - run: npm ci
+          cache-dependency-path: publikacni-plan/scripts/export/package-lock.json
+      - run: npm ci --ignore-scripts
       - run: npm run build
 
   # the job that refreshes the dashboard data (Python); its tests run on synthetic workbooks

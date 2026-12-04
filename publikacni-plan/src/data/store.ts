@@ -5,13 +5,13 @@ import {
 } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { allowedDomains, authOnOwnAddress, isAllowedEmail, useEmulators } from '../config'
-import { type ExportRun, type ExportState, NO_EXPORT, normalizeExportState, normalizeRun } from '../lib/exportState'
+import { type ExportState, NO_EXPORT, normalizeExportState } from '../lib/exportState'
 import { type AutoResults, cleanFinance, type Finance, type FinanceAccess, NO_ACCESS, normalizeAccess, normalizeAutoResults, normalizeFinance } from '../lib/finance'
 import { type Metrics, normalizeMetrics } from '../lib/metrics'
 import { type Akce, type AkceInput, DEFAULT_LISTS, DEFAULT_TEMPLATES, type Lists, type Person, type Publikace, type PublikaceInput, type Template, emptyLinks } from '../lib/model'
 import { normalizeTemplates } from '../lib/templates'
 import { type Migrated } from '../lib/migrate'
-import { app, auth, db } from './firebase'
+import { auth, db } from './firebase'
 
 export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', finance: 'plan_finance', access: 'plan_access', metrics: 'plan_metrics', export: 'plan_export', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
 
@@ -253,27 +253,6 @@ export async function deleteAkce(id: string, by: Person, withFinance = false) {
 export const saveFinance = (akceId: string, finance: Finance, by: Person) => setDoc(doc(db, COL.finance, akceId), { ...cleanFinance(finance), ...stamp(by) })
 
 export const saveFinanceAccess = (access: FinanceAccess) => setDoc(doc(db, COL.access, 'finance'), normalizeAccess(access))
-
-/** Region of the functions; the same as in functions/src/index.ts. */
-const FUNCTIONS_REGION = 'europe-west1'
-
-/**
- * Runs the export on the server right now and waits for it. The functions library is loaded only
- * here, on the click: nobody else needs it.
- */
-export async function exportNow(): Promise<ExportRun> {
-  const { connectFunctionsEmulator, getFunctions, httpsCallable } = await import('firebase/functions')
-  const functions = getFunctions(app, FUNCTIONS_REGION)
-  if (useEmulators) connectFunctionsEmulator(functions, '127.0.0.1', 5001)
-  try {
-    const run = normalizeRun((await httpsCallable(functions, 'exportPlanNow', { timeout: 300_000 })()).data)
-    if (!run) throw new Error('Server neodpověděl, jak export dopadl.')
-    return run
-  } catch (e) {
-    // the library appends the HTTP status ("… [409]"), which says nothing to the person reading the message
-    throw new Error((e as Error).message.replace(/\s*\[\d{3}\]$/, ''), { cause: e })
-  }
-}
 
 export const saveLists = (lists: Lists) => setDoc(doc(db, COL.settings, 'lists'), lists)
 

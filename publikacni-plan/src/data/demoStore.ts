@@ -6,7 +6,7 @@
 import type { User } from 'firebase/auth'
 import { useMemo, useSyncExternalStore } from 'react'
 import { significantDayId, significantDays } from '../lib/holidays'
-import type { ExportRun, ExportState } from '../lib/exportState'
+import type { ExportState } from '../lib/exportState'
 import { type AutoResults, cleanFinance, type Finance, type FinanceAccess, normalizeAutoResults } from '../lib/finance'
 import { emptyMetrics, type Metrics, normalizeMetrics } from '../lib/metrics'
 import { type Migrated, migrateCampaign, migrateYearly, type OldCampaign, type OldYearDoc } from '../lib/migrate'
@@ -154,10 +154,6 @@ export function useFinanceAccess(enabled: boolean): FinanceAccess | null {
 /** The preview has no server, so nothing is exported from it. */
 export function useExportState(): ExportState | null {
   return null
-}
-
-export async function exportNow(): Promise<ExportRun> {
-  throw new Error('V ukázce se neexportuje.')
 }
 
 interface DemoNumbers {

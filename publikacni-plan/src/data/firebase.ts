@@ -3,7 +3,7 @@ import { connectAuthEmulator, getAuth } from 'firebase/auth'
 import { connectFirestoreEmulator, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore'
 import { firebaseConfig, useEmulators } from '../config'
 
-export const app = initializeApp(firebaseConfig)
+const app = initializeApp(firebaseConfig)
 
 export const auth = getAuth(app)
 

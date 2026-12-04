@@ -14,7 +14,6 @@
     "test": "vitest run",
     "test:rules": "npx -y firebase-tools@14 emulators:exec --only firestore --project demo-rules \"vitest run tests/rules.test.ts\"",
     "test:dashboard": "python3 -m unittest discover -s scripts/dashboard/tests",
-    "deploy:functions": "npm --prefix functions ci && npx -y firebase-tools@14 deploy --only functions --project publikacni-plan",
     "emulators": "npx -y firebase-tools@14 emulators:start --only auth,firestore --project demo-publikacni-plan",
     "dev:emulators": "VITE_USE_EMULATORS=true vite"
   },
