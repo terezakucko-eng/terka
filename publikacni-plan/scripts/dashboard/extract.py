@@ -1,0 +1,625 @@
+"""Builds the dashboard dataset (see Metrics in src/lib/metrics.ts) from four source workbooks exported as xlsx.
+
+Pure: it reads the files it is given and returns the dataset. No network and no clock; "now" is the newest
+settled day found in the data.
+
+The workbooks are other people's working files. Everything is therefore looked up by its label, and a layout
+that does not look as expected raises LayoutError instead of guessing: a refresh that cannot be trusted must
+not replace good data. Its message is Czech because the dashboard shows it to the people who use it, and it
+names tabs and labels only, never values, because the workflow log is public.
+
+Sources (the keys are used everywhere):
+  avengers  daily revenue log, daily plans, visits and orders, monthly targets, months closed in the books
+  finplan   marketing costs by month with the Brand / Performance / Ostatní label
+  drivers   budget model: monthly history of every business, also the ones without an e-shop
+  data      Power BI export: monthly totals and the channel breakdown of the two biggest markets
+"""
+from __future__ import annotations
+
+import collections
+import datetime as dt
+import re
+
+import openpyxl
+
+START = '2025-01'        # the dashboard begins here
+SETTLE_DAYS = 2          # a day counts once a snapshot of it is this old; before that invoices are still coming in
+DAILY_MONTHS_BACK = 2    # daily rows: the month of the newest settled day and this many months before it
+PARTIAL = 0.97           # a Power BI month below this share of the invoiced revenue was not loaded in full
+TOLERANCE = 0.005        # two sources agree when they are this close
+
+MARKET = {
+    'RS CZ': 'Růžový Slon CZ', 'RS SK': 'Růžový Slon SK', 'SE HU': 'Růžový Slon HU', 'SE RO': 'Růžový Slon RO',
+    'SE BG': 'Růžový Slon BG', 'SE HR': 'Růžový Slon HR', 'SE SI': 'Růžový Slon SI', 'KS CZ': 'Kondomshop CZ', 'KS SK': 'Kondomshop SK',
+}
+BUSINESS = {
+    'CZ eshop': 'Růžový Slon CZ', 'SK eshop': 'Růžový Slon SK', 'HU eshop': 'Růžový Slon HU', 'RO': 'Růžový Slon RO', 'HR': 'Růžový Slon HR',
+    'SL': 'Růžový Slon SI', 'BG': 'Růžový Slon BG', 'Kondomshop CZ': 'Kondomshop CZ', 'Kondomshop SK': 'Kondomshop SK',
+    'Flagranti CZ': 'Flagranti CZ', 'Flagranti SK': 'Flagranti SK', 'B2B': 'B2B', 'Prodejny': 'Prodejny',
+}
+NO_ESHOP = ('B2B', 'Prodejny')
+MAIN = 'Růžový Slon CZ'   # the market every month must have
+POWER_BI = (('Data CZ', 'Růžový Slon CZ'), ('Data SK', 'Růžový Slon SK'))
+CZ_MONTHS = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec']
+
+TAGS = ('Brand', 'Performance', 'Ostatní')
+DOMAIN = {'RS': 'Růžový Slon', 'KS': 'Kondomshop'}
+LINE_RULES = [
+    (r'ppc google', 'Google Ads'), (r'seznam peněženka', 'Sklik'), (r'heureka|arukereso|compari|smind|ceneje|srovname', 'Srovnávače'),
+    (r'^sms', 'SMS'), (r'emailing', 'E-mailing'), (r'affiliate', 'Affiliate'), (r'^tv ', 'TV'), (r'^rádio', 'Rádio'), (r'billboard', 'Billboardy'),
+    (r'influ', 'Influenceři'), (r'meta$', 'Meta'), (r'display|bannery', 'Display'), (r'dárky|dary', 'Dárky'), (r'konference, eventy', 'Eventy'),
+    (r'ostatní reklama', 'Ostatní reklama'), (r'ppc - ostatní|ostatní mkg', 'Ostatní performance'),
+]
+OTHER_LINES = {'MKT_Mzdy': 'Mzdy', 'MKT_Externí služby': 'Externí služby', 'MKT_IT': 'IT a licence', 'MKT_TV, rádio, Outdoor': 'Výroba spotů'}
+
+SOURCE_LABEL = {'avengers': 'Denní přehled trhů', 'finplan': 'Finanční plán marketingu', 'drivers': 'Rozpočtový model', 'data': 'Export z Power BI'}
+
+
+class LayoutError(Exception):
+    """A source does not look the way the extraction expects."""
+
+    def __init__(self, source: str, message: str):
+        super().__init__(f'{source}: {message}')
+        self.source = source
+        self.message = message
+
+
+# ---------- small helpers ----------
+
+def num(v):
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def r0(v):
+    return None if v is None else int(round(v))
+
+
+def ym(y, m) -> str:
+    return f'{int(y):04d}-{int(m):02d}'
+
+
+def month_end(m: str) -> dt.date:
+    y, mo = int(m[:4]), int(m[5:7])
+    return (dt.date(y + (mo == 12), mo % 12 + 1, 1)) - dt.timedelta(days=1)
+
+
+def shift_month(m: str, by: int) -> str:
+    n = int(m[:4]) * 12 + int(m[5:7]) - 1 + by
+    return ym(n // 12, n % 12 + 1)
+
+
+def close(a, b) -> bool:
+    return a is not None and b is not None and abs(a - b) <= max(2, TOLERANCE * abs(b))
+
+
+def text(v) -> str:
+    return v.strip() if isinstance(v, str) else ''
+
+
+def as_date(v):
+    if isinstance(v, dt.datetime):
+        return v.date()
+    if isinstance(v, dt.date):
+        return v
+    if isinstance(v, (int, float)) and not isinstance(v, bool) and 20000 < v < 80000:   # a spreadsheet serial date
+        return dt.date(1899, 12, 30) + dt.timedelta(days=int(v))
+    return None
+
+
+def as_moment(v):
+    if isinstance(v, dt.datetime):
+        return v
+    d = as_date(v)
+    return dt.datetime(d.year, d.month, d.day) if d else None
+
+
+def load(path: str):
+    return openpyxl.load_workbook(path, read_only=True, data_only=True)
+
+
+def grid(book, source: str, tab: str, **kw) -> list[tuple]:
+    if tab not in book.sheetnames:
+        raise LayoutError(source, f'chybí list „{tab}“')
+    return list(book[tab].iter_rows(values_only=True, **kw))
+
+
+def columns(header, labels, source: str, tab: str) -> dict[str, int]:
+    """Position of each wanted column. A label matches a header cell that starts with it."""
+    cells = [text(c) for c in header]
+    out = {}
+    for label in labels:
+        hit = [i for i, c in enumerate(cells) if c == label] or [i for i, c in enumerate(cells) if c.startswith(label)]
+        if not hit:
+            raise LayoutError(source, f'na listu „{tab}“ chybí sloupec „{label}“')
+        out[label] = hit[0]
+    return out
+
+
+def month_key(v, source: str, tab: str) -> str:
+    d = as_date(v)
+    if d:
+        return ym(d.year, d.month)
+    s = text(v).lower()
+    word = s.split(' ')[0] if s else ''
+    year = re.search(r'(\d{4})', s)
+    if word in CZ_MONTHS and year:
+        return ym(year.group(1), CZ_MONTHS.index(word) + 1)
+    m = re.match(r'(\d{4})-(\d{2})$', s)
+    if m:
+        return ym(m.group(1), m.group(2))
+    raise LayoutError(source, f'na listu „{tab}“ je měsíc v nečekaném tvaru')
+
+
+def market_run(header, start: int) -> dict[int, str]:
+    """Market codes in the header cells from `start` on, until the first cell that is not one."""
+    out = {}
+    for i in range(start, len(header)):
+        code = text(header[i])
+        if code not in MARKET:
+            break
+        out[i] = MARKET[code]
+    return out
+
+
+# ---------- avengers ----------
+
+def read_closed(book):
+    """Months closed in the books: revenue and target per market, and the last month marked final."""
+    tab = 'Uzavřené měsíce – data'
+    rows = grid(book, 'avengers', tab, max_col=20)
+    col = columns(rows[0], ['Měsíc', 'Stav', 'Trh', 'Tržba', 'Target tržby'], 'avengers', tab)
+    out, final = {}, ''
+    for r in rows[1:]:
+        if not r[col['Měsíc']] or text(r[col['Trh']]) not in MARKET:
+            continue
+        m = month_key(r[col['Měsíc']], 'avengers', tab)
+        revenue = num(r[col['Tržba']])
+        out[(m, MARKET[text(r[col['Trh']])])] = {'revenue': revenue, 'target': num(r[col['Target tržby']])}
+        if revenue is not None and text(r[col['Stav']]).lower().startswith('finální'):
+            final = max(final, m)
+    if not final:
+        raise LayoutError('avengers', f'na listu „{tab}“ není žádný měsíc se stavem „finální“')
+    return out, final
+
+
+def month_tabs(book, title: str) -> dict[str, str]:
+    """Tabs named "YYYY_MM <title>". Backup copies carry a prefix and do not match."""
+    out = {}
+    for name in book.sheetnames:
+        m = re.match(r'^(\d{4})_(\d{2}) ' + re.escape(title) + r'$', name)
+        if m:
+            out[ym(m.group(1), m.group(2))] = name
+    return out
+
+
+def read_overview(book, tab: str):
+    """The block the sheet fills in every morning: revenue so far and the target of the month, per market."""
+    rows = grid(book, 'avengers', tab, max_row=120, max_col=12)
+    for i, r in enumerate(rows):
+        if text(r[0]) == 'Trh' and text(r[1]) == 'Tržba MTD':
+            col = columns(r, ['Tržba MTD', 'Target tržby'], 'avengers', tab)
+            out = {}
+            for x in rows[i + 1:]:
+                code = text(x[0])
+                if code not in MARKET:
+                    break
+                out[MARKET[code]] = {'revenue': num(x[col['Tržba MTD']]), 'target': num(x[col['Target tržby']])}
+            if out:
+                return out
+    raise LayoutError('avengers', f'na listu „{tab}“ chybí blok se sloupci „Tržba MTD“ a „Target tržby“')
+
+
+def read_curves(book, tab: str, m: str, need_actuals: bool):
+    """Daily plan of revenue per market, and the daily visits and orders where the tab has them."""
+    rows = grid(book, 'avengers', tab, max_row=45, max_col=110)
+    head_at = next((i for i, r in enumerate(rows[:12]) if text(r[0]) == 'Den'), None)
+    if head_at is None:
+        raise LayoutError('avengers', f'na listu „{tab}“ chybí řádek záhlaví začínající „Den“')
+    head = rows[head_at]
+    y, mo = int(m[:4]), int(m[5:7])
+
+    def block(start: int) -> dict[tuple[str, str], float]:
+        if text(head[start]) != 'Den':
+            raise LayoutError('avengers', f'na listu „{tab}“ nezačíná denní blok sloupcem „Den“')
+        markets = market_run(head, start + 1)
+        if not markets:
+            raise LayoutError('avengers', f'na listu „{tab}“ nemá denní blok sloupce trhů')
+        out = {}
+        for r in rows[head_at + 1:head_at + 32]:   # one row per day of the month; totals follow below
+            day = num(r[start])
+            if day is None or day != int(day) or not 1 <= day <= 31:
+                continue
+            try:
+                d = dt.date(y, mo, int(day)).isoformat()
+            except ValueError:
+                continue
+            for i, market in markets.items():
+                if num(r[i]) is not None:
+                    out[(d, market)] = num(r[i])
+        return out
+
+    def titled(prefix: str):
+        for r in rows[:head_at]:
+            for i, c in enumerate(r):
+                if text(c).startswith(prefix):
+                    return block(i)
+        if need_actuals:
+            raise LayoutError('avengers', f'na listu „{tab}“ chybí blok „{prefix}“')
+        return {}
+
+    return block(0), titled('SKUTEČNOST NÁVŠTĚV'), titled('SKUTEČNOST OBJEDNÁVEK')
+
+
+def read_log(book):
+    """Newest settled snapshot of every day and market: (revenue, plan of the day)."""
+    tab = 'Log DUZP data'
+    rows = grid(book, 'avengers', tab, max_col=8)
+    col = columns(rows[0], ['Snímek', 'Den', 'Trh', 'Tržba v tu chvíli', 'Plán dne'], 'avengers', tab)
+    latest, unread = {}, 0
+    for r in rows[1:]:
+        if r[col['Snímek']] is None or text(r[col['Trh']]) not in MARKET:
+            continue
+        taken, day = as_moment(r[col['Snímek']]), as_date(r[col['Den']])
+        if taken is None or day is None:
+            unread += 1
+            continue
+        if (taken.date() - day).days < SETTLE_DAYS:
+            continue
+        key = (day.isoformat(), MARKET[text(r[col['Trh']])])
+        if key not in latest or taken >= latest[key][0]:
+            latest[key] = (taken, num(r[col['Tržba v tu chvíli']]), num(r[col['Plán dne']]))
+    if unread:
+        raise LayoutError('avengers', f'na listu „{tab}“ jsou řádky s datem v nečekaném tvaru')
+    settled = {k: (v[1], v[2]) for k, v in latest.items()}
+    if not any(v[0] is not None for v in settled.values()):
+        raise LayoutError('avengers', f'na listu „{tab}“ není žádný den starý aspoň dva dny')
+    return settled
+
+
+def read_last_year(book):
+    """Revenue of single days of the year before, as it was invoiced."""
+    tab = 'Loni po dnech'
+    rows = grid(book, 'avengers', tab, max_col=30)
+    head = rows[0]
+    col = columns(head, ['Loňské datum', 'Loni skutečnost'], 'avengers', tab)
+    first = col['Loni skutečnost']             # the column under this title is the main market, its neighbours carry their codes
+    markets = {first: MAIN, **market_run(head, first + 1)}
+    if len(markets) < 2:
+        raise LayoutError('avengers', f'na listu „{tab}“ chybí za sloupcem „Loni skutečnost“ sloupce trhů')
+    out = {}
+    for r in rows[1:]:
+        d = as_date(r[col['Loňské datum']])
+        if d is None:
+            continue
+        for i, market in markets.items():
+            if num(r[i]) is not None:
+                out[(d.isoformat(), market)] = num(r[i])
+    return out
+
+
+# ---------- drivers (budget model) ----------
+
+def read_history(book, through: str | None):
+    """Monthly history of every business up to the last month the model holds as actuals (later rows are a plan)."""
+    if not through:
+        for r in grid(book, 'drivers', 'Legend', max_row=60, max_col=6):
+            for c in r:
+                m = re.search(r'Historie[^=]{0,40}=\s*\d{4}-\d{2}\s*až\s*(\d{4})-(\d{2})', text(c))
+                if m:
+                    through = ym(m.group(1), m.group(2))
+    if not through or not re.match(r'^\d{4}-\d{2}$', through):
+        raise LayoutError('drivers', 'na listu „Legend“ chybí věta, do kterého měsíce je historie skutečnost („Historie … = RRRR-MM až RRRR-MM“)')
+    rows = grid(book, 'drivers', 'Data', max_col=10)
+    col = columns(rows[0], ['Business', 'Year', 'Month', 'Traffic', 'Orders', 'Revenue'], 'drivers', 'Data')
+    out = {}
+    for r in rows[1:]:
+        if not r[0] or num(r[col['Year']]) is None or num(r[col['Month']]) is None:
+            continue
+        m = ym(r[col['Year']], r[col['Month']])
+        if m < START or m > through:
+            continue
+        business = text(r[col['Business']])
+        if business not in BUSINESS:
+            raise LayoutError('drivers', 'na listu „Data“ je středisko, které robot nezná')
+        market = BUSINESS[business]
+        thousands = lambda v: None if num(v) is None else num(v) * 1000   # noqa: E731
+        sessions = thousands(r[col['Traffic']])
+        out[(m, market)] = {
+            'revenue': thousands(r[col['Revenue']]), 'orders': thousands(r[col['Orders']]),
+            'sessions': sessions if market not in NO_ESHOP and sessions else None,
+        }
+    if not out:
+        raise LayoutError('drivers', 'na listu „Data“ nejsou žádné řádky historie')
+    return out, through
+
+
+# ---------- data (Power BI export) ----------
+
+def read_power_bi(book):
+    """Monthly totals and channel rows of the markets that have a channel breakdown."""
+    totals, channels = {}, collections.defaultdict(list)
+    for tab, market in POWER_BI:
+        rows = grid(book, 'data', tab, max_col=24)
+        col = columns(rows[0], ['Rok', 'Měsíc', 'Kanál', 'Sessions', 'Náklady Ads', 'Skupina', 'Brand', 'Orders est', 'Sales est'], 'data', tab)
+        for r in rows[1:]:
+            if not r[0] or num(r[col['Rok']]) is None or num(r[col['Měsíc']]) is None:
+                continue
+            m = ym(r[col['Rok']], r[col['Měsíc']])
+            channel = text(r[col['Kanál']])
+            if m < START or not channel:
+                continue
+            if channel == 'Total':
+                totals[(m, market)] = {'revenue': num(r[col['Sales est']]), 'orders': num(r[col['Orders est']]), 'sessions': num(r[col['Sessions']])}
+                continue
+            channels[(m, market)].append({
+                'm': m, 'market': market, 'channel': channel, 'group': text(r[col['Skupina']]), 'brand': text(r[col['Brand']]) == 'Ano',
+                'sessions': r0(num(r[col['Sessions']]) or 0), 'orders': r0(num(r[col['Orders est']]) or 0),
+                'revenue': r0(num(r[col['Sales est']]) or 0), 'cost': r0(num(r[col['Náklady Ads']]) or 0),
+            })
+        if not any(k[1] == market for k in totals):
+            raise LayoutError('data', f'na listu „{tab}“ chybí řádky „Total“')
+    return totals, channels
+
+
+# ---------- finplan ----------
+
+def line_of(project: str, description: str, tag: str) -> str:
+    if tag == 'Ostatní':
+        return OTHER_LINES.get(project, 'Ostatní režie')
+    p = description.lower()
+    for rx, name in LINE_RULES:
+        if re.search(rx, p):
+            return name
+    return 'Ostatní ' + tag.lower()
+
+
+def cost_market(domain: str, country: str) -> str:
+    if domain == 'PR':
+        return 'Prodejny'
+    if domain not in DOMAIN:
+        return ''
+    return f'{DOMAIN[domain]} {country}' if country and country != 'X' else DOMAIN[domain]
+
+
+def cost_tabs(book) -> dict[int, str]:
+    """One cost tab per year: the one that has the expected header. Working copies in another layout are skipped."""
+    found = collections.defaultdict(list)
+    for name in book.sheetnames:
+        m = re.match(r'^Náklady_MKT_(\d{4})(?:_(.+))?$', name)
+        if m:
+            found[int(m.group(1))].append((0 if m.group(2) == 'TERKA' else 1 if m.group(2) is None else 2, name))
+    out = {}
+    for year, names in found.items():
+        for _, name in sorted(names):
+            head = next(iter(book[name].iter_rows(min_row=2, max_row=2, max_col=12, values_only=True)), ())
+            cells = [text(c) for c in head]
+            if len(cells) >= 12 and cells[0] == 'Projekt' and cells[7] == 'Kategorie' and cells[8:12] == [f'YOY {year - 1}', f'FP plán {year}', f'MKT plán {year}', f'Skutečnost {year}']:
+                out[year] = name
+                break
+    return out
+
+
+def read_costs(book):
+    """Cost rows per month, market, label and line; for the year before a tab's own year only what no other tab covers."""
+    tabs = cost_tabs(book)
+    if not tabs:
+        raise LayoutError('finplan', 'chybí list „Náklady_MKT_<rok>“ s očekávaným záhlavím (Projekt … Kategorie, YOY, FP plán, MKT plán, Skutečnost)')
+    out = []
+    for year in sorted(tabs):
+        tab = tabs[year]
+        rows = grid(book, 'finplan', tab, max_row=400, max_col=56)
+        total_at = next((i for i, r in enumerate(rows) if text(r[0]).startswith('MKT TOTAL')), None)
+        if total_at is None:
+            raise LayoutError('finplan', f'na listu „{tab}“ chybí řádek „MKT TOTAL“')
+        block = lambda r, k: [num(r[8 + mo * 4 + k]) or 0 for mo in range(12)]   # noqa: E731
+        sums = collections.defaultdict(lambda: [[0.0] * 12 for _ in range(4)])
+        by_tag = {tag: [0.0] * 4 for tag in TAGS}
+        for r in rows[3:total_at]:
+            tag = text(r[7])
+            if tag not in TAGS:
+                continue
+            key = (cost_market(text(r[1]), text(r[2])), tag, line_of(text(r[0]), text(r[5]), tag))
+            for k in range(4):
+                values = block(r, k)
+                by_tag[tag][k] += sum(values)
+                for mo in range(12):
+                    sums[key][k][mo] += values[mo]
+        if not sums:
+            raise LayoutError('finplan', f'na listu „{tab}“ nejsou řádky se štítkem Brand, Performance nebo Ostatní')
+        # the sheet's own totals must agree, otherwise a column moved
+        own = [sum(block(rows[total_at], k)) for k in range(4)]
+        mine = [sum(by_tag[tag][k] for tag in TAGS) for k in range(4)]
+        if any(abs(mine[k] - own[k]) > max(2, TOLERANCE * abs(own[k])) for k in range(4)):
+            raise LayoutError('finplan', f'na listu „{tab}“ nesedí součet řádků se štítky na řádek „MKT TOTAL“')
+        for r in rows[total_at + 1:]:
+            if text(r[0]) in TAGS and not text(r[7]):
+                theirs = [sum(block(r, k)) for k in range(4)]
+                if any(abs(by_tag[text(r[0])][k] - theirs[k]) > max(2, 2 * TOLERANCE * abs(theirs[k])) for k in range(4)):
+                    raise LayoutError('finplan', f'na listu „{tab}“ nesedí řádky se štítkem {text(r[0])} na jeho vlastní součet')
+        for (market, tag, line), kinds in sorted(sums.items()):
+            for mo in range(12):
+                before, plan, forecast, actual = (kinds[k][mo] for k in range(4))
+                if before and year - 1 not in tabs and ym(year - 1, mo + 1) >= START:
+                    out.append({'m': ym(year - 1, mo + 1), 'market': market, 'tag': tag, 'line': line, 'actual': r0(before), 'plan': None, 'forecast': None})
+                if plan or forecast or actual:
+                    out.append({'m': ym(year, mo + 1), 'market': market, 'tag': tag, 'line': line, 'actual': r0(actual), 'plan': r0(plan), 'forecast': r0(forecast)})
+    out.sort(key=lambda c: (c['m'], c['market'], c['tag'], c['line']))
+    return out, sorted(tabs)
+
+
+# ---------- the dataset ----------
+
+def cz_date(d: str) -> str:
+    return f'{int(d[8:10])}. {int(d[5:7])}. {d[:4]}'
+
+
+def cz_month(m: str) -> str:
+    return f'{int(m[5:7])}/{m[:4]}'
+
+
+def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: dict[str, str] | None = None, history_through: str | None = None):
+    """Returns (dataset, report). `paths` has one xlsx per source key; `names` and `updated` describe the files for the sources card."""
+    names, updated = names or {}, updated or {}
+    notes: list[str] = []
+
+    avengers = load(paths['avengers'])
+    closed, closed_through = read_closed(avengers)
+    settled = read_log(avengers)
+    last_year = read_last_year(avengers)
+    as_of = max(d for (d, _), (revenue, _) in settled.items() if revenue is not None)
+    complete = lambda m: as_of >= month_end(m).isoformat()   # noqa: E731
+
+    history, history_end = read_history(load(paths['drivers']), history_through)
+    history = {k: v for k, v in history.items() if complete(k[0])}
+    totals, channel_rows = read_power_bi(load(paths['data']))
+
+    # daily tabs: the months shown day by day, and every month after the history (their visits and orders come from here)
+    first_daily = shift_month(as_of[:7], -DAILY_MONTHS_BACK)
+    overview_tabs, curve_tabs = month_tabs(avengers, 'Přehled trhů'), month_tabs(avengers, 'Křivky targetu')
+    plans, visits, orders = {}, {}, {}
+    for m, tab in curve_tabs.items():
+        if m < first_daily and m <= history_end:
+            continue
+        p, v, o = read_curves(avengers, tab, m, need_actuals=m > history_end and m >= first_daily)   # older tabs may predate those blocks
+        plans.update(p)
+        visits.update(v)
+        orders.update(o)
+
+    # invoiced revenue and targets by month: closed months, then the months after them from their overview tab
+    invoiced = {k: v['revenue'] for k, v in closed.items() if v['revenue'] is not None}
+    targets = {k: v['target'] for k, v in closed.items() if v['target'] is not None}
+    for m, tab in overview_tabs.items():
+        if m <= closed_through:
+            continue
+        for market, x in read_overview(avengers, tab).items():
+            if x['target'] is not None:
+                targets[(m, market)] = x['target']
+            if complete(m) and x['revenue'] is not None and (m, market) not in invoiced:
+                invoiced[(m, market)] = x['revenue']
+    # a complete month without its tab: the settled days add up to it
+    by_day = collections.defaultdict(dict)
+    for (d, market), (revenue, _) in settled.items():
+        if revenue is not None:
+            by_day[(d[:7], market)][d] = revenue
+    for (m, market), days in by_day.items():
+        if m > closed_through and complete(m) and (m, market) not in invoiced and len(days) == month_end(m).day:
+            invoiced[(m, market)] = sum(days.values())
+
+    months: dict[tuple[str, str], dict] = {}
+
+    def month(m: str, market: str) -> dict:
+        return months.setdefault((m, market), {'m': m, 'market': market, 'revenue': None, 'orders': None, 'sessions': None, 'target': None, 'goods': False})
+
+    # 1) the budget model: every business; its revenue is goods only, so anything better replaces it below
+    for (m, market), x in history.items():
+        row = month(m, market)
+        row['revenue'], row['orders'], row['sessions'], row['goods'] = r0(x['revenue']), r0(x['orders']), r0(x['sessions']), True
+
+    # 2) Power BI totals of the markets with channels; a month that is still running or not loaded in full is left out
+    channels, power_bi_months, dropped = [], set(), set()
+    for (m, market), x in sorted(totals.items()):
+        if not complete(m):
+            continue
+        if x['revenue'] is None or ((m, market) in invoiced and x['revenue'] < PARTIAL * invoiced[(m, market)]):
+            dropped.add(m)
+            continue
+        row = month(m, market)
+        row['revenue'], row['orders'], row['sessions'], row['goods'] = r0(x['revenue']), r0(x['orders']), r0(x['sessions']), False
+        channels.extend(channel_rows.get((m, market), []))
+        power_bi_months.add(m)
+    if dropped:
+        notes.append(f'Power BI export: {len(dropped)} month(s) left out as not loaded in full ({", ".join(sorted(dropped))})')
+
+    # 3) invoiced revenue fills what is missing and replaces goods-only numbers
+    mismatches = 0
+    for (m, market), revenue in invoiced.items():
+        if m < START:
+            continue
+        row = month(m, market)
+        if row['revenue'] is None or row['goods']:
+            row['revenue'], row['goods'] = r0(revenue), False
+        elif not close(row['revenue'], revenue):
+            mismatches += 1
+    for (m, market), target in targets.items():
+        if m >= START:
+            month(m, market)['target'] = r0(target)
+
+    # 4) visits and orders of complete months that no monthly source has: the daily numbers add up to them
+    for key, row in months.items():
+        m, market = key
+        if row['revenue'] is None or not complete(m):
+            continue
+        for field, daily in (('sessions', visits), ('orders', orders)):
+            if row[field] is None:
+                values = [v for (d, mk), v in daily.items() if mk == market and d[:7] == m]
+                if len(values) == month_end(m).day:
+                    row[field] = r0(sum(values)) or None
+
+    # 5) last year's days add up to months too; they replace goods-only revenue and fill gaps
+    year_ago = collections.defaultdict(dict)
+    for (d, market), value in last_year.items():
+        year_ago[(d[:7], market)][d] = value
+    for (m, market), days in year_ago.items():
+        if m < START or not complete(m) or len(days) != month_end(m).day:
+            continue
+        row = month(m, market)
+        if row['goods'] or row['revenue'] is None:
+            row['revenue'], row['goods'] = r0(sum(days.values())), False
+        elif not close(row['revenue'], sum(days.values())):
+            mismatches += 1
+
+    month_rows = sorted(months.values(), key=lambda r: (r['m'], r['market']))
+    with_main = sorted(r['m'] for r in month_rows if r['market'] == MAIN and r['revenue'] is not None)
+    if not with_main:
+        raise LayoutError('avengers', 'chybí tržby hlavního trhu')
+    last_month = with_main[-1]
+
+    # daily rows: months the log covers from their first day
+    covered = {m for (m, _), days in by_day.items() if f'{m}-01' in days}
+    daily_months = {m for m in covered if m >= first_daily} | {as_of[:7]}
+    days = []
+    for key in sorted(set(plans) | set(settled)):
+        d, market = key
+        if d[:7] not in daily_months:
+            continue
+        revenue, logged_plan = settled.get(key, (None, None))
+        plan = plans.get(key, logged_plan)
+        before = (dt.date.fromisoformat(d) - dt.timedelta(days=364)).isoformat()
+        ly = last_year.get((before, market))
+        if ly is None:
+            ly = settled.get((before, market), (None, None))[0]
+        s, o = (visits.get(key), orders.get(key)) if revenue is not None else (None, None)   # like the revenue: settled days only
+        days.append({'d': d, 'market': market, 'revenue': r0(revenue), 'plan': r0(plan), 'lastYear': r0(ly), 'sessions': r0(s), 'orders': r0(o)})
+
+    costs, cost_years = read_costs(load(paths['finplan']))
+
+    def source(key: str, what: str, rng: str) -> dict:
+        out = {'name': names.get(key) or SOURCE_LABEL[key], 'what': what, 'range': rng}
+        if updated.get(key):
+            out['updated'] = updated[key]
+        return out
+
+    pbi = sorted(power_bi_months)
+    daily_from = min(d['d'] for d in days)
+    dataset = {
+        'asOf': as_of, 'closedThrough': closed_through, 'lastMonth': last_month,
+        'months': month_rows, 'channels': channels, 'costs': costs, 'days': days,
+        'sources': [
+            source('data', 'Power BI: tržby bez DPH, fakturované objednávky a návštěvy po měsících pro Růžový Slon CZ a SK, rozpad na kanály',
+                   f'{cz_month(pbi[0])}–{cz_month(pbi[-1])}' if pbi else 'bez dat'),
+            source('drivers', 'Měsíční historie tržeb, objednávek a návštěv všech trhů včetně Flagranti, prodejen a B2B',
+                   f'{cz_month(START)}–{cz_month(history_end)}'),
+            source('finplan', 'Marketingové náklady se štítkem Brand / Performance / Ostatní: skutečnost, plán a rok předtím',
+                   f'{cz_month(max(START, ym(cost_years[0] - 1, 1)))}–{cz_month(ym(cost_years[-1], 12))}'),
+            source('avengers', 'Denní tržby, plán dne, návštěvy a objednávky; měsíční plán tržeb a měsíce uzavřené v účetnictví',
+                   f'{cz_date(daily_from)}–{cz_date(as_of)}'),
+        ],
+    }
+    report = {
+        'notes': notes,
+        'asOf': as_of, 'closedThrough': closed_through, 'lastMonth': last_month, 'historyThrough': history_end,
+        'rows': {k: len(dataset[k]) for k in ('months', 'channels', 'costs', 'days')},
+        'dailyMonths': sorted(daily_months), 'costYears': cost_years, 'powerBiThrough': pbi[-1] if pbi else '',
+        'sourceMismatches': mismatches,
+    }
+    return dataset, report

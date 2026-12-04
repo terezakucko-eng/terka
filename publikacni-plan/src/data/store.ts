@@ -146,7 +146,7 @@ export function useFinanceAccess(enabled: boolean): FinanceAccess | null {
 }
 
 /** Costs and results of plan items by the item's id; only for people with finance access. */
-/** Dashboard numbers: each document of plan_metrics keeps one part of the dataset as JSON text. null = still loading. */
+/** Dashboard numbers: each document of plan_metrics keeps one part of the dataset as JSON text; `status` is how the last automatic refresh went. null = still loading. */
 export function useMetrics(enabled: boolean): Live<Metrics> {
   return useLive<Metrics>((ok, fail) => {
     if (!enabled) return () => {}
@@ -162,7 +162,8 @@ export function useMetrics(enabled: boolean): Live<Metrics> {
         } catch {
           // a damaged part is left out; the rest of the dashboard still works
         }
-        if (typeof data.updatedAt === 'number') updatedAt = Math.max(updatedAt ?? 0, data.updatedAt)
+        // the status is rewritten by every check; only the data say when the numbers last changed
+        if (d.id !== 'status' && typeof data.updatedAt === 'number') updatedAt = Math.max(updatedAt ?? 0, data.updatedAt)
       }
       ok(normalizeMetrics({ ...parts, updatedAt }))
     }, fail)

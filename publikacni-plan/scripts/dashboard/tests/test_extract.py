@@ -1,0 +1,193 @@
+"""The extraction on synthetic workbooks: what wins where, how it follows the calendar, and that a changed layout stops it."""
+import datetime as dt
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import extract  # noqa: E402
+import fixtures as fx  # noqa: E402
+
+CZ, SK, HU = 'Růžový Slon CZ', 'Růžový Slon SK', 'Růžový Slon HU'
+
+
+def built(today=dt.date(2026, 12, 3), history_through=None, **options):
+    with tempfile.TemporaryDirectory() as tmp:
+        return extract.build(fx.make(tmp, today, **options), history_through=history_through)
+
+
+def by(rows, *key):
+    return {tuple(r[k] for k in key): r for r in rows}
+
+
+class Default(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data, cls.report = built()
+        cls.months = by(cls.data['months'], 'm', 'market')
+        cls.days = by(cls.data['days'], 'd', 'market')
+        cls.costs = by(cls.data['costs'], 'm', 'market', 'tag', 'line')
+
+    def test_dates_follow_the_data(self):
+        self.assertEqual(self.data['asOf'], '2026-12-01')            # the snapshot of 3 Dec holds 2 Dec only half invoiced
+        self.assertEqual(self.data['closedThrough'], '2026-10')
+        self.assertEqual(self.data['lastMonth'], '2026-11')
+        self.assertEqual(self.report['historyThrough'], '2026-10')
+
+    def test_no_month_before_the_start(self):
+        self.assertEqual(min(m for m, _ in self.months), extract.START)
+        self.assertEqual(min(c['m'] for c in self.data['channels']), extract.START)
+
+    def test_power_bi_wins_for_its_markets(self):
+        row = self.months[('2026-11', CZ)]
+        self.assertEqual((row['revenue'], row['goods']), (fx.month_revenue('RS CZ', '2026-11'), False))
+        self.assertEqual((row['sessions'], row['orders']), (fx.month_visits('RS CZ', '2026-11'), fx.month_orders('RS CZ', '2026-11')))
+        self.assertEqual(row['target'], fx.month_target('RS CZ', '2026-11'))
+
+    def test_closed_month_replaces_goods_only_revenue(self):
+        row = self.months[('2026-05', HU)]
+        self.assertEqual((row['revenue'], row['goods']), (fx.month_revenue('SE HU', '2026-05'), False))
+        self.assertEqual((row['sessions'], row['orders']), (fx.month_visits('SE HU', '2026-05'), fx.month_orders('SE HU', '2026-05')))   # still from the history
+        self.assertEqual(row['target'], fx.month_target('SE HU', '2026-05'))
+
+    def test_month_after_the_closed_ones_comes_from_its_tabs(self):
+        row = self.months[('2026-11', HU)]
+        self.assertEqual((row['revenue'], row['goods']), (fx.month_revenue('SE HU', '2026-11'), False))
+        self.assertEqual((row['sessions'], row['orders']), (fx.month_visits('SE HU', '2026-11'), fx.month_orders('SE HU', '2026-11')))   # daily numbers added up
+
+    def test_running_month_has_a_target_only(self):
+        row = self.months[('2026-12', CZ)]
+        self.assertIsNone(row['revenue'])
+        self.assertEqual(row['target'], fx.month_target('RS CZ', '2026-12'))                  # not the 1 of the backup tab
+
+    def test_history_is_goods_only_until_something_better_exists(self):
+        early = self.months[('2025-03', HU)]
+        self.assertEqual((early['revenue'], early['goods']), (round(0.9 * fx.month_revenue('SE HU', '2025-03')), True))
+        summer = self.months[('2025-08', HU)]                                                  # last year's days add up to it
+        self.assertEqual((summer['revenue'], summer['goods']), (sum(fx.last_year_revenue('SE HU', d) for d in fx.month_days('2025-08')), False))
+
+    def test_businesses_without_an_eshop(self):
+        self.assertEqual(self.months[('2026-10', 'Flagranti CZ')]['revenue'], 60000)
+        self.assertTrue(self.months[('2026-10', 'Flagranti CZ')]['goods'])
+        self.assertNotIn(('2026-11', 'Flagranti CZ'), self.months)                             # the model's later rows are a plan
+        self.assertIsNone(self.months[('2026-10', 'B2B')]['sessions'])
+        self.assertIsNone(self.months[('2026-10', 'Prodejny')]['sessions'])
+
+    def test_channels(self):
+        rows = [c for c in self.data['channels'] if c['m'] == '2026-11' and c['market'] == SK]
+        self.assertEqual(sorted(c['channel'] for c in rows), ['Brand search', 'Direct', 'Google Ads'])
+        brand = next(c for c in rows if c['channel'] == 'Brand search')
+        self.assertEqual((brand['brand'], brand['group']), (True, 'Paid'))
+        self.assertEqual(brand['revenue'], round(0.3 * fx.month_revenue('RS SK', '2026-11')))
+        self.assertEqual(brand['cost'], round(0.02 * fx.month_revenue('RS SK', '2026-11')))
+        self.assertEqual(len(self.data['channels']), 23 * 3 * 2)
+
+    def test_days(self):
+        self.assertEqual(self.report['dailyMonths'], ['2026-11', '2026-12'])                   # October is in the log from its 22nd only
+        self.assertEqual(len(self.data['days']), (30 + 31) * 9)
+        settled = self.days[('2026-12-01', CZ)]
+        self.assertEqual(settled, {'d': '2026-12-01', 'market': CZ, 'revenue': 1001, 'plan': 1100, 'lastYear': 902, 'sessions': 201, 'orders': 20})
+        fresh = self.days[('2026-12-02', CZ)]                                                  # a day old: invoices still coming in
+        self.assertEqual((fresh['revenue'], fresh['sessions'], fresh['orders'], fresh['plan'], fresh['lastYear']), (None, None, None, 1100, 903))
+        ahead = self.days[('2026-12-31', HU)]
+        self.assertEqual((ahead['revenue'], ahead['plan'], ahead['lastYear']), (None, 1300, 900 + 200 + 1))
+
+    def test_costs(self):
+        ads = self.costs[('2026-01', CZ, 'Performance', 'Google Ads')]
+        self.assertEqual((ads['actual'], ads['plan'], ads['forecast']), (fx.cost(0, 1, 3), fx.cost(0, 1, 1), fx.cost(0, 1, 2)))
+        before = self.costs[('2025-01', CZ, 'Performance', 'Google Ads')]
+        self.assertEqual((before['actual'], before['plan'], before['forecast']), (fx.cost(0, 1, 0), None, None))
+        self.assertEqual(self.costs[('2026-12', CZ, 'Performance', 'Google Ads')]['actual'], 0)   # not booked yet
+        self.assertIn(('2026-03', 'Růžový Slon', 'Brand', 'TV'), self.costs)
+        self.assertIn(('2026-03', '', 'Ostatní', 'IT a licence'), self.costs)                  # shared by the brands
+        self.assertIn(('2026-03', 'Kondomshop CZ', 'Performance', 'Srovnávače'), self.costs)
+
+    def test_costs_take_each_year_from_its_own_tab(self):
+        self.assertEqual(self.report['costYears'], [2026, 2027])
+        self.assertEqual(self.costs[('2026-01', CZ, 'Performance', 'Google Ads')]['actual'], fx.cost(0, 1, 3))   # not the copy in the 2027 tab
+        ahead = self.costs[('2027-02', 'Prodejny', 'Brand', 'Billboardy')]
+        self.assertEqual((ahead['actual'], ahead['plan']), (0, fx.cost(5, 2, 1)))
+        self.assertFalse([c for c in self.data['costs'] if c['line'] == 'Ostatní režie'])       # projects below the total stay out
+        self.assertEqual(len(self.data['costs']), len(self.costs))
+
+    def test_sources_describe_the_files(self):
+        self.assertEqual([s['range'] for s in self.data['sources']], ['1/2025–11/2026', '1/2025–10/2026', '1/2025–12/2027', '1. 11. 2026–1. 12. 2026'])
+        self.assertTrue(all(s['name'] and s['what'] for s in self.data['sources']))
+        self.assertNotIn('updated', self.data['sources'][0])
+        with tempfile.TemporaryDirectory() as tmp:
+            data, _ = extract.build(fx.make(tmp), names={'avengers': 'Moje tabulka'}, updated={'avengers': '2026-12-03'})
+        self.assertEqual((data['sources'][3]['name'], data['sources'][3]['updated']), ('Moje tabulka', '2026-12-03'))
+
+
+class Calendar(unittest.TestCase):
+    def test_a_month_counts_once_its_last_day_settled(self):
+        data, _ = built(dt.date(2027, 1, 1))                                                   # 30 Dec is the newest settled day
+        self.assertEqual((data['asOf'], data['lastMonth']), ('2026-12-30', '2026-11'))
+        self.assertIsNone(by(data['months'], 'm', 'market')[('2026-12', CZ)]['revenue'])
+        self.assertEqual(sorted({d['d'][:7] for d in data['days']}), ['2026-11', '2026-12'])
+
+    def test_new_year_without_fresh_power_bi(self):
+        data, report = built(dt.date(2027, 1, 3))
+        months = by(data['months'], 'm', 'market')
+        self.assertEqual((data['asOf'], data['lastMonth'], data['closedThrough']), ('2027-01-01', '2026-12', '2026-10'))
+        december = months[('2026-12', CZ)]                                                     # Power BI ends in November: the daily sheet carries on
+        self.assertEqual(december['revenue'], fx.month_revenue('RS CZ', '2026-12'))
+        self.assertEqual((december['sessions'], december['orders']), (fx.month_visits('RS CZ', '2026-12'), fx.month_orders('RS CZ', '2026-12')))
+        self.assertFalse([c for c in data['channels'] if c['m'] == '2026-12'])
+        self.assertEqual(months[('2027-01', CZ)]['target'], fx.month_target('RS CZ', '2027-01'))
+        self.assertEqual(report['dailyMonths'], ['2026-11', '2026-12', '2027-01'])
+        day = by(data['days'], 'd', 'market')[('2027-01-01', CZ)]
+        self.assertEqual((day['revenue'], day['lastYear']), (1001, 902))                       # 364 days back: the same weekday
+
+    def test_power_bi_month_still_running_is_ignored(self):
+        data, _ = built(through='2026-12')
+        self.assertIsNone(by(data['months'], 'm', 'market')[('2026-12', CZ)]['revenue'])
+        self.assertFalse([c for c in data['channels'] if c['m'] == '2026-12'])
+
+    def test_power_bi_month_loaded_halfway_is_left_out(self):
+        data, report = built(partial='2026-11')
+        row = by(data['months'], 'm', 'market')[('2026-11', CZ)]
+        self.assertEqual(row['revenue'], fx.month_revenue('RS CZ', '2026-11'))                 # from the daily sheet instead
+        self.assertEqual(row['sessions'], fx.month_visits('RS CZ', '2026-11'))
+        self.assertFalse([c for c in data['channels'] if c['m'] == '2026-11'])
+        self.assertEqual(report['powerBiThrough'], '2026-10')
+        self.assertTrue(report['notes'])
+
+
+class Layout(unittest.TestCase):
+    def fails(self, source, word, **options):
+        with self.assertRaises(extract.LayoutError) as caught:
+            built(**options)
+        self.assertEqual(caught.exception.source, source)
+        self.assertIn(word, caught.exception.message)
+
+    def test_renamed_column(self):
+        self.fails('avengers', 'Tržba', rename={'Tržba': 'Obrat'})
+
+    def test_missing_tab(self):
+        self.fails('avengers', 'Loni po dnech', drop_tabs=('Loni po dnech',))
+
+    def test_daily_tab_without_visits(self):
+        self.fails('avengers', 'SKUTEČNOST NÁVŠTĚV', plain_curves=('2026-10', '2026-11'))      # fine for October, the history covers it
+
+    def test_costs_that_do_not_add_up(self):
+        self.fails('finplan', 'MKT TOTAL', total_off=5000)
+
+    def test_history_without_its_end(self):
+        self.fails('drivers', 'Legend', legend=False)
+        data, report = built(legend=False, history_through='2026-10')                          # the setting can say it instead
+        self.assertEqual(report['historyThrough'], '2026-10')
+        self.assertIn(('2026-10', 'Flagranti CZ'), by(data['months'], 'm', 'market'))
+
+    def test_messages_carry_no_numbers(self):
+        for options in ({'rename': {'Tržba': 'Obrat'}}, {'total_off': 5000}, {'legend': False}):
+            with self.assertRaises(extract.LayoutError) as caught:
+                built(**options)
+            self.assertNotRegex(re.sub(r'„[^“]*“', '', str(caught.exception)), r'\d')              # the log is public: tab names and labels only
+
+
+if __name__ == '__main__':
+    unittest.main()

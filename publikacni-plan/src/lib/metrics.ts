@@ -55,7 +55,21 @@ export interface DayRow {
   orders: number | null
 }
 
-export interface Source { name: string; what: string; range: string }
+export interface Source {
+  name: string
+  what: string
+  range: string
+  /** Day the source file last changed, when the refresh knows it. */
+  updated: ISODate | ''
+}
+
+/** How the last automatic refresh went. When it fails, the stored data stay as they were. */
+export interface RefreshStatus {
+  checkedAt: number
+  ok: boolean
+  /** What went wrong, in sentences for people. */
+  problems: string[]
+}
 
 export interface Metrics {
   /** Last day the daily numbers cover. A day is counted once it is two days old: until then its invoices are still coming in. */
@@ -69,15 +83,26 @@ export interface Metrics {
   costs: CostRow[]
   days: DayRow[]
   sources: Source[]
+  /** When the data last changed. */
   updatedAt: number | null
+  /** null: the data were loaded by hand, nothing refreshes them. */
+  status: RefreshStatus | null
 }
 
-export const emptyMetrics = (): Metrics => ({ asOf: '', closedThrough: '', lastMonth: '', months: [], channels: [], costs: [], days: [], sources: [], updatedAt: null })
+export const emptyMetrics = (): Metrics => ({ asOf: '', closedThrough: '', lastMonth: '', months: [], channels: [], costs: [], days: [], sources: [], updatedAt: null, status: null })
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 const rows = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => typeof x === 'object' && x !== null) : [])
 const isMonth = (v: string) => /^\d{4}-\d{2}$/.test(v)
+const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v)
+
+function normalizeStatus(raw: unknown): RefreshStatus | null {
+  const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
+  const checkedAt = num(r.checkedAt)
+  if (checkedAt === null) return null
+  return { checkedAt, ok: r.ok === true, problems: Array.isArray(r.problems) ? r.problems.filter((p): p is string => typeof p === 'string' && p !== '') : [] }
+}
 
 /** Tolerant parse: whatever is stored, the dashboard gets well-formed rows or none. */
 export function normalizeMetrics(raw: unknown): Metrics {
@@ -97,12 +122,26 @@ export function normalizeMetrics(raw: unknown): Metrics {
       m: str(x.m), market: str(x.market), tag: COST_KINDS.includes(x.tag as CostKind) ? (x.tag as CostKind) : 'Ostatní', line: str(x.line) || 'Ostatní',
       actual: num(x.actual) ?? 0, plan: num(x.plan), forecast: num(x.forecast),
     })),
-    days: rows(r.days).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(str(x.d))).map((x) => ({
+    days: rows(r.days).filter((x) => isDay(str(x.d))).map((x) => ({
       d: str(x.d), market: str(x.market), revenue: num(x.revenue), plan: num(x.plan), lastYear: num(x.lastYear), sessions: num(x.sessions), orders: num(x.orders),
     })),
-    sources: rows(r.sources).map((x) => ({ name: str(x.name), what: str(x.what), range: str(x.range) })).filter((x) => x.name),
+    sources: rows(r.sources).map((x) => ({ name: str(x.name), what: str(x.what), range: str(x.range), updated: isDay(str(x.updated)) ? str(x.updated) : '' })).filter((x) => x.name),
     updatedAt: num(r.updatedAt),
+    status: normalizeStatus(r.status),
   }
+}
+
+// ---------- automatic refresh ----------
+
+/** The refresh runs every morning; this long without a check means it has stopped. */
+const REFRESH_OVERDUE_MS = 2 * 24 * 3600 * 1000
+
+export type RefreshState = 'manual' | 'ok' | 'failed' | 'overdue'
+
+export function refreshState(status: RefreshStatus | null, now: number): RefreshState {
+  if (!status) return 'manual'
+  if (!status.ok) return 'failed'
+  return now - status.checkedAt > REFRESH_OVERDUE_MS ? 'overdue' : 'ok'
 }
 
 // ---------- period ----------
@@ -391,6 +430,13 @@ export interface ChannelStat {
 
 /** Markets with a channel breakdown (the sources have it for some markets only). */
 export const channelMarkets = (metrics: Metrics): string[] => uniq(metrics.channels.map((c) => c.market))
+
+/** Months of the period without any channel row for these markets: the export behind the breakdown can lag behind the revenue. */
+export function channelGaps(metrics: Metrics, markets: string[], months: string[]): string[] {
+  const marketSet = new Set(markets)
+  const have = new Set(metrics.channels.filter((c) => marketSet.has(c.market)).map((c) => c.m))
+  return months.filter((m) => !have.has(m))
+}
 
 type Sums = { sessions: number; orders: number; revenue: number; cost: number }
 

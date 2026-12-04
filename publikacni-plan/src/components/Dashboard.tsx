@@ -1,10 +1,10 @@
-import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Minus } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Minus, TriangleAlert } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { daysInMonth, formatDate, formatRange, iso, MONTHS, overlaps } from '../lib/dates'
 import { change, costTotals, type Finance, formatCount, formatMoney, formatPercent, isCampaign, isEmptyFinance, kpis, lastYearOf } from '../lib/finance'
 import {
-  channelMarkets, type ChannelStat, channelStats, compare, type Comparison, costLines, dailyMonths, formatDelta, formatPoints, formatShortCount, formatShortMoney,
-  type MetricKey, METRICS, type Metrics, month0Of, monthsOf, mtd, type Scope, scopesOf, shiftMonth, type Span, yearOfMonth, yearSeries,
+  channelGaps, channelMarkets, type ChannelStat, channelStats, compare, type Comparison, costLines, dailyMonths, formatDelta, formatPoints, formatShortCount, formatShortMoney,
+  type MetricKey, METRICS, type Metrics, month0Of, monthsOf, mtd, refreshState, type Scope, scopesOf, shiftMonth, type Span, yearOfMonth, yearSeries,
 } from '../lib/metrics'
 import { type Akce } from '../lib/model'
 import { type ViewState } from '../lib/urlState'
@@ -50,7 +50,11 @@ export function Dashboard(props: Props) {
   return <Body {...props} />
 }
 
+const dateTime = (ms: number) => new Date(ms).toLocaleString('cs-CZ', { dateStyle: 'medium', timeStyle: 'short' })
+
 function Body({ metrics, akce, finance, pending, dash, onDash, onOpenAkce }: Props) {
+  const [now] = useState(() => Date.now())
+  const refresh = refreshState(metrics.status, now)
   const scopes = useMemo(() => scopesOf(metrics), [metrics])
   const scope = scopes.find((s) => s.id === dash.scope) ?? scopes[0]
   const first = useMemo(() => metrics.months.reduce((a, r) => (r.m < a ? r.m : a), metrics.lastMonth), [metrics])
@@ -82,6 +86,18 @@ function Body({ metrics, akce, finance, pending, dash, onDash, onOpenAkce }: Pro
           <Segmented label="Období" value={dash.span} onChange={(span) => onDash({ span })} options={[['month', 'Měsíc'], ['ytd', 'Od ledna']]} />
         </div>
       </header>
+
+      {metrics.status && (refresh === 'failed' || refresh === 'overdue') && (
+        <div role="status" className="rounded-xl px-4 py-3 text-sm text-ink" style={{ background: 'color-mix(in oklab, var(--warn) 12%, var(--surface))' }}>
+          <p className="flex items-start gap-2 font-semibold">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
+            {refresh === 'failed'
+              ? `Automatické obnovení dat se ${dateTime(metrics.status.checkedAt)} nepovedlo. Vidíš poslední dobrá data${metrics.asOf ? ` (k ${formatDate(metrics.asOf)})` : ''}.`
+              : `Data se mají obnovovat sama každé ráno, ale naposledy se to povedlo ${dateTime(metrics.status.checkedAt)}. Čísla můžou být starší, než čekáš.`}
+          </p>
+          {refresh === 'failed' && metrics.status.problems.map((p) => <p key={p} className="mt-1 pl-6 text-muted">{p}</p>)}
+        </div>
+      )}
 
       <MtdCard metrics={metrics} scope={scope} />
 
@@ -342,11 +358,21 @@ function ChannelsCard({ metrics, scope, months, period }: { metrics: Metrics; sc
   const markets = useMemo(() => scope.markets.filter((mk) => available.includes(mk)), [scope, available])
   const all = useMemo(() => channelStats(metrics, markets, months, by), [metrics, markets, months, by])
   const groups = useMemo(() => channelStats(metrics, markets, months, 'group').map((g) => g.channel), [metrics, markets, months])
+  const gaps = useMemo(() => channelGaps(metrics, markets, months), [metrics, markets, months])
   if (markets.length === 0) {
     return (
       <Card label="Kanály">
         <SectionTitle>Kanály</SectionTitle>
         <p className="text-sm text-muted">Rozpad na kanály mají zdrojová data jen pro {available.join(' a ') || 'některé trhy'}. Vyber je nahoře ve výběru trhu.</p>
+      </Card>
+    )
+  }
+  if (gaps.length === months.length) {
+    const newest = metrics.channels.reduce((a, c) => (markets.includes(c.market) && c.m > a ? c.m : a), '')
+    return (
+      <Card label="Kanály">
+        <SectionTitle note={`${markets.join(' + ')} · ${period}`}>Kanály</SectionTitle>
+        <p className="text-sm text-muted">Za toto období zdrojová tabulka rozpad na kanály nemá{newest ? `, poslední je za ${monthName(newest)} ${yearOfMonth(newest)}` : ''}. Tržby a návštěvy celkem jsou nahoře v hlavních číslech.</p>
       </Card>
     )
   }
@@ -416,6 +442,7 @@ function ChannelsCard({ metrics, scope, months, period }: { metrics: Metrics; sc
         </table>
       </div>
       <Notes>
+        {gaps.length > 0 && <li className="text-warn">Rozpad na kanály chybí za: {gaps.map((m) => `${monthName(m)} ${yearOfMonth(m)}`).join(', ')}. Tabulka sčítá jen zbylé měsíce období, s hlavními čísly nahoře proto nesedí.</li>}
         <li>Náklady v této tabulce = útrata v reklamních systémech (Google Ads, Sklik, srovnávače). Newsletter, SMS, sociální sítě a affiliate tu náklady nemají, ty jsou níž v části Brand a Performance.</li>
         <li>Tržby kanálu = tržby e-shopu rozdělené podle podílu kanálu v GA4.</li>
       </Notes>
@@ -619,10 +646,14 @@ function SourcesCard({ metrics }: { metrics: Metrics }) {
           <h3 className="mb-1.5 text-xs font-bold tracking-wide text-muted uppercase">Zdroje</h3>
           <ul className="space-y-2">
             {metrics.sources.map((s) => (
-              <li key={s.name}><strong className="text-ink">{s.name}</strong> ({s.range})<br />{s.what}</li>
+              <li key={s.name}><strong className="text-ink">{s.name}</strong> ({s.range})<br />{s.what}{s.updated && <><br /><span className="text-xs">Tabulka naposledy změněná {formatDate(s.updated)}.</span></>}</li>
             ))}
           </ul>
-          {metrics.updatedAt !== null && <p className="mt-2 text-xs">Naposledy nahráno {new Date(metrics.updatedAt).toLocaleString('cs-CZ', { dateStyle: 'medium', timeStyle: 'short' })}.</p>}
+          <p className="mt-2 text-xs">
+            {metrics.status
+              ? <>Data se obnovují sama každé ráno ze zdrojových tabulek. Poslední kontrola {dateTime(metrics.status.checkedAt)}{metrics.updatedAt !== null && <>, čísla se naposledy změnila {dateTime(metrics.updatedAt)}</>}.</>
+              : metrics.updatedAt !== null && <>Naposledy nahráno {dateTime(metrics.updatedAt)}.</>}
+          </p>
         </div>
         <div>
           <h3 className="mb-1.5 text-xs font-bold tracking-wide text-muted uppercase">Jak se počítá</h3>
