@@ -13,6 +13,12 @@ on:
     # In UTC. The daily sheet takes its snapshot between 6 and 8 in the morning Prague time;
     # the later runs catch a late one. A run that finds nothing new stores only the time of the check.
     - cron: '23 6,9,13 * * *'
+  # A change of the job itself: run it right away, so the data follow the new code without waiting for the schedule.
+  push:
+    branches: [main]
+    paths:
+      - 'publikacni-plan/scripts/dashboard/**'
+      - '.github/workflows/dashboard-publikacni-plan.yml'
   workflow_dispatch:
     inputs:
       force:

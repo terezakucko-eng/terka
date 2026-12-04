@@ -24,6 +24,7 @@ def encode(value) -> str:
 def documents(dataset: dict) -> dict[str, str]:
     """The dataset as the app stores it: one JSON text per document of plan_metrics."""
     meta = {k: dataset[k] for k in ('asOf', 'closedThrough', 'lastMonth', 'sources')}
+    meta['runningThrough'] = dataset.get('runningThrough', '')
     return {'meta': encode(meta), **{p: encode(dataset[p]) for p in PARTS}}
 
 

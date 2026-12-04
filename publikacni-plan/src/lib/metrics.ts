@@ -42,7 +42,12 @@ export interface CostRow {
   actual: number
   plan: number | null
   forecast: number | null
+  /** Spend in the ad systems so far, for a month the books have not caught up with yet; null where no ad system stands behind the line. */
+  spend: number | null
 }
+
+/** What a cost row has cost so far: what is booked, or the spend the ad systems already report when that is more. */
+export const spent = (c: CostRow): number => Math.max(c.actual, c.spend ?? 0)
 
 export interface DayRow {
   d: ISODate
@@ -80,6 +85,8 @@ export interface Metrics {
   closedThrough: string
   /** Last complete month with data. */
   lastMonth: string
+  /** Day the channels and the ad spend of the month that is still running count through; '' when the daily sheet has none yet. */
+  runningThrough: ISODate | ''
   months: MonthRow[]
   channels: ChannelRow[]
   costs: CostRow[]
@@ -91,7 +98,7 @@ export interface Metrics {
   status: RefreshStatus | null
 }
 
-export const emptyMetrics = (): Metrics => ({ asOf: '', closedThrough: '', lastMonth: '', months: [], channels: [], costs: [], days: [], sources: [], updatedAt: null, status: null })
+export const emptyMetrics = (): Metrics => ({ asOf: '', closedThrough: '', lastMonth: '', runningThrough: '', months: [], channels: [], costs: [], days: [], sources: [], updatedAt: null, status: null })
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
@@ -113,6 +120,7 @@ export function normalizeMetrics(raw: unknown): Metrics {
     asOf: str(r.asOf),
     closedThrough: str(r.closedThrough),
     lastMonth: str(r.lastMonth),
+    runningThrough: isDay(str(r.runningThrough)) ? str(r.runningThrough) : '',
     months: rows(r.months).filter((x) => isMonth(str(x.m)) && str(x.market)).map((x) => ({
       m: str(x.m), market: str(x.market), revenue: num(x.revenue), orders: num(x.orders), sessions: num(x.sessions), target: num(x.target), goods: x.goods === true,
     })),
@@ -122,7 +130,7 @@ export function normalizeMetrics(raw: unknown): Metrics {
     })),
     costs: rows(r.costs).filter((x) => isMonth(str(x.m))).map((x) => ({
       m: str(x.m), market: str(x.market), tag: COST_KINDS.includes(x.tag as CostKind) ? (x.tag as CostKind) : 'Ostatní', line: str(x.line) || 'Ostatní',
-      actual: num(x.actual) ?? 0, plan: num(x.plan), forecast: num(x.forecast),
+      actual: num(x.actual) ?? 0, plan: num(x.plan), forecast: num(x.forecast), spend: num(x.spend),
     })),
     days: rows(r.days).filter((x) => isDay(str(x.d))).map((x) => ({
       d: str(x.d), market: str(x.market), revenue: num(x.revenue), plan: num(x.plan), lastYear: num(x.lastYear), lastYearDate: num(x.lastYearDate),
@@ -259,7 +267,7 @@ export function totals(metrics: Metrics, markets: string[], shared: string[], mo
   const monthSet = new Set(months)
   const places = new Set([...markets, ...shared])
   const costs = metrics.costs.filter((c) => monthSet.has(c.m) && places.has(c.market))
-  const of = (tag: CostKind) => (costs.length ? costs.filter((c) => c.tag === tag).reduce((a, c) => a + c.actual, 0) : null)
+  const of = (tag: CostKind) => (costs.length ? costs.filter((c) => c.tag === tag).reduce((a, c) => a + spent(c), 0) : null)
   const brand = of('Brand')
   const performance = of('Performance')
   const ads = brand === null || performance === null ? null : brand + performance
@@ -582,15 +590,25 @@ function stats(now: Map<string, Sums & { group: string }>, before: Map<string, S
   }).sort((a, b) => b.sessions - a.sessions)
 }
 
-/** Channels of the period with the change against the year before; by: single channels or their groups. */
-export function channelStats(metrics: Metrics, markets: string[], months: string[], by: 'channel' | 'group' = 'channel'): ChannelStat[] {
+/** Of these markets, the ones with a channel row in the period. */
+export function channelCoverage(metrics: Metrics, markets: string[], months: string[]): string[] {
+  const set = new Set(months)
+  const have = new Set(metrics.channels.filter((c) => set.has(c.m)).map((c) => c.market))
+  return markets.filter((mk) => have.has(mk))
+}
+
+/**
+ * Channels of the period with the change against the year before; by: single channels or their groups.
+ * `whole` false: the period is a month still running, which has nothing fair to compare with a year back.
+ */
+export function channelStats(metrics: Metrics, markets: string[], months: string[], by: 'channel' | 'group' = 'channel', whole = true): ChannelStat[] {
   const marketSet = new Set(markets)
   const pick = (ms: string[]) => {
     const set = new Set(ms)
     return metrics.channels.filter((c) => set.has(c.m) && marketSet.has(c.market))
   }
   const key = (c: ChannelRow) => (by === 'group' ? c.group : c.channel)
-  return stats(sumChannels(pick(months), key), sumChannels(pick(months.map(yearBefore)), key))
+  return stats(sumChannels(pick(months), key), sumChannels(whole ? pick(months.map(yearBefore)) : [], key))
 }
 
 // ---------- costs by line ----------
@@ -618,7 +636,7 @@ export function costLines(metrics: Metrics, markets: string[], shared: string[],
     const k = `${c.tag}|${c.line}`
     const line = out.get(k) ?? { tag: c.tag, line: c.line, actual: 0, plan: withPlan ? 0 : null, forecast: 0, before: 0 }
     if (isNow) {
-      line.actual += c.actual
+      line.actual += spent(c)
       line.forecast += c.forecast ?? 0
       if (line.plan !== null) line.plan += c.plan ?? 0
     } else line.before += c.actual

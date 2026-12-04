@@ -12,6 +12,9 @@ CZ_MONTHS = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červe
 ESHOP = {'CZ eshop': 'RS CZ', 'SK eshop': 'RS SK', 'HU eshop': 'SE HU', 'RO': 'SE RO', 'HR': 'SE HR', 'SL': 'SE SI', 'BG': 'SE BG', 'Kondomshop CZ': 'KS CZ', 'Kondomshop SK': 'KS SK'}
 OTHERS = ['Flagranti CZ', 'Flagranti SK', 'B2B', 'Prodejny']
 CHANNELS = [('Google Ads', 'Paid', 'Ne', 0.5, 0.1), ('Brand search', 'Paid', 'Ano', 0.3, 0.02), ('Direct', 'Direct', 'Ne', 0.2, 0)]
+# the daily sheet's own channels: name, kind, share of revenue, visits and orders, ad spend as a share of the market's revenue
+SHEET_CHANNELS = [('Google ads sea', 'paid', 0.4, 0.1), ('Google organic brand', 'brand', 0.2, 0), ('Seznam organic brand', 'brand', 0.1, 0),
+                  ('Direct', 'direct', 0.3, 0), ('Ostatní performance (bez sessions)', 'paid', 0, 0.01), ('Arukereso', 'nonpaid', 0, 0)]
 LOG_FROM = dt.date(2026, 10, 30)      # the first morning the sheet took a snapshot
 LAST_YEAR = (dt.date(2025, 7, 1), dt.date(2026, 1, 31))
 
@@ -67,6 +70,18 @@ def month_revenue(code: str, m: str) -> int:
 
 def month_visits(code: str, m: str) -> int:
     return sum(day_visits(code, d) for d in month_days(m))
+
+
+# Power BI's estimate of all visits: the measured sessions times a consent factor, for the markets it covers
+CONSENT = {'RS CZ': 2, 'RS SK': 3}
+
+
+def estimated(code: str, visits):
+    return visits * CONSENT.get(code, 1)
+
+
+def day_visits_estimated(code: str, d: dt.date) -> int:
+    return estimated(code, day_visits(code, d))
 
 
 def month_orders(code: str, m: str) -> int:
@@ -125,7 +140,41 @@ def _curves(ws, m: str, today: dt.date, actuals: bool) -> None:
         put(ws, 37, ['MTD', *[1.0] * len(CODES)], start)
 
 
-def avengers(path: str, today: dt.date, closed_through: str = '2026-10', rename: dict | None = None, drop_tabs: tuple = (), plain_curves: tuple = ('2026-10',)) -> None:
+def so_far(code: str, m: str, through, value) -> float:
+    """What the days of the month add up to through that day."""
+    return float(sum(value(code, d) for d in month_days(m) if through and d <= through))
+
+
+def _channel_tabs(calc, inputs, m: str, through, total_off: float = 0.0, rename: dict | None = None) -> None:
+    """The two channel tabs of a month: results so far by market and channel, and the inputs with sessions and orders."""
+    rename = rename or {}
+    put(calc, 1, ['Marketing P&L po kanálech'])
+    put(calc, 5, ['Data k datu:', moment(through) if through else None, 'Den:', through.day if through else None])
+    put(calc, 7, ['SOUHRN — TOTAL za trh', 'Plán tržby', 'Runrate tržby'])
+    for i, code in enumerate(CODES):
+        put(calc, 8 + i, [code, 1.0, 1.0])
+    put(inputs, 1, ['VSTUPY'])
+    put(inputs, 2, ['Trh', 'Kanál', 'typ', 'Podíl MTD'])
+    put(inputs, 2, [rename.get(h, h) for h in ('Sessions MTD (měřené = GA Sessions est × poměr)', 'Objednávky MTD (GA Orders est)', 'Target sessions – měsíc')], 22)
+    line, at_input = 19, 3
+    for code in CODES:
+        revenue, visits, orders = (so_far(code, m, through, value) for value in (day_revenue, day_visits, day_orders))
+        put(calc, line, [code, '— kanály'])
+        put(calc, line + 1, [None, None, 'TRŽBA', None, None, None, None, 'PPC SPEND', None, None, None, None, None, 'MARKETING PROFIT 1'])
+        put(calc, line + 2, ['Kanál', 'typ', 'Plnění', 'Plán', 'Runrate', 'Rozdíl vs plán', 'MTD', 'Plnění', 'Plán', 'Runrate', 'Zbývá kreditu', 'MTD', 'zdroj', 'Plnění', 'Plán', 'Runrate'])
+        line += 3
+        for name, kind, share, spend in SHEET_CHANNELS:
+            put(calc, line, [name, kind, 1.0, 1.0, 1.0, 1.0, revenue * share, 1.0, 1.0, 1.0, 1.0, revenue * spend, 'Google Ads'])
+            put(inputs, at_input, [code, name, kind, share])
+            put(inputs, at_input, [visits * share, orders * share, 1.0], 22)
+            line, at_input = line + 1, at_input + 1
+        put(calc, line, ['Σ Placené nonbrand', None, 1.0, 1.0, 1.0, 1.0, revenue * 0.4, 1.0, 1.0, 1.0, 1.0, revenue * 0.11])
+        put(calc, line + 1, [f'TOTAL {code}', None, 1.0, 1.0, 1.0, 1.0, revenue + (total_off if code == CODES[0] else 0), 1.0, 1.0, 1.0, 1.0, revenue * 0.11])
+        line, at_input = line + 2, at_input + 7
+
+
+def avengers(path: str, today: dt.date, closed_through: str = '2026-10', rename: dict | None = None, drop_tabs: tuple = (), plain_curves: tuple = ('2026-10',),
+             channel_total_off: float = 0.0) -> None:
     """`today` is the morning of the last snapshot; the month tabs go from 2026_10 to its month.
     `plain_curves`: months whose daily tab is in the older layout, without visits and orders."""
     rename = rename or {}
@@ -151,6 +200,12 @@ def avengers(path: str, today: dt.date, closed_through: str = '2026-10', rename:
         if m > '2026-10':
             _overview(wb.create_sheet(f'{name} Přehled trhů'), m, today)
         _curves(wb.create_sheet(f'{name} Křivky targetu'), m, today, actuals=m not in plain_curves)
+    settled = today - dt.timedelta(days=2)
+    wb.create_sheet(f'ZÁLOHA {this_month.replace("-", "_")} Kanály vstupy (s')
+    for m in months('2026-11', this_month):
+        name, days = m.replace('-', '_'), month_days(m)
+        through = None if settled < days[0] else min(settled, days[-1])
+        _channel_tabs(wb.create_sheet(f'{name} Kanály výpočet'), wb.create_sheet(f'{name} Kanály vstupy'), m, through, channel_total_off, rename)
 
     ws = wb.create_sheet('Log DUZP data')
     ws.append(['Snímek (kdy staženo)', 'Den', 'Trh', 'Tržba v tu chvíli', 'Plán dne', 'Stáří (dny)'])
@@ -217,9 +272,9 @@ def power_bi(path: str, through: str = '2026-11', partial: str = '') -> None:
             k = 0.5 if m == partial else 1
             revenue, visits, orders = k * month_revenue(code, m), k * month_visits(code, m), k * month_orders(code, m)
             for name, group, brand, share, cost_share in CHANNELS:
-                ws.append([float(m[:4]), float(m[5:7]), code, f' {name}', visits * share, None, None, None, None, revenue * cost_share, None, None,
+                ws.append([float(m[:4]), float(m[5:7]), code, f' {name}', visits * share, estimated(code, visits * share), None, None, None, revenue * cost_share, None, None,
                            group, None, brand, orders * share, revenue * share, None, None])
-            ws.append([float(m[:4]), float(m[5:7]), code, 'Total', float(visits), None, None, None, None, None, None, None, None, None, None, float(orders), float(revenue), None, None])
+            ws.append([float(m[:4]), float(m[5:7]), code, 'Total', float(visits), float(estimated(code, visits)), None, None, None, None, None, None, None, None, None, float(orders), float(revenue), None, None])
     wb.save(path)
 
 
@@ -278,7 +333,7 @@ def finplan(path: str, total_off: float = 0.0, with_next_year: bool = True) -> N
 def make(folder: str, today: dt.date = dt.date(2026, 12, 3), **options) -> dict[str, str]:
     """Writes the four workbooks and returns their paths by source key."""
     paths = {key: os.path.join(folder, f'{key}.xlsx') for key in ('avengers', 'finplan', 'drivers', 'data')}
-    avengers(paths['avengers'], today, **{k: options[k] for k in ('closed_through', 'rename', 'drop_tabs', 'plain_curves') if k in options})
+    avengers(paths['avengers'], today, **{k: options[k] for k in ('closed_through', 'rename', 'drop_tabs', 'plain_curves', 'channel_total_off') if k in options})
     finplan(paths['finplan'], **{k: options[k] for k in ('total_off', 'with_next_year') if k in options})
     drivers(paths['drivers'], **{k: options[k] for k in ('legend',) if k in options})
     power_bi(paths['data'], **{k: options[k] for k in ('through', 'partial') if k in options})

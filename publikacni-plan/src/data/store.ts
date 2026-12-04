@@ -5,6 +5,7 @@ import {
 } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { allowedDomains, authOnOwnAddress, isAllowedEmail, useEmulators } from '../config'
+import { type ExportState, NO_EXPORT, normalizeExportState } from '../lib/exportState'
 import { type AutoResults, cleanFinance, type Finance, type FinanceAccess, NO_ACCESS, normalizeAccess, normalizeAutoResults, normalizeFinance } from '../lib/finance'
 import { type Metrics, normalizeMetrics } from '../lib/metrics'
 import { type Akce, type AkceInput, DEFAULT_LISTS, DEFAULT_TEMPLATES, type Lists, type Person, type Publikace, type PublikaceInput, type Template, emptyLinks } from '../lib/model'
@@ -12,7 +13,7 @@ import { normalizeTemplates } from '../lib/templates'
 import { type Migrated } from '../lib/migrate'
 import { auth, db } from './firebase'
 
-export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', finance: 'plan_finance', access: 'plan_access', metrics: 'plan_metrics', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
+export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', finance: 'plan_finance', access: 'plan_access', metrics: 'plan_metrics', export: 'plan_export', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
 
 // ---------- přihlášení ----------
 
@@ -143,6 +144,15 @@ export function useFinanceAccess(enabled: boolean): FinanceAccess | null {
     return onSnapshot(doc(db, COL.access, 'finance'), (s) => ok(normalizeAccess(s.data())), fail)
   }, [enabled])
   return live.data ?? (live.error ? NO_ACCESS : null)
+}
+
+/** Where the plan is exported and how the last export went; null while loading. Only admins may read it. */
+export function useExportState(enabled: boolean): ExportState | null {
+  const live = useLive<ExportState>((ok, fail) => {
+    if (!enabled) return () => {}
+    return onSnapshot(doc(db, COL.export, 'state'), (s) => ok(normalizeExportState(s.data())), fail)
+  }, [enabled])
+  return live.data ?? (live.error ? NO_EXPORT : null)
 }
 
 /** Dashboard numbers: each document of plan_metrics keeps one part of the dataset as JSON text; `status` is how the last automatic refresh went. null = still loading. */

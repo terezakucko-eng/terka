@@ -6,6 +6,7 @@
 import type { User } from 'firebase/auth'
 import { useMemo, useSyncExternalStore } from 'react'
 import { significantDayId, significantDays } from '../lib/holidays'
+import type { ExportState } from '../lib/exportState'
 import { type AutoResults, cleanFinance, type Finance, type FinanceAccess, normalizeAutoResults } from '../lib/finance'
 import { emptyMetrics, type Metrics, normalizeMetrics } from '../lib/metrics'
 import { type Migrated, migrateCampaign, migrateYearly, type OldCampaign, type OldYearDoc } from '../lib/migrate'
@@ -13,7 +14,7 @@ import { type Akce, type AkceInput, DEFAULT_LISTS, DEFAULT_TEMPLATES, type Lists
 import { normalizeTemplates } from '../lib/templates'
 import type { AuthState, Live } from './store'
 
-export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', finance: 'plan_finance', access: 'plan_access', metrics: 'plan_metrics', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
+export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', finance: 'plan_finance', access: 'plan_access', metrics: 'plan_metrics', export: 'plan_export', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
 
 const KEY = 'publikacni-plan-ukazka-v1'
 const DEMO_PERSON: Person = { uid: 'ukazka', name: 'Ukázkový uživatel', email: 'ukazka@ruzovyslon.cz' }
@@ -148,6 +149,11 @@ export function useTemplates(enabled: boolean): Template[] {
 export function useFinanceAccess(enabled: boolean): FinanceAccess | null {
   const { access } = useDb()
   return enabled ? access : null
+}
+
+/** The preview has no server, so nothing is exported from it. */
+export function useExportState(): ExportState | null {
+  return null
 }
 
 interface DemoNumbers {

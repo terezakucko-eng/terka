@@ -1,0 +1,78 @@
+name: publikacni-plan export do tabulky
+
+# Twice a day: writes the plan (akce and publikace, no money) into a Google spreadsheet, so tools
+# that cannot sign in to the app can read it. Needs the repository secret FIREBASE_SERVICE_ACCOUNT
+# (the key the dashboard job uses; the spreadsheet is shared with that account as an editor) and the
+# address of the spreadsheet in Firestore (plan_export/state). See publikacni-plan/README.md;
+# without the secret the job is skipped instead of failing.
+#
+# This repository is public and so is the log of this job. The script prints how the run went and
+# how many items it wrote: nothing from the plan, no addresses, no account names.
+on:
+  schedule:
+    # Shortly before 6:00 and 13:00 Prague time. GitHub's clock is UTC and knows no time zones, so the
+    # hours of both winter (UTC+1) and summer (UTC+2) are listed and the first step keeps the pair that
+    # belongs to the day. Off the full hour on purpose: jobs scheduled on the hour are the ones GitHub delays.
+    - cron: '52 3 * * *'
+    - cron: '52 4 * * *'
+    - cron: '52 10 * * *'
+    - cron: '52 11 * * *'
+  # A change of the export itself: run it right away, so the spreadsheet follows the new code.
+  push:
+    branches: [main]
+    paths:
+      - 'publikacni-plan/scripts/export/**'
+      - '.github/workflows/export-publikacni-plan.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: export-publikacni-plan
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Is this run due?
+        id: due
+        env:
+          CRON: ${{ github.event.schedule }}
+          HAS_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+        run: |
+          run=true
+          if [ "$HAS_KEY" != "true" ]; then
+            run=false
+            echo "::notice::FIREBASE_SERVICE_ACCOUNT is not set, skipping the export (see publikacni-plan/README.md)."
+          elif [ -n "$CRON" ]; then
+            offset=$(TZ=Europe/Prague date +%z)   # +0100 in winter, +0200 in summer
+            hour=$(echo "$CRON" | cut -d' ' -f2)
+            case "$offset:$hour" in
+              +0100:4|+0100:11|+0200:3|+0200:10) ;;
+              *) run=false; echo "::notice::This hour belongs to the other half of the year, nothing to do." ;;
+            esac
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.due.outputs.run == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.due.outputs.run == 'true'
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: publikacni-plan/scripts/export/package-lock.json
+      - name: Build the export
+        if: steps.due.outputs.run == 'true'
+        working-directory: publikacni-plan/scripts/export
+        run: npm ci --ignore-scripts && npm run build
+      - name: Export the plan
+        if: steps.due.outputs.run == 'true'
+        working-directory: publikacni-plan/scripts/export
+        run: node lib/main.js
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          EXPORT_TRIGGER: ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
+          EXPORT_BY: ${{ github.event_name != 'schedule' && github.actor || '' }}

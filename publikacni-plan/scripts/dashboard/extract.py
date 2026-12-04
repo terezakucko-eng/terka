@@ -9,7 +9,8 @@ not replace good data. Its message is Czech because the dashboard shows it to th
 names tabs and labels only, never values, because the workflow log is public.
 
 Sources (the keys are used everywhere):
-  avengers  daily revenue log, daily plans, visits and orders, monthly targets, months closed in the books
+  avengers  daily revenue log, daily plans, visits and orders, monthly targets, months closed in the books,
+            channels and ad spend of the month that is still running
   finplan   marketing costs by month with the Brand / Performance / Ostatní label
   drivers   budget model: monthly history of every business, also the ones without an e-shop
   data      Power BI export: monthly totals and the channel breakdown of the two biggest markets
@@ -51,6 +52,16 @@ LINE_RULES = [
     (r'ostatní reklama', 'Ostatní reklama'), (r'ppc - ostatní|ostatní mkg', 'Ostatní performance'),
 ]
 OTHER_LINES = {'MKT_Mzdy': 'Mzdy', 'MKT_Externí služby': 'Externí služby', 'MKT_IT': 'IT a licence', 'MKT_TV, rádio, Outdoor': 'Výroba spotů'}
+
+# channels of a month Power BI does not have yet come from the daily sheet, which names a few of them differently
+CHANNEL_NAME = {
+    'Google organic brand': 'Brand organic', 'Seznam organic brand': 'Brand organic', 'Google organic nonbrand': 'Google organic',
+    'Seznam organic nonbrand': 'Seznam organic', 'Ostatní performance (bez sessions)': 'Ostatní performance',
+}
+CHANNEL_KIND = {'paid': ('Paid', False), 'brand': ('Brand & Direct', True), 'direct': ('Brand & Direct', False), 'nonpaid': ('Organic', False)}
+# and its ad spend by channel belongs to these cost lines of the finance plan
+SPEND_LINE = [(r'^google ads', 'Google Ads'), (r'^seznam sklik', 'Sklik'), (r'^(heureka|zbozi|srovname|arukereso)', 'Srovnávače'), (r'^affil', 'Affiliate'),
+              (r'^sms', 'SMS'), (r'^newsletter', 'E-mailing')]
 
 SOURCE_LABEL = {'avengers': 'Denní přehled trhů', 'finplan': 'Finanční plán marketingu', 'drivers': 'Rozpočtový model', 'data': 'Export z Power BI'}
 
@@ -344,14 +355,82 @@ def read_history(book, through: str | None):
     return out, through
 
 
+def read_channels_so_far(book, calc_tab: str, inputs_tab: str, m: str):
+    """Channels of a month that is still running, as the daily sheet has them: revenue and ad spend so far from its
+    calculation tab, measured sessions and orders so far from its inputs tab.
+
+    Returns (the day they count through, {(market, channel of the sheet): {'kind', 'revenue', 'cost', 'sessions', 'orders'}}),
+    or (None, {}) while the tab has no day of that month yet.
+    """
+    rows = grid(book, 'avengers', calc_tab, max_col=20)
+    dated = next((r for r in rows[:12] if text(r[0]).startswith('Data k datu')), None)
+    if dated is None:
+        raise LayoutError('avengers', f'na listu „{calc_tab}“ chybí řádek „Data k datu“')
+    through = as_date(dated[1])
+    if through is None or ym(through.year, through.month) != m:
+        return None, {}
+
+    out, i = {}, 0
+    while i < len(rows):
+        code = text(rows[i][0])
+        if code not in MARKET or 'kanály' not in text(rows[i][1]):
+            i += 1
+            continue
+        head_at = next((j for j in range(i + 1, min(i + 5, len(rows))) if text(rows[j][0]) == 'Kanál'), None)
+        if head_at is None:
+            raise LayoutError('avengers', f'na listu „{calc_tab}“ chybí u trhu záhlaví začínající „Kanál“')
+        blocks, head = [text(c) for c in rows[head_at - 1]], [text(c) for c in rows[head_at]]
+
+        def so_far(block: str) -> int:
+            """The column „MTD“ of the block of columns that starts under this title."""
+            if block not in blocks or 'MTD' not in head[blocks.index(block):]:
+                raise LayoutError('avengers', f'na listu „{calc_tab}“ chybí sloupec „MTD“ v bloku „{block}“')
+            return head.index('MTD', blocks.index(block))
+        revenue_at, cost_at, kind_at = so_far('TRŽBA'), so_far('PPC SPEND'), columns(rows[head_at], ['typ'], 'avengers', calc_tab)['typ']
+        total, i = None, head_at + 1
+        while i < len(rows) and total is None:
+            name = text(rows[i][0])
+            if name.startswith('TOTAL'):
+                total = num(rows[i][revenue_at]) or 0
+            elif name and not name.startswith('Σ'):
+                out[(MARKET[code], name)] = {'kind': text(rows[i][kind_at]), 'revenue': num(rows[i][revenue_at]) or 0, 'cost': num(rows[i][cost_at]) or 0,
+                                             'sessions': 0, 'orders': 0}
+            i += 1
+        mine = sum(x['revenue'] for (market, _), x in out.items() if market == MARKET[code])
+        if total is None or abs(mine - total) > max(2, TOLERANCE * abs(total)):
+            raise LayoutError('avengers', f'na listu „{calc_tab}“ nesedí u trhu součet kanálů na jeho řádek „TOTAL“')
+    if not out:
+        raise LayoutError('avengers', f'na listu „{calc_tab}“ nejsou bloky kanálů po trzích')
+
+    rows = grid(book, 'avengers', inputs_tab, max_col=40)
+    head_at = next((j for j, r in enumerate(rows[:6]) if text(r[0]) == 'Trh' and text(r[1]) == 'Kanál'), None)
+    if head_at is None:
+        raise LayoutError('avengers', f'na listu „{inputs_tab}“ chybí záhlaví začínající „Trh“, „Kanál“')
+    col = columns(rows[head_at], ['Sessions MTD', 'Objednávky MTD'], 'avengers', inputs_tab)
+    for r in rows[head_at + 1:]:
+        key = (MARKET.get(text(r[0])), text(r[1]))
+        if key in out:
+            out[key]['sessions'], out[key]['orders'] = num(r[col['Sessions MTD']]) or 0, num(r[col['Objednávky MTD']]) or 0
+    return through.isoformat(), out
+
+
 # ---------- data (Power BI export) ----------
 
 def read_power_bi(book):
-    """Monthly totals and channel rows of the markets that have a channel breakdown."""
-    totals, channels = {}, collections.defaultdict(list)
+    """Monthly totals and channel rows of the markets that have a channel breakdown, and their consent factors.
+
+    Visits are Power BI's estimate of all visits (column „Estimated“: the measured sessions times the consent
+    factor), the same way its orders and sales are estimates. `factors` keeps that factor by month and market,
+    so that measured sessions from the other sources can be brought to the same scale.
+    """
+    totals, channels, factors = {}, collections.defaultdict(list), {}
     for tab, market in POWER_BI:
         rows = grid(book, 'data', tab, max_col=24)
-        col = columns(rows[0], ['Rok', 'Měsíc', 'Kanál', 'Sessions', 'Náklady Ads', 'Skupina', 'Brand', 'Orders est', 'Sales est'], 'data', tab)
+        col = columns(rows[0], ['Rok', 'Měsíc', 'Kanál', 'Sessions', 'Estimated', 'Náklady Ads', 'Skupina', 'Brand', 'Orders est', 'Sales est'], 'data', tab)
+
+        def visits(r):
+            estimated = num(r[col['Estimated']])
+            return estimated if estimated is not None else num(r[col['Sessions']])
         for r in rows[1:]:
             if not r[0] or num(r[col['Rok']]) is None or num(r[col['Měsíc']]) is None:
                 continue
@@ -360,16 +439,19 @@ def read_power_bi(book):
             if m < START or not channel:
                 continue
             if channel == 'Total':
-                totals[(m, market)] = {'revenue': num(r[col['Sales est']]), 'orders': num(r[col['Orders est']]), 'sessions': num(r[col['Sessions']])}
+                totals[(m, market)] = {'revenue': num(r[col['Sales est']]), 'orders': num(r[col['Orders est']]), 'sessions': visits(r)}
+                measured, estimated = num(r[col['Sessions']]), num(r[col['Estimated']])
+                if measured and estimated:
+                    factors[(m, market)] = estimated / measured
                 continue
             channels[(m, market)].append({
                 'm': m, 'market': market, 'channel': channel, 'group': text(r[col['Skupina']]), 'brand': text(r[col['Brand']]) == 'Ano',
-                'sessions': r0(num(r[col['Sessions']]) or 0), 'orders': r0(num(r[col['Orders est']]) or 0),
+                'sessions': r0(visits(r) or 0), 'orders': r0(num(r[col['Orders est']]) or 0),
                 'revenue': r0(num(r[col['Sales est']]) or 0), 'cost': r0(num(r[col['Náklady Ads']]) or 0),
             })
         if not any(k[1] == market for k in totals):
             raise LayoutError('data', f'na listu „{tab}“ chybí řádky „Total“')
-    return totals, channels
+    return totals, channels, factors
 
 
 # ---------- finplan ----------
@@ -486,7 +568,20 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
 
     history, history_end = read_history(load(paths['drivers']), history_through)
     history = {k: v for k, v in history.items() if complete(k[0])}
-    totals, channel_rows = read_power_bi(load(paths['data']))
+    totals, channel_rows, factors = read_power_bi(load(paths['data']))
+    with_factor = collections.defaultdict(list)
+    for (m, market) in sorted(factors):
+        with_factor[market].append(m)
+
+    def consent(m: str, market: str) -> float:
+        """Estimated visits per measured session: of that month, else of the nearest month Power BI has; 1 for a market it does not cover."""
+        known = with_factor.get(market)
+        if not known:
+            return 1
+        if (m, market) in factors:
+            return factors[(m, market)]
+        before = [k for k in known if k < m]
+        return factors[(before[-1] if before else known[0], market)]
 
     # daily tabs: the months shown day by day, and every month after the history (their visits and orders come from here)
     first_daily = shift_month(as_of[:7], -DAILY_MONTHS_BACK)
@@ -499,6 +594,8 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
         plans.update(p)
         visits.update(v)
         orders.update(o)
+    # the daily sheet has measured sessions; they go to Power BI's scale (a running month by the factor of the last month it has)
+    visits = {(d, market): None if v is None else v * consent(d[:7], market) for (d, market), v in visits.items()}
 
     # invoiced revenue and targets by month: closed months, then the months after them from their overview tab
     invoiced = {k: v['revenue'] for k, v in closed.items() if v['revenue'] is not None}
@@ -528,7 +625,8 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
     # 1) the budget model: every business; its revenue is goods only, so anything better replaces it below
     for (m, market), x in history.items():
         row = month(m, market)
-        row['revenue'], row['orders'], row['sessions'], row['goods'] = r0(x['revenue']), r0(x['orders']), r0(x['sessions']), True
+        sessions = None if x['sessions'] is None else x['sessions'] * consent(m, market)   # measured there too
+        row['revenue'], row['orders'], row['sessions'], row['goods'] = r0(x['revenue']), r0(x['orders']), r0(sessions), True
 
     # 2) Power BI totals of the markets with channels; a month that is still running or not loaded in full is left out
     channels, power_bi_months, dropped = [], set(), set()
@@ -544,6 +642,34 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
         power_bi_months.add(m)
     if dropped:
         notes.append(f'Power BI export: {len(dropped)} month(s) left out as not loaded in full ({", ".join(sorted(dropped))})')
+
+    # 2b) channels of the months after Power BI's last one, so far: the daily sheet has them for every market
+    known_channels = {c['channel']: (c['group'], c['brand']) for c in channels}
+    calc_tabs, input_tabs = month_tabs(avengers, 'Kanály výpočet'), month_tabs(avengers, 'Kanály vstupy')
+    running_through, spend = '', collections.defaultdict(float)
+    for m in sorted(calc_tabs):
+        if m <= max(power_bi_months, default='') or m > as_of[:7] or m not in input_tabs:
+            continue
+        through, so_far = read_channels_so_far(avengers, calc_tabs[m], input_tabs[m], m)
+        if through is None:
+            continue
+        merged = {}
+        for (market, name), x in so_far.items():
+            channel = CHANNEL_NAME.get(name, name)
+            group, brand = known_channels.get(channel) or CHANNEL_KIND.get(x['kind'], ('Other', False))
+            row = merged.setdefault((market, channel), {'m': m, 'market': market, 'channel': channel, 'group': group, 'brand': brand,
+                                                        'sessions': 0, 'orders': 0, 'revenue': 0, 'cost': 0})
+            row['sessions'] += x['sessions'] * consent(m, market)   # measured there
+            for field in ('orders', 'revenue', 'cost'):
+                row[field] += x[field]
+            if x['cost'] > 0:
+                line = next((label for rx, label in SPEND_LINE if re.search(rx, name.lower())), 'Ostatní performance')
+                spend[(m, market, line)] += x['cost']
+        for row in merged.values():
+            row.update({field: r0(row[field]) for field in ('sessions', 'orders', 'revenue', 'cost')})
+            if any(row[field] for field in ('sessions', 'orders', 'revenue', 'cost')):
+                channels.append(row)
+        running_through = max(running_through, through)
 
     # 3) invoiced revenue fills what is missing and replaces goods-only numbers
     mismatches = 0
@@ -617,6 +743,18 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
                       'sessions': visits.get(key) if counted else None, 'orders': orders.get(key) if counted else None}
 
     costs, cost_years = read_costs(load(paths['finplan']))
+    # ad spend so far of the months read from the daily sheet, next to what the finance plan has booked for them
+    booked = {}
+    for c in costs:
+        if c['tag'] != 'Ostatní' and (c['tag'] == 'Performance' or (c['m'], c['market'], c['line']) not in booked):
+            booked[(c['m'], c['market'], c['line'])] = c
+    for (m, market, line), value in sorted(spend.items()):
+        row = booked.get((m, market, line))
+        if row is None:
+            row = {'m': m, 'market': market, 'tag': 'Performance', 'line': line, 'actual': 0, 'plan': 0, 'forecast': 0}
+            costs.append(row)
+        row['spend'] = r0(value)
+    costs.sort(key=lambda c: (c['m'], c['market'], c['tag'], c['line']))
 
     def source(key: str, what: str, rng: str) -> dict:
         out = {'name': names.get(key) or SOURCE_LABEL[key], 'what': what, 'range': rng}
@@ -627,16 +765,16 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
     pbi = sorted(power_bi_months)
     daily_from = min(d['d'] for d in days)
     dataset = {
-        'asOf': as_of, 'closedThrough': closed_through, 'lastMonth': last_month,
+        'asOf': as_of, 'closedThrough': closed_through, 'lastMonth': last_month, 'runningThrough': running_through,
         'months': month_rows, 'channels': channels, 'costs': costs, 'days': days,
         'sources': [
-            source('data', 'Power BI: tržby bez DPH, fakturované objednávky a návštěvy po měsících pro Růžový Slon CZ a SK, rozpad na kanály',
+            source('data', 'Power BI: tržby bez DPH, fakturované objednávky a návštěvy (odhad všech návštěv) po měsících pro Růžový Slon CZ a SK, rozpad na kanály',
                    f'{cz_month(pbi[0])}–{cz_month(pbi[-1])}' if pbi else 'bez dat'),
             source('drivers', 'Měsíční historie tržeb, objednávek a návštěv všech trhů včetně Flagranti, prodejen a B2B',
                    f'{cz_month(START)}–{cz_month(history_end)}'),
-            source('finplan', 'Marketingové náklady se štítkem Brand / Performance / Ostatní: skutečnost, plán a rok předtím',
+            source('finplan', 'Marketingové náklady se štítkem Brand / Performance / Ostatní: skutečnost (schválené faktury), plán a rok předtím',
                    f'{cz_month(max(START, ym(cost_years[0] - 1, 1)))}–{cz_month(ym(cost_years[-1], 12))}'),
-            source('avengers', 'Denní tržby, plán dne, návštěvy a objednávky; měsíční plán tržeb a měsíce uzavřené v účetnictví',
+            source('avengers', 'Denní tržby, plán dne, návštěvy a objednávky; měsíční plán tržeb a měsíce uzavřené v účetnictví; kanály a útrata v reklamních systémech za měsíc, který ještě běží',
                    f'{cz_date(daily_from)}–{cz_date(as_of)}'),
         ],
     }
@@ -645,6 +783,6 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
         'asOf': as_of, 'closedThrough': closed_through, 'lastMonth': last_month, 'historyThrough': history_end,
         'rows': {k: len(dataset[k]) for k in ('months', 'channels', 'costs', 'days')},
         'dailyMonths': sorted(daily_months), 'costYears': cost_years, 'powerBiThrough': pbi[-1] if pbi else '',
-        'sourceMismatches': mismatches,
+        'sourceMismatches': mismatches, 'runningThrough': running_through,
     }
     return dataset, report, known

@@ -35,8 +35,10 @@ rs-publikacni-plan.netlify.app.
   na reklamu, PNO a cena za návštěvu), jeden graf s přepínačem „Dny / Měsíce“ a výběrem metriky
   (po dnech „Nasčítaně / Po dnech“ a u tržeb plán a loňsko „Pondělí na pondělí / Datum na datum“),
   kanály, náklady Brand / Performance proti plánu (finanční plán „Plán FP“ i marketingový
-  „Plán MKT“) a kampaně z plánu. Kanály a náklady jsou jen za celé měsíce; u vlastního období
-  a u běžícího měsíce to stránka napíše a nabídne poslední celý měsíc. Výběr trhu, období a metriky
+  „Plán MKT“) a kampaně z plánu. Kanály i náklady má i běžící měsíc: kanály z denního přehledu
+  k poslednímu započtenému dni, náklady jako „Zatím“ (schválené faktury a útrata v reklamních
+  systémech) proti oběma plánům. U vlastního období kanály a náklady nejsou; stránka to napíše
+  a nabídne poslední celý měsíc. Výběr trhu, období a metriky
   je v adrese stránky. Výpočty jsou v `src/lib/metrics.ts`, grafy v `src/components/charts.tsx`.
 - **Kdo vidí peníze**: náklady, výsledky a dashboard vidí jen lidé ze seznamu v Nastavení
   (`plan_access/finance`), ne celá firma. Hlídají to pravidla ve Firestore.
@@ -70,6 +72,8 @@ odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publika
   `src/lib/metrics.ts` (`Metrics`). Číst je smí lidé s přístupem k penězům, zapisovat jen správci.
   Každé ráno je obnovuje úloha ze `scripts/dashboard` (viz *Automatické obnovení dat dashboardu*).
   Repozitář je veřejný: zdrojové tabulky, odkazy na ně ani čísla z nich do něj nepatří.
+- Export do Google tabulky (`plan_export/state`: kam se zapisuje a jak dopadl poslední běh) zapisuje
+  jen úloha, která exportuje, číst ho smí správci. Viz *Export do Google tabulky*.
 - Stav (V přípravě / Ke spuštění / Aktivní / Ukončená) se počítá z data. Ručně se nastavuje jen
   „Vše připraveno“.
 
@@ -110,8 +114,9 @@ Když se má přihlašovat i jiná doména (např. `kondomshop.cz`), přidej ji 
 Úloha `.github/workflows/dashboard-publikacni-plan.yml` třikrát denně (7:23, 10:23 a 14:23 zimního
 času, v létě o hodinu později) stáhne čtyři zdrojové tabulky, spočítá z nich data dashboardu a uloží
 je do `plan_metrics`. Při tom spočítá i výsledky kampaní z plánu (viz *Kampaně z denních dat*).
-Když se nic nezměnilo, uloží jen čas kontroly. Jde pustit i ručně: GitHub → Actions →
-*publikacni-plan dashboard data* → Run workflow.
+Když se nic nezměnilo, uloží jen čas kontroly. Spustí se i sama hned po sloučení změny ve svém kódu
+(`scripts/dashboard/` nebo soubor úlohy), aby data odpovídala novému výpočtu bez čekání na další
+plánovaný běh. Jde pustit i ručně: GitHub → Actions → *publikacni-plan dashboard data* → Run workflow.
 
 ### Nastavení (jednou, na počítači)
 
@@ -151,8 +156,21 @@ v Google Cloud console (IAM) potřebuje ještě role *Firebase Rules Admin* a *S
   nahradí je: export z Power BI pro Růžový Slon CZ a SK, fakturované tržby uzavřených měsíců
   a loňské dny z denního přehledu. Měsíc, který ještě nikde uzavřený není, se bere z jeho listu
   v denním přehledu, jakmile má i jeho poslední den aspoň dva dny staré číslo.
-- **Kanály**: jen z exportu Power BI. Měsíc, který v exportu není celý (tržby pod 97 % fakturovaných),
-  se vynechá a dashboard u kanálů napíše, za které měsíce rozpad chybí.
+- **Návštěvy**: odhad všech návštěv z Power BI (sloupec `Estimated` exportu = měřené sessions ×
+  koeficient souhlasu s cookies), stejně jako objednávky a tržby (`Orders est`, `Sales est`). Export
+  ho má pro Růžový Slon CZ a SK po měsících. Denní přehled a rozpočtový model mají měřené sessions,
+  proto se u těchto dvou trhů násobí koeficientem daného měsíce (odhad ÷ měřené z řádku `Total`);
+  měsíc, který v exportu ještě není, koeficientem posledního měsíce, který tam je. Ostatní trhy
+  zůstávají v měřených návštěvách.
+- **Kanály**: celé měsíce z exportu Power BI (Růžový Slon CZ a SK). Měsíc, který v exportu není celý
+  (tržby pod 97 % fakturovaných), se z něj vynechá. Měsíce po posledním měsíci z Power BI, hlavně
+  ten, který právě běží, se berou z denního přehledu: listy `RRRR_MM Kanály výpočet` (tržby a útrata
+  od začátku měsíce, datum „Data k datu“) a `RRRR_MM Kanály vstupy` (měřené návštěvy a objednávky),
+  pro všech devět trhů. Kanály se přejmenují na názvy z Power BI (organický brand Google a Seznam
+  dohromady jako „Brand organic“), návštěvy se přepočtou koeficientem jako jinde a součet kanálů musí
+  sedět na řádek `TOTAL` trhu. Den, ke kterému čísla běžícího měsíce jsou, je v datech jako
+  `runningThrough`. Dashboard ho u běžícího měsíce píše
+  a meziroční srovnání kanálů neukazuje.
 - **Denní čísla**: den se počítá, až když je jeho snímek aspoň dva dny starý (do té doby dobíhají
   faktury). Zobrazuje se měsíc posledního takového dne a dva měsíce před ním, pokud je log má od 1. dne.
   Ke každému dni se ukládají loňské tržby stejného dne v týdnu (o 364 dní dřív) i stejného data
@@ -162,9 +180,14 @@ v Google Cloud console (IAM) potřebuje ještě role *Firebase Rules Admin* a *S
   Ke každému měsíci se bere skutečnost, plán z finančního plánu (v dashboardu „Plán FP“, vedený po
   účtech za celou firmu) a marketingový plán (sloupec „MKT plán“, v dashboardu „Plán MKT“, vedený
   po řádcích). Položka, kterou finanční plán nevyplňuje, tak má aspoň plán marketingový.
+  Objednané brandové kampaně (TV, rádio, billboardy, CLV) a plán SMS jsou v tabulce ve sloupci
+  „MKT plán“ daného měsíce, schválené faktury ve „Skutečnosti“; odtud je dashboard bere i pro měsíc,
+  který ještě běží. K němu úloha navíc ukládá útratu z reklamních systémů od začátku měsíce
+  (pole `spend`, z listu `RRRR_MM Kanály výpočet` denního přehledu: Google Ads, Sklik, srovnávače,
+  affiliate, SMS, e-mailing) a dashboard u každé položky ukáže vyšší z obou čísel.
 
-Nový měsíc ani nový rok nepotřebují zásah: listy `RRRR_MM Přehled trhů`, `RRRR_MM Křivky targetu`
-a `Náklady_MKT_<rok>` si úloha najde podle názvu. Kopie se slovem ZÁLOHA přeskočí.
+Nový měsíc ani nový rok nepotřebují zásah: listy `RRRR_MM Přehled trhů`, `RRRR_MM Křivky targetu`,
+`RRRR_MM Kanály výpočet`, `RRRR_MM Kanály vstupy` a `Náklady_MKT_<rok>` si úloha najde podle názvu. Kopie se slovem ZÁLOHA přeskočí.
 
 ### Kampaně z denních dat
 
@@ -219,6 +242,48 @@ python3 scripts/dashboard/refresh.py --files avengers=a.xlsx finplan=f.xlsx driv
 npm run test:dashboard        # testy úlohy na vymyšlených tabulkách
 ```
 
+## Export do Google tabulky
+
+Aby plán mohly číst i nástroje, které se do appky přihlásit neumí, přepisuje se dvakrát denně
+(kolem 6:00 a 13:00 našeho času) do Google tabulky. Správci v Nastavení vidí, jak dopadl poslední
+běh, a mají tam odkaz na tabulku.
+
+- **Listy**: *Akce* a *Publikace* (jeden řádek na položku, seřazené podle data od) a *Stav exportu*
+  (čas, počty, chyby). Každý export listy přepíše celé; jiné listy v tabulce nechá být.
+- **Všechno je text**: data jako `RRRR-MM-DD`, domény, kanály a prodejny oddělené čárkou, časy
+  úprav v pražském čase. Poslední sloupec je odkaz, který položku otevře v appce.
+- **Peníze se neexportují**: úloha čte jen `plan_akce` a `plan_publikace`.
+- Když se plán nepodaří přečíst, tabulka zůstane, jak byla, a chyba se zapíše do *Stav exportu*
+  a do Nastavení.
+
+Exportuje úloha GitHub Actions **publikacni-plan export do tabulky**
+(`.github/workflows/export-publikacni-plan.yml`, kód ve `scripts/export/`). Projekt je na bezplatném
+tarifu Firebase, kde plánovač ani funkce na serveru nejsou, proto to dělá GitHub:
+
+- **Kdy**: krátce před 6:00 a 13:00. GitHub časy nezaručuje, při vytížení se běh opozdí, někdy
+  výrazně. Kdy export opravdu proběhl, je v listu *Stav exportu* a v Nastavení.
+- **Ručně**: GitHub → Actions → *publikacni-plan export do tabulky* → *Run workflow* (odkaz je
+  i v Nastavení appky). Potřebuje přístup do repozitáře. Tlačítko přímo v appce není: bez serveru
+  ho nemá kdo obsloužit.
+- **Pod kým zapisuje**: pod servisním účtem, jehož klíč má GitHub v tajné hodnotě
+  `FIREBASE_SERVICE_ACCOUNT` (stejný klíč jako úloha dashboardu). Klíč není v repozitáři a ve
+  výpisu úlohy se neobjeví. Tabulka je s tím účtem nasdílená jako editor.
+- Když běh selže, úloha skončí červeně a GitHub pošle e-mail tomu, kdo ji naposledy upravil.
+
+### Nastavení (jednou)
+
+1. Google Cloud console → APIs & Services → Library → **Google Sheets API** → Enable (v projektu
+   Firebase, kam patří servisní účet).
+2. Založit tabulku a **nasdílet ji servisnímu účtu jako editor** (jeho adresa je v klíči, pole
+   `client_email`).
+3. Do Firestore zapsat, kam se exportuje: dokument `plan_export/state`, pole `sheet` = odkaz na
+   tabulku (nebo její ID). Z appky to nejde, dokument smí měnit jen úloha.
+4. Tajná hodnota `FIREBASE_SERVICE_ACCOUNT` v repozitáři (viz *Automatické obnovení dat dashboardu*).
+   Bez ní se úloha přeskočí.
+
+Odkaz na tabulku ani její ID do repozitáře nepatří. Repozitář i výpis úlohy jsou veřejné: úloha
+vypisuje jen to, jak běh dopadl a kolik položek zapsala.
+
 ## Vývoj
 
 ```
@@ -226,6 +291,10 @@ npm ci
 npm run emulators        # Firebase emulátory (potřebuje Javu)
 npm run dev:emulators    # appka proti emulátorům, s testovacím přihlášením
 ```
+
+Export jde zkusit proti emulátoru: `npm --prefix scripts/export ci`, `npm --prefix scripts/export run build`
+a `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 node scripts/export/lib/main.js`. S proměnnou
+`SHEETS_API_URL` (jen s emulátorem) volá místo Googlu zadanou adresu.
 
 Ukázka bez Firebase (bez přihlášení, data jen v prohlížeči) jako jeden HTML soubor:
 
@@ -238,5 +307,5 @@ Třetí argument `bundle-demo.mjs` je soubor s daty dashboardu (stejný tvar jak
 pak má i dashboard. Soubor se skutečnými čísly nech jen u sebe, nikam ho nenahrávej.
 
 Kontroly: `npm run lint`, `npm run typecheck`, `npm test` (logika: data, stavy, převod starých dat,
-významné dny, náklady a vyhodnocení, výpočty dashboardu), `npm run test:rules` (pravidla ve Firestore proti emulátoru)
+významné dny, náklady a vyhodnocení, výpočty dashboardu, řádky a zápis exportu do tabulky), `npm run test:rules` (pravidla ve Firestore proti emulátoru)
 a `npm run test:dashboard` (úloha, která obnovuje data dashboardu; potřebuje Python a `scripts/dashboard/requirements.txt`).

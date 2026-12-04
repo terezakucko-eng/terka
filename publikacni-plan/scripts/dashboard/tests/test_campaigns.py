@@ -43,7 +43,7 @@ class Counting(unittest.TestCase):
         span = ([CZ, SK], '2026-11-16', '2026-11-30')
         self.assertEqual(r, {
             'from': '2026-11-16', 'to': '2026-11-30', 'through': '2026-11-30', 'markets': [CZ, SK], 'missing': [],
-            'revenue': total(fx.day_revenue, *span), 'orders': total(fx.day_orders, *span), 'sessions': total(fx.day_visits, *span),
+            'revenue': total(fx.day_revenue, *span), 'orders': total(fx.day_orders, *span), 'sessions': total(fx.day_visits_estimated, *span),
             'plan': total(fx.day_plan, *span), 'lastYear': total(fx.last_year_revenue, *span, back=364),
         })
 

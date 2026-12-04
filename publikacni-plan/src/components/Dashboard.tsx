@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { formatDate, formatRange, type ISODate, isISODate, MONTHS, overlaps, weekday, WEEKDAYS } from '../lib/dates'
 import { type AutoResults, autoFields, change, costTotals, emptyFinance, type Finance, formatCount, formatMoney, formatPercent, isCampaign, isEmptyFinance, kpis, lastYearOf, withAuto } from '../lib/finance'
 import {
-  channelGaps, channelMarkets, type ChannelStat, channelStats, compare, compareDays, type Comparison, costLines, DAILY_METRICS, dailySpan, dayRun, daySeries,
+  channelCoverage, channelGaps, channelMarkets, type ChannelStat, channelStats, compare, compareDays, type Comparison, costLines, DAILY_METRICS, dailySpan, dayRun, daySeries,
   formatDelta, formatPoints, formatShortCount, formatShortMoney, type MetricKey, METRICS, type Metrics, month0Of, monthEnd, monthsOf, type Mtd, mtd, pickDays,
   refreshState, type Scope, scopesOf, shiftMonth, type Span, type YearAlign, yearOfMonth, yearSeries,
 } from '../lib/metrics'
@@ -94,6 +94,9 @@ function Body({ metrics, akce, finance, auto, pending, dash, onDash, onOpenAkce 
   const from = byDays ? dayFrom : `${months[0]}-01`
   const to = byDays ? dayTo : monthEnd(months[months.length - 1])
   const toLastMonth = () => onDash({ span: 'month', month: last })
+  // The running month has channels and ad spend of its own, counted through a day the source names.
+  const soFar = byDays && !range
+  const channelsSoFar = soFar && metrics.runningThrough.slice(0, 7) === month ? metrics.runningThrough : ''
 
   return (
     <>
@@ -167,12 +170,16 @@ function Body({ metrics, akce, finance, auto, pending, dash, onDash, onOpenAkce 
         run={run} days={range ? formatRange(range.from, range.to) : `${monthName(month)} ${yearOfMonth(month)}`} since={daily?.from ?? null} long={span === 'ytd' && !range}
         align={align} onAlign={setAlign}
       />
-      {byDays
-        ? <WholeMonthsOnly title="Kanály" text="Rozpad na kanály je z měsíčního exportu Power BI. Za jednotlivé dny ani za měsíc, který ještě běží, ho zdroj nemá." last={last} onMonth={toLastMonth} />
-        : <ChannelsCard metrics={metrics} scope={scope} months={months} period={label} />}
-      {byDays
-        ? <WholeMonthsOnly title="Brand a Performance" text="Náklady vede finanční plán po měsících. Za jednotlivé dny ani za měsíc, který ještě běží, je ukázat nejde." last={last} onMonth={toLastMonth} />
-        : <CostCard metrics={metrics} scope={scope} cmp={cmp} months={months} period={label} />}
+      {channelsSoFar
+        ? <ChannelsCard metrics={metrics} scope={scope} months={[month]} period={`${monthName(month)} ${yearOfMonth(month)}, data k ${formatDate(channelsSoFar, false)}`} through={channelsSoFar} />
+        : byDays
+          ? <WholeMonthsOnly title="Kanály" text={range ? 'Rozpad na kanály je po měsících. Za vlastní výběr dnů ho zdroje nemají.' : 'Rozpad na kanály za měsíc, který ještě běží, v denním přehledu trhů zatím není.'} last={last} onMonth={toLastMonth} />
+          : <ChannelsCard metrics={metrics} scope={scope} months={months} period={label} />}
+      {range
+        ? <WholeMonthsOnly title="Brand a Performance" text="Náklady vede finanční plán po měsících. Za vlastní výběr dnů je ukázat nejde." last={last} onMonth={toLastMonth} />
+        : soFar
+          ? <CostCard metrics={metrics} scope={scope} markets={scope.markets} months={[month]} period={`${monthName(month)} ${yearOfMonth(month)}, měsíc ještě běží`} running through={channelsSoFar} />
+          : <CostCard metrics={metrics} scope={scope} markets={cmp.markets} months={months} period={label} />}
       <CampaignsCard akce={akce} finance={finance} auto={auto} pending={pending} scope={scope} from={from} to={to} period={label} onOpen={onOpenAkce} />
       <SourcesCard metrics={metrics} />
     </>
@@ -259,6 +266,8 @@ function Tile({ label, help, value, exact, delta, before, extra }: TileProps) {
 }
 
 /** `byDays`: the numbers come from the daily rows, which have no costs and of last year only the revenue. `month`: the running month, for its outlook. */
+const VISITS_HELP = 'Odhad všech návštěv z Power BI (Estimated): měřené návštěvy vynásobené koeficientem souhlasu s cookies. Trhy mimo Růžový Slon CZ a SK ho nemají, u nich jsou to měřené návštěvy.'
+
 function Tiles({ cmp, byDays, month }: { cmp: Comparison; byDays: boolean; month: Mtd | null }) {
   const { now, before } = cmp
   const fulfilment = now.target && now.targetRevenue !== null ? now.targetRevenue / now.target : null
@@ -281,7 +290,7 @@ function Tiles({ cmp, byDays, month }: { cmp: Comparison; byDays: boolean; month
           )}
         />
         <Tile label="Objednávky" value={formatCount(now.orders)} />
-        <Tile label="Návštěvy" help="Sessions z GA4 se souhlasem." value={formatShortCount(now.sessions)} exact={formatCount(now.sessions)} />
+        <Tile label="Návštěvy" help={`${VISITS_HELP} Dny a běžící měsíc se počítají koeficientem posledního měsíce, který Power BI má.`} value={formatShortCount(now.sessions)} exact={formatCount(now.sessions)} />
         <Tile label="Konverze" help="Objednávky děleno návštěvami." value={formatPercent(now.conversion, 2)} />
         <Tile label="Průměrná objednávka" help="Tržby děleno objednávkami." value={formatMoney(now.aov === null ? null : Math.round(now.aov))} />
       </div>
@@ -295,7 +304,7 @@ function Tiles({ cmp, byDays, month }: { cmp: Comparison; byDays: boolean; month
         extra={fulfilment !== null && <>plán {formatShortMoney(now.target)} · plnění <strong className="text-ink">{formatPercent(fulfilment, 1)}</strong></>}
       />
       <Tile label="Objednávky" value={formatCount(now.orders)} delta={<Delta diff={change(now.orders, before.orders)} />} before={formatCount(before.orders)} />
-      <Tile label="Návštěvy" help="Sessions z GA4 se souhlasem (stejné číslo jako v měsíčním reportu)." value={formatShortCount(now.sessions)} exact={formatCount(now.sessions)} delta={<Delta diff={change(now.sessions, before.sessions)} />} before={formatShortCount(before.sessions)} />
+      <Tile label="Návštěvy" help={VISITS_HELP} value={formatShortCount(now.sessions)} exact={formatCount(now.sessions)} delta={<Delta diff={change(now.sessions, before.sessions)} />} before={formatShortCount(before.sessions)} />
       <Tile
         label="Konverze" help="Objednávky děleno návštěvami." value={formatPercent(now.conversion, 2)}
         delta={<Delta diff={pointsDiff(now.conversion, before.conversion)} text={formatPoints(now.conversion, before.conversion, 2)} />} before={formatPercent(before.conversion, 2)}
@@ -455,32 +464,38 @@ function TrendCard({ metrics, scope, year, metric, onMetric, run, days, since, l
 
 type SortKey = 'sessions' | 'revenue' | 'orders' | 'cost' | 'pno' | 'costPerSession' | 'conversion'
 
-function ChannelsCard({ metrics, scope, months, period }: { metrics: Metrics; scope: Scope; months: string[]; period: string }) {
+/** `through`: the period is the running month, counted through this day. */
+function ChannelsCard({ metrics, scope, months, period, through = '' }: { metrics: Metrics; scope: Scope; months: string[]; period: string; through?: ISODate | '' }) {
   const [by, setBy] = useState<'channel' | 'group'>('channel')
   const [group, setGroup] = useState('')
   const [sort, setSort] = useState<SortKey>('sessions')
+  const whole = through === ''
   const available = useMemo(() => channelMarkets(metrics), [metrics])
-  const markets = useMemo(() => scope.markets.filter((mk) => available.includes(mk)), [scope, available])
-  const all = useMemo(() => channelStats(metrics, markets, months, by), [metrics, markets, months, by])
-  const groups = useMemo(() => channelStats(metrics, markets, months, 'group').map((g) => g.channel), [metrics, markets, months])
+  const inScope = useMemo(() => scope.markets.filter((mk) => available.includes(mk)), [scope, available])
+  // Some markets have channels for some months only: the table says which ones it adds up.
+  const markets = useMemo(() => channelCoverage(metrics, inScope, months), [metrics, inScope, months])
+  const all = useMemo(() => channelStats(metrics, markets, months, by, whole), [metrics, markets, months, by, whole])
+  const groups = useMemo(() => channelStats(metrics, markets, months, 'group', whole).map((g) => g.channel), [metrics, markets, months, whole])
   const gaps = useMemo(() => channelGaps(metrics, markets, months), [metrics, markets, months])
-  if (markets.length === 0) {
+  if (inScope.length === 0) {
     return (
       <Card label="Kanály">
         <SectionTitle>Kanály</SectionTitle>
-        <p className="text-sm text-muted">Rozpad na kanály mají zdrojová data jen pro {available.join(' a ') || 'některé trhy'}. Vyber je nahoře ve výběru trhu.</p>
+        <p className="text-sm text-muted">Rozpad na kanály mají zdrojová data jen pro tyto trhy: {available.join(', ') || 'zatím žádné'}. Vyber je nahoře ve výběru trhu.</p>
       </Card>
     )
   }
-  if (gaps.length === months.length) {
-    const newest = metrics.channels.reduce((a, c) => (markets.includes(c.market) && c.m > a ? c.m : a), '')
+  if (markets.length === 0) {
+    const newest = metrics.channels.reduce((a, c) => (inScope.includes(c.market) && c.m > a ? c.m : a), '')
     return (
       <Card label="Kanály">
-        <SectionTitle note={`${markets.join(' + ')} · ${period}`}>Kanály</SectionTitle>
+        <SectionTitle note={`${inScope.join(' + ')} · ${period}`}>Kanály</SectionTitle>
         <p className="text-sm text-muted">Za toto období zdrojová tabulka rozpad na kanály nemá{newest ? `, poslední je za ${monthName(newest)} ${yearOfMonth(newest)}` : ''}. Tržby a návštěvy celkem jsou nahoře v hlavních číslech.</p>
       </Card>
     )
   }
+  const left = inScope.filter((mk) => !markets.includes(mk))
+  const who = markets.length === scope.markets.length && markets.length > 2 ? scope.label : markets.length > 3 ? `${markets.length} trhů z výběru` : markets.join(' + ')
   const shown = (by === 'channel' && group ? all.filter((c) => c.group === group) : all)
     .slice().sort((a, b) => (b[sort] ?? -1) - (a[sort] ?? -1))
   const max = Math.max(0, ...shown.map((c) => c.sessions))
@@ -493,7 +508,7 @@ function ChannelsCard({ metrics, scope, months, period }: { metrics: Metrics; sc
   return (
     <Card label="Kanály">
       <SectionTitle
-        note={`${markets.join(' + ')} · ${period} · klik na záhlaví sloupce řadí`}
+        note={`${who} · ${period} · klik na záhlaví sloupce řadí`}
         action={(
           <div className="flex flex-wrap items-center gap-2">
             <Segmented label="Úroveň" value={by} onChange={(v) => { setBy(v); setGroup('') }} options={[['channel', 'Kanály'], ['group', 'Skupiny']]} />
@@ -517,28 +532,28 @@ function ChannelsCard({ metrics, scope, months, period }: { metrics: Metrics; sc
               <th scope="col" className="sticky left-0 bg-surface py-2 pr-3 text-left font-semibold">{by === 'channel' ? 'Kanál' : 'Skupina'}</th>
               {head('sessions', 'Návštěvy')}
               <th scope="col" className="px-2.5 py-2 text-right font-semibold">Podíl</th>
-              <th scope="col" className="px-2.5 py-2 text-right font-semibold">Meziročně</th>
+              {whole && <th scope="col" className="px-2.5 py-2 text-right font-semibold">Meziročně</th>}
               {head('orders', 'Objednávky')}
               {head('conversion', 'Konverze')}
               {head('revenue', 'Tržby')}
-              <th scope="col" className="px-2.5 py-2 text-right font-semibold">Meziročně</th>
+              {whole && <th scope="col" className="px-2.5 py-2 text-right font-semibold">Meziročně</th>}
               {head('cost', 'Náklady')}
               {head('pno', 'PNO')}
               {head('costPerSession', 'Cena za návštěvu')}
             </tr>
           </thead>
           <tbody>
-            {shown.map((c) => <ChannelRowView key={c.channel} c={c} max={max} />)}
+            {shown.map((c) => <ChannelRowView key={c.channel} c={c} max={max} whole={whole} />)}
           </tbody>
           <tfoot>
             <tr className="border-t border-line-strong font-semibold text-ink">
               <th scope="row" className="sticky left-0 bg-surface py-2 pr-3 text-left">Celkem</th>
               <td className="px-2.5 py-2 text-right tabular-nums">{formatCount(total.sessions)}</td>
-              <td colSpan={2} />
+              <td colSpan={whole ? 2 : 1} />
               <td className="px-2.5 py-2 text-right tabular-nums">{formatCount(total.orders)}</td>
               <td className="px-2.5 py-2 text-right tabular-nums">{formatPercent(total.sessions > 0 ? total.orders / total.sessions : null, 2)}</td>
               <td className="px-2.5 py-2 text-right tabular-nums">{formatShortMoney(total.revenue)}</td>
-              <td />
+              {whole && <td />}
               <td className="px-2.5 py-2 text-right tabular-nums">{formatShortMoney(total.cost)}</td>
               <td className="px-2.5 py-2 text-right tabular-nums">{formatPercent(total.revenue > 0 ? total.cost / total.revenue : null, 1)}</td>
               <td className="px-2.5 py-2 text-right tabular-nums">{formatMoney(total.sessions > 0 ? total.cost / total.sessions : null)}</td>
@@ -548,14 +563,22 @@ function ChannelsCard({ metrics, scope, months, period }: { metrics: Metrics; sc
       </div>
       <Notes>
         {gaps.length > 0 && <li className="text-warn">Rozpad na kanály chybí za: {gaps.map((m) => `${monthName(m)} ${yearOfMonth(m)}`).join(', ')}. Tabulka sčítá jen zbylé měsíce období, s hlavními čísly nahoře proto nesedí.</li>}
-        <li>Náklady v této tabulce = útrata v reklamních systémech (Google Ads, Sklik, srovnávače). Newsletter, SMS, sociální sítě a affiliate tu náklady nemají, ty jsou níž v části Brand a Performance.</li>
+        {left.length > 0 && <li>Bez trhů, které za toto období rozpad na kanály nemají: {left.join(', ')}.</li>}
+        {whole
+          ? <li>Náklady v této tabulce = útrata v reklamních systémech (Google Ads, Sklik, srovnávače). Newsletter, SMS, sociální sítě a affiliate tu náklady nemají, ty jsou níž v části Brand a Performance.</li>
+          : (
+            <>
+              <li>Měsíc ještě běží. Čísla jsou z denního přehledu trhů (k {formatDate(through, false)}), meziroční srovnání kanálů je jen za celé měsíce.</li>
+              <li>Náklady v běžícím měsíci = útrata přímo z reklamních systémů a k ní provize affiliate a rozesílky SMS. Uzavřené měsíce z Power BI mají jen reklamní systémy, proto tu může PNO vyjít jinak.</li>
+            </>
+          )}
         <li>Tržby kanálu = tržby e-shopu rozdělené podle podílu kanálu v GA4.</li>
       </Notes>
     </Card>
   )
 }
 
-function ChannelRowView({ c, max }: { c: ChannelStat; max: number }) {
+function ChannelRowView({ c, max, whole }: { c: ChannelStat; max: number; whole: boolean }) {
   const cell = 'px-2.5 py-1.5 text-right text-ink tabular-nums'
   return (
     <tr className="border-b border-line last:border-0">
@@ -565,11 +588,11 @@ function ChannelRowView({ c, max }: { c: ChannelStat; max: number }) {
       </th>
       <td className="px-2.5 py-1.5"><BarCell value={c.sessions} max={max}>{formatCount(c.sessions)}</BarCell></td>
       <td className={cell}>{formatPercent(c.share, 1)}</td>
-      <td className="px-2.5 py-1.5 text-right"><Delta diff={c.sessionsChange} /></td>
+      {whole && <td className="px-2.5 py-1.5 text-right"><Delta diff={c.sessionsChange} /></td>}
       <td className={cell}>{formatCount(c.orders)}</td>
       <td className={cell}>{formatPercent(c.conversion, 2)}</td>
       <td className={cell}>{formatShortMoney(c.revenue)}</td>
-      <td className="px-2.5 py-1.5 text-right"><Delta diff={c.revenueChange} /></td>
+      {whole && <td className="px-2.5 py-1.5 text-right"><Delta diff={c.revenueChange} /></td>}
       <td className={cell}>{c.cost > 0 ? formatShortMoney(c.cost) : '–'}</td>
       <td className={cell}>{formatPercent(c.pno, 1)}</td>
       <td className={cell}>{formatMoney(c.costPerSession)}</td>
@@ -579,8 +602,9 @@ function ChannelRowView({ c, max }: { c: ChannelStat; max: number }) {
 
 // ---------- Brand and Performance ----------
 
-function CostCard({ metrics, scope, cmp, months, period }: { metrics: Metrics; scope: Scope; cmp: Comparison; months: string[]; period: string }) {
-  const lines = useMemo(() => costLines(metrics, cmp.markets, scope.shared, months, scope.whole), [metrics, cmp.markets, scope, months])
+/** `running`: the month is not over, so the first column is what it has cost so far; `through`: the day its ad spend counts through. */
+function CostCard({ metrics, scope, markets, months, period, running = false, through = '' }: { metrics: Metrics; scope: Scope; markets: string[]; months: string[]; period: string; running?: boolean; through?: ISODate | '' }) {
+  const lines = useMemo(() => costLines(metrics, markets, scope.shared, months, scope.whole), [metrics, markets, scope, months])
   const withPlan = lines.some((l) => (l.plan ?? 0) > 0)
   const withForecast = lines.some((l) => l.forecast > 0)
   const of = (tag: string) => lines.filter((l) => l.tag === tag)
@@ -593,6 +617,8 @@ function CostCard({ metrics, scope, cmp, months, period }: { metrics: Metrics; s
       </Card>
     )
   }
+  // A month that has only begun is better split by what is planned for it than by the few invoices that have come.
+  const planned = running && withForecast
   const cell = 'px-2.5 py-1.5 text-right tabular-nums'
   const row = (label: ReactNode, actual: number, plan: number | null, forecast: number, before: number, strong = false) => (
     <>
@@ -603,31 +629,32 @@ function CostCard({ metrics, scope, cmp, months, period }: { metrics: Metrics; s
       {withForecast && <td className={cx(cell, 'text-muted')}>{forecast ? formatMoney(forecast) : '–'}</td>}
       {withForecast && <td className={cx(cell, 'text-muted')}>{forecast ? formatPercent(actual / forecast, 0) : '–'}</td>}
       <td className={cx(cell, 'text-muted')}>{before ? formatMoney(before) : '–'}</td>
-      <td className="px-2.5 py-1.5 text-right"><Delta diff={change(actual, before || null)} good="none" /></td>
+      {!running && <td className="px-2.5 py-1.5 text-right"><Delta diff={change(actual, before || null)} good="none" /></td>}
     </>
   )
   return (
     <Card label="Brand a Performance">
       <SectionTitle note={`Náklady na reklamu podle finančního plánu marketingu · ${period}`}>Brand a Performance</SectionTitle>
       <SplitBar
-        label="Rozdělení nákladů na reklamu" format={formatShortMoney}
+        label={planned ? 'Rozdělení plánu marketingu na celý měsíc' : 'Rozdělení nákladů na reklamu'} format={formatShortMoney}
         segments={[
-          { key: 'Brand', label: 'Brand', value: total('Brand', 'actual'), color: BRAND },
-          { key: 'Performance', label: 'Performance', value: total('Performance', 'actual'), color: PERFORMANCE },
+          { key: 'Brand', label: 'Brand', value: total('Brand', planned ? 'forecast' : 'actual'), color: BRAND },
+          { key: 'Performance', label: 'Performance', value: total('Performance', planned ? 'forecast' : 'actual'), color: PERFORMANCE },
         ]}
       />
+      {planned && <p className="mt-1.5 text-xs text-muted">Pruh ukazuje plán marketingu na celý měsíc (Plán MKT). Kolik z něj už je utraceno, je ve sloupci Zatím.</p>}
       <div className="-mx-4 mt-4 overflow-x-auto px-4 sm:-mx-5 sm:px-5">
-        <table className={cx('w-full text-[13px]', withPlan && withForecast ? 'min-w-[760px]' : 'min-w-[560px]')}>
+        <table className={cx('w-full text-[13px]', withPlan && withForecast ? (running ? 'min-w-[680px]' : 'min-w-[760px]') : 'min-w-[560px]')}>
           <thead className="text-xs text-muted">
             <tr className="border-b border-line">
               <th scope="col" className="py-2 pr-3 text-left font-semibold">Položka</th>
-              <th scope="col" className="px-2.5 py-2 text-right font-semibold">Skutečnost</th>
+              <th scope="col" className="px-2.5 py-2 text-right font-semibold">{running ? 'Zatím' : 'Skutečnost'}</th>
               {withPlan && <th scope="col" className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">Plán FP</th>}
               {withPlan && <th scope="col" className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">Čerpání FP</th>}
               {withForecast && <th scope="col" className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">Plán MKT</th>}
               {withForecast && <th scope="col" className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">Čerpání MKT</th>}
-              <th scope="col" className="px-2.5 py-2 text-right font-semibold">Loni</th>
-              <th scope="col" className="px-2.5 py-2 text-right font-semibold">Meziročně</th>
+              <th scope="col" className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">{running ? 'Loni celý měsíc' : 'Loni'}</th>
+              {!running && <th scope="col" className="px-2.5 py-2 text-right font-semibold">Meziročně</th>}
             </tr>
           </thead>
           {(['Brand', 'Performance'] as const).map((tag) => of(tag).length > 0 && (
@@ -648,6 +675,7 @@ function CostCard({ metrics, scope, cmp, months, period }: { metrics: Metrics; s
         </table>
       </div>
       <Notes>
+        {running && <li>Zatím = schválené faktury z finančního plánu{through ? `, u reklamních systémů (Google Ads, Sklik, srovnávače, affiliate, SMS) útrata k ${formatDate(through, false)}, když je vyšší` : ''}. TV, rádio a billboardy se tu objeví s fakturou, do té doby je jejich objednaná částka ve sloupci Plán MKT.</li>}
         <li>Štítky Brand a Performance jsou převzaté z finančního plánu marketingu. PNO se počítá jen z Brand + Performance.</li>
         {of('Ostatní').length > 0 && <li>Mimo reklamu: {of('Ostatní').map((l) => l.line).join(', ')}. Do PNO se nepočítá.</li>}
         {withPlan && <li>Plán FP = finanční plán na ten rok. Je vedený po účtech, ne po zemích, proto se ukazuje jen u výběru za všechny e-shopy nebo celou firmu.</li>}
@@ -787,7 +815,8 @@ function SourcesCard({ metrics }: { metrics: Metrics }) {
           <ul className="list-disc space-y-1 pl-4">
             <li><strong className="text-ink">Tržby</strong>: bez DPH podle data zdanitelného plnění (Σ Sales v Power BI). Flagranti, prodejny a B2B mají tržby za zboží z finančního plánu.</li>
             <li><strong className="text-ink">PNO</strong>: náklady na reklamu (Brand + Performance) děleno tržbami.</li>
-            <li><strong className="text-ink">Cena za návštěvu</strong>: Performance náklady děleno návštěvami (GA4 se souhlasem).</li>
+            <li><strong className="text-ink">Návštěvy</strong>: odhad všech návštěv z Power BI (sloupec Estimated = měřené návštěvy × koeficient souhlasu s cookies). Má ho Růžový Slon CZ a SK po měsících; dny a běžící měsíc se přepočítávají koeficientem posledního měsíce, který Power BI má. Ostatní trhy mají měřené návštěvy.</li>
+            <li><strong className="text-ink">Cena za návštěvu</strong>: Performance náklady děleno návštěvami.</li>
             <li><strong className="text-ink">Meziročně</strong>: stejné období loni, jen za trhy, které mají data v obou obdobích.</li>
             <li><strong className="text-ink">Zhlédnutí a dosah</strong>: zdrojové tabulky je neobsahují. Cena za zhlédnutí se počítá u kampaní z čísel vyplněných ve vyhodnocení.</li>
             <li><strong className="text-ink">Kampaně</strong>: tržby, objednávky a návštěvy za dny kampaně v jejích zemích se počítají samy z denních dat. Jakmile je někdo zapíše do vyhodnocení ručně, počítá se jen s ručními čísly.</li>
