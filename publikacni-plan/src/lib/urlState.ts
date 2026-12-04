@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { EMPTY_FILTERS, type Filters } from './filters'
 
-export type View = 'kalendar' | 'rok' | 'seznam' | 'dashboard' | 'nastaveni'
+export type View = 'kalendar' | 'rok' | 'seznam' | 'dashboard' | 'avengers' | 'marketing' | 'nastaveni'
 export type Mode = 'akce' | 'publikace' | 'vse'
 export type ColorBy = 'kanal' | 'akce' | 'znacka'
 
@@ -22,7 +22,7 @@ export interface ViewState {
   dash: { month: string; span: 'month' | 'ytd' | 'range'; from: string; to: string; scope: string; metric: string }
 }
 
-const VIEWS: View[] = ['kalendar', 'rok', 'seznam', 'dashboard', 'nastaveni']
+const VIEWS: View[] = ['kalendar', 'rok', 'seznam', 'dashboard', 'avengers', 'marketing', 'nastaveni']
 const list = (v: string | null) => (v ? v.split(',').filter(Boolean) : [])
 const day = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')
 

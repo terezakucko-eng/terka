@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* The marketing plan brings its own stylesheet (marketing/marketing.css); its class names must not pull Tailwind utilities in. */
+@source not "./marketing";
+
 /*
  * Planner desk: a quiet left rail (navigation + filters), a wide work surface,
  * and on wide screens a column of what goes out next. Neutrals lean slightly pink,
