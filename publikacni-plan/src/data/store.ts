@@ -5,14 +5,15 @@ import {
 } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { allowedDomains, authOnOwnAddress, isAllowedEmail, useEmulators } from '../config'
+import { type ExportRun, type ExportState, NO_EXPORT, normalizeExportState, normalizeRun } from '../lib/exportState'
 import { type AutoResults, cleanFinance, type Finance, type FinanceAccess, NO_ACCESS, normalizeAccess, normalizeAutoResults, normalizeFinance } from '../lib/finance'
 import { type Metrics, normalizeMetrics } from '../lib/metrics'
 import { type Akce, type AkceInput, DEFAULT_LISTS, DEFAULT_TEMPLATES, type Lists, type Person, type Publikace, type PublikaceInput, type Template, emptyLinks } from '../lib/model'
 import { normalizeTemplates } from '../lib/templates'
 import { type Migrated } from '../lib/migrate'
-import { auth, db } from './firebase'
+import { app, auth, db } from './firebase'
 
-export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', finance: 'plan_finance', access: 'plan_access', metrics: 'plan_metrics', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
+export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', finance: 'plan_finance', access: 'plan_access', metrics: 'plan_metrics', export: 'plan_export', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
 
 // ---------- přihlášení ----------
 
@@ -145,6 +146,15 @@ export function useFinanceAccess(enabled: boolean): FinanceAccess | null {
   return live.data ?? (live.error ? NO_ACCESS : null)
 }
 
+/** Where the plan is exported and how the last export went; null while loading. Only admins may read it. */
+export function useExportState(enabled: boolean): ExportState | null {
+  const live = useLive<ExportState>((ok, fail) => {
+    if (!enabled) return () => {}
+    return onSnapshot(doc(db, COL.export, 'state'), (s) => ok(normalizeExportState(s.data())), fail)
+  }, [enabled])
+  return live.data ?? (live.error ? NO_EXPORT : null)
+}
+
 /** Dashboard numbers: each document of plan_metrics keeps one part of the dataset as JSON text; `status` is how the last automatic refresh went. null = still loading. */
 export function useMetrics(enabled: boolean): Live<Metrics> {
   return useLive<Metrics>((ok, fail) => {
@@ -243,6 +253,27 @@ export async function deleteAkce(id: string, by: Person, withFinance = false) {
 export const saveFinance = (akceId: string, finance: Finance, by: Person) => setDoc(doc(db, COL.finance, akceId), { ...cleanFinance(finance), ...stamp(by) })
 
 export const saveFinanceAccess = (access: FinanceAccess) => setDoc(doc(db, COL.access, 'finance'), normalizeAccess(access))
+
+/** Region of the functions; the same as in functions/src/index.ts. */
+const FUNCTIONS_REGION = 'europe-west1'
+
+/**
+ * Runs the export on the server right now and waits for it. The functions library is loaded only
+ * here, on the click: nobody else needs it.
+ */
+export async function exportNow(): Promise<ExportRun> {
+  const { connectFunctionsEmulator, getFunctions, httpsCallable } = await import('firebase/functions')
+  const functions = getFunctions(app, FUNCTIONS_REGION)
+  if (useEmulators) connectFunctionsEmulator(functions, '127.0.0.1', 5001)
+  try {
+    const run = normalizeRun((await httpsCallable(functions, 'exportPlanNow', { timeout: 300_000 })()).data)
+    if (!run) throw new Error('Server neodpověděl, jak export dopadl.')
+    return run
+  } catch (e) {
+    // the library appends the HTTP status ("… [409]"), which says nothing to the person reading the message
+    throw new Error((e as Error).message.replace(/\s*\[\d{3}\]$/, ''), { cause: e })
+  }
+}
 
 export const saveLists = (lists: Lists) => setDoc(doc(db, COL.settings, 'lists'), lists)
 

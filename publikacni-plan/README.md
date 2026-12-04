@@ -72,6 +72,8 @@ odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publika
   `src/lib/metrics.ts` (`Metrics`). Číst je smí lidé s přístupem k penězům, zapisovat jen správci.
   Každé ráno je obnovuje úloha ze `scripts/dashboard` (viz *Automatické obnovení dat dashboardu*).
   Repozitář je veřejný: zdrojové tabulky, odkazy na ně ani čísla z nich do něj nepatří.
+- Export do Google tabulky (`plan_export/state`: kam se zapisuje a jak dopadl poslední běh) zapisuje
+  jen funkce na serveru, číst ho smí správci. Viz *Export do Google tabulky*.
 - Stav (V přípravě / Ke spuštění / Aktivní / Ukončená) se počítá z data. Ručně se nastavuje jen
   „Vše připraveno“.
 
@@ -240,6 +242,47 @@ python3 scripts/dashboard/refresh.py --files avengers=a.xlsx finplan=f.xlsx driv
 npm run test:dashboard        # testy úlohy na vymyšlených tabulkách
 ```
 
+## Export do Google tabulky
+
+Aby plán mohly číst i nástroje, které se do appky přihlásit neumí, přepisuje se dvakrát denně
+(v 6:00 a 13:00 našeho času) do Google tabulky. Správci ho v Nastavení spustí i ručně tlačítkem
+*Exportovat teď* a vidí tam, jak dopadl poslední běh.
+
+- **Listy**: *Akce* a *Publikace* (jeden řádek na položku, seřazené podle data od) a *Stav exportu*
+  (čas, počty, chyby). Každý export listy přepíše celé; jiné listy v tabulce nechá být.
+- **Všechno je text**: data jako `RRRR-MM-DD`, domény, kanály a prodejny oddělené čárkou, časy
+  úprav v pražském čase. Poslední sloupec je odkaz, který položku otevře v appce.
+- **Peníze se neexportují**: funkce čte jen `plan_akce` a `plan_publikace`.
+- Když se plán nepodaří přečíst, tabulka zůstane, jak byla, a chyba se zapíše do *Stav exportu*
+  a do Nastavení.
+
+Kód je ve `functions/` (Cloud Functions, 2. generace, region `europe-west1`): `exportPlanDaily`
+(plánovač) a `exportPlanNow` (tlačítko; pustí ho jen správce ze seznamu v `plan_access/finance`).
+Funkce zapisuje pod **svým servisním účtem**. Žádný klíč k tomu neexistuje a nikam se neukládá:
+tabulka je s tím účtem nasdílená jako editor.
+
+### Nastavení (jednou)
+
+1. Projekt musí být na tarifu **Blaze** (Cloud Functions na bezplatném tarifu nejdou nasadit).
+   Při tomhle provozu vychází na nulu nebo jednotky korun měsíčně.
+2. Google Cloud console → APIs & Services → Library → **Google Sheets API** → Enable.
+3. Nasadit funkce (viz níže). Po nasazení je u funkce vidět, pod jakým účtem běží
+   (Cloud console → Cloud Run → služba → *Security* → *Service account*).
+4. Založit tabulku a **nasdílet ji tomu účtu jako editor**.
+5. Do Firestore zapsat, kam se exportuje: dokument `plan_export/state`, pole `sheet` = odkaz na
+   tabulku (nebo její ID). Z appky to nejde, dokument smí měnit jen server.
+
+### Nasazení funkcí
+
+Automatické nasazení po změně v `main` funkce nezahrnuje (robot k tomu nemá oprávnění), nasazují
+se ručně:
+
+```
+npm run deploy:functions
+```
+
+Odkaz na tabulku ani její ID do repozitáře nepatří.
+
 ## Vývoj
 
 ```
@@ -247,6 +290,10 @@ npm ci
 npm run emulators        # Firebase emulátory (potřebuje Javu)
 npm run dev:emulators    # appka proti emulátorům, s testovacím přihlášením
 ```
+
+Tlačítko *Exportovat teď* potřebuje i emulátor funkcí: `npm --prefix functions ci`,
+`npm --prefix functions run build` a emulátory pustit s `--only auth,firestore,functions`.
+S proměnnou `SHEETS_API_URL` (jen v emulátoru) volá funkce místo Googlu zadanou adresu.
 
 Ukázka bez Firebase (bez přihlášení, data jen v prohlížeči) jako jeden HTML soubor:
 
@@ -259,5 +306,5 @@ Třetí argument `bundle-demo.mjs` je soubor s daty dashboardu (stejný tvar jak
 pak má i dashboard. Soubor se skutečnými čísly nech jen u sebe, nikam ho nenahrávej.
 
 Kontroly: `npm run lint`, `npm run typecheck`, `npm test` (logika: data, stavy, převod starých dat,
-významné dny, náklady a vyhodnocení, výpočty dashboardu), `npm run test:rules` (pravidla ve Firestore proti emulátoru)
+významné dny, náklady a vyhodnocení, výpočty dashboardu, řádky a zápis exportu do tabulky), `npm run test:rules` (pravidla ve Firestore proti emulátoru)
 a `npm run test:dashboard` (úloha, která obnovuje data dashboardu; potřebuje Python a `scripts/dashboard/requirements.txt`).

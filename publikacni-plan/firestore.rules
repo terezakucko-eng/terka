@@ -76,6 +76,12 @@ service cloud.firestore {
       allow write: if isFinanceAdmin();
     }
 
+    // Export plánu do Google tabulky: kam se zapisuje a jak dopadl poslední běh. Zapisuje jen funkce
+    // na serveru (pravidla se na ni nevztahují), z appky si stav přečtou správci.
+    match /plan_export/{id} {
+      allow read: if isFinanceAdmin();
+    }
+
     // Stará appka (rs-publikacni-plan.netlify.app) se nepřihlašuje, proto ji zatím nechávám beze změny.
     // Po přechodu na nový plán přepni na:   allow read: if isTeam();   allow write: if false;
     match /campaigns/{id} {

@@ -1,9 +1,10 @@
-import { Download, Pencil, Plus, Trash2, Upload, X } from 'lucide-react'
+import { Download, ExternalLink, Pencil, Plus, Sheet, Trash2, Upload, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { isAllowedEmail, isDemo } from '../config'
-import { createMissing, readEverything, readOldApp, saveFinanceAccess, saveLists, saveTemplates } from '../data/store'
+import { createMissing, exportNow, readEverything, readOldApp, saveFinanceAccess, saveLists, saveTemplates, useExportState } from '../data/store'
 import { hue } from '../lib/colors'
 import { download } from '../lib/csv'
+import { exportCounts } from '../lib/exportState'
 import { type FinanceAccess, isFinanceAdmin, normalizeAccess } from '../lib/finance'
 import { significantDayId, significantDays } from '../lib/holidays'
 import { type Migrated, migrateCampaign, migrateYearly, type OldCampaign, type OldYearDoc, unknownDomains } from '../lib/migrate'
@@ -75,13 +76,55 @@ function AccessCard({ access, person }: { access: FinanceAccess; person: Person 
     <Card title="Kdo vidí peníze" description="Náklady a výsledky kampaní i dashboard vidí jen lidé z tohoto seznamu, ostatní z firmy ne. Zapiš firemní e-mail, kterým se člověk do appky přihlašuje.">
       <div className="space-y-5">
         <ListEditor label="Vidí a zapisují náklady a výsledky" items={draft.viewers} onChange={(viewers) => setDraft({ ...draft, viewers })} />
-        <ListEditor label="Správci (navíc spravují tento seznam a data dashboardu)" items={draft.admins} locked={[person.email.toLowerCase()]} onChange={(admins) => setDraft({ ...draft, admins })} />
+        <ListEditor label="Správci (navíc spravují tento seznam, data dashboardu a export do tabulky)" items={draft.admins} locked={[person.email.toLowerCase()]} onChange={(admins) => setDraft({ ...draft, admins })} />
       </div>
       {foreign.length > 0 && <p className="mt-3 text-sm text-warn">Tyhle adresy se do appky nepřihlásí, nejsou firemní: {foreign.join(', ')}</p>}
       <div className="mt-5 flex gap-2">
         <Button variant="primary" disabled={!dirty || saving} onClick={save}>Uložit přístup</Button>
         {dirty && <Button onClick={() => setDraft(access)}>Vrátit změny</Button>}
       </div>
+    </Card>
+  )
+}
+
+const dateTime = (ms: number) => new Date(ms).toLocaleString('cs-CZ', { dateStyle: 'medium', timeStyle: 'short' })
+
+/** The plan copied into a Google spreadsheet twice a day; admins see how it went and can run it now. */
+function ExportCard() {
+  const toast = useToast()
+  const state = useExportState(true)
+  const [running, setRunning] = useState(false)
+  const last = state?.last ?? null
+  const run = async () => {
+    setRunning(true)
+    try {
+      toast(`Export hotový: ${exportCounts(await exportNow())}`)
+    } catch (e) {
+      toast(`Export se nepovedl: ${(e as Error).message}`, 'error')
+    } finally {
+      setRunning(false)
+    }
+  }
+  return (
+    <Card title="Export do Google tabulky" description="Akce a publikace se každý den v 6:00 a 13:00 přepíšou do Google tabulky. Čtou je z ní nástroje, které se do appky přihlásit neumí. Náklady a výsledky se neexportují.">
+      {state === null ? <p className="text-sm text-muted">Načítám…</p> : (
+        <>
+          {!state.sheet && <p className="text-sm text-warn">Tabulka zatím není nastavená, export nemá kam zapisovat.</p>}
+          {last === null
+            ? <p className="text-sm text-muted">Export zatím neproběhl.</p>
+            : last.ok
+              ? <p className="text-sm text-ink">Poslední export {dateTime(last.at)}: {exportCounts(last)} <span className="text-muted">({last.trigger === 'manual' ? `ručně${last.by ? `, ${last.by}` : ''}` : 'automaticky'})</span></p>
+              : <p className="text-sm text-warn">Poslední export {dateTime(last.at)} se nepovedl: {last.error || 'neznámá chyba'}</p>}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Button variant="primary" onClick={run} disabled={running || !state.sheet}><Sheet className="size-4" /> {running ? 'Exportuji…' : 'Exportovat teď'}</Button>
+            {state.sheet && (
+              <a href={state.sheet} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg px-2.5 py-2 text-sm font-semibold text-accent hover:bg-accent-soft">
+                Otevřít tabulku <ExternalLink className="size-3.5" />
+              </a>
+            )}
+          </div>
+        </>
+      )}
     </Card>
   )
 }
@@ -259,6 +302,13 @@ export function SettingsView({ lists, templates, akce, person, year, access, mon
       {access && isFinanceAdmin(access, person.email) && (
         <div className="lg:col-span-2">
           <AccessCard key={JSON.stringify(access)} access={access} person={person} />
+        </div>
+      )}
+
+      {/* the preview build has no server to export from */}
+      {!isDemo && access && isFinanceAdmin(access, person.email) && (
+        <div className="lg:col-span-2">
+          <ExportCard />
         </div>
       )}
 
