@@ -35,8 +35,9 @@ rs-publikacni-plan.netlify.app.
   na reklamu, PNO a cena za návštěvu), jeden graf s přepínačem „Dny / Měsíce“ a výběrem metriky
   (po dnech „Nasčítaně / Po dnech“ a u tržeb plán a loňsko „Pondělí na pondělí / Datum na datum“),
   kanály, náklady Brand / Performance proti plánu (finanční plán „Plán FP“ i marketingový
-  „Plán MKT“) a kampaně z plánu. Kanály a náklady jsou jen za celé měsíce; u vlastního období
-  a u běžícího měsíce to stránka napíše a nabídne poslední celý měsíc. Výběr trhu, období a metriky
+  „Plán MKT“) a kampaně z plánu. Kanály má i běžící měsíc (z denního přehledu, k poslednímu
+  započtenému dni). U vlastního období kanály a náklady nejsou; stránka to napíše a nabídne
+  poslední celý měsíc. Výběr trhu, období a metriky
   je v adrese stránky. Výpočty jsou v `src/lib/metrics.ts`, grafy v `src/components/charts.tsx`.
 - **Kdo vidí peníze**: náklady, výsledky a dashboard vidí jen lidé ze seznamu v Nastavení
   (`plan_access/finance`), ne celá firma. Hlídají to pravidla ve Firestore.
@@ -158,8 +159,14 @@ v Google Cloud console (IAM) potřebuje ještě role *Firebase Rules Admin* a *S
   proto se u těchto dvou trhů násobí koeficientem daného měsíce (odhad ÷ měřené z řádku `Total`);
   měsíc, který v exportu ještě není, koeficientem posledního měsíce, který tam je. Ostatní trhy
   zůstávají v měřených návštěvách.
-- **Kanály**: jen z exportu Power BI. Měsíc, který v exportu není celý (tržby pod 97 % fakturovaných),
-  se vynechá a dashboard u kanálů napíše, za které měsíce rozpad chybí.
+- **Kanály**: celé měsíce z exportu Power BI (Růžový Slon CZ a SK). Měsíc, který v exportu není celý
+  (tržby pod 97 % fakturovaných), se z něj vynechá. Měsíce po posledním měsíci z Power BI, hlavně
+  ten, který právě běží, se berou z denního přehledu: listy `RRRR_MM Kanály výpočet` (tržby a útrata
+  od začátku měsíce, datum „Data k datu“) a `RRRR_MM Kanály vstupy` (měřené návštěvy a objednávky),
+  pro všech devět trhů. Kanály se přejmenují na názvy z Power BI (organický brand Google a Seznam
+  dohromady jako „Brand organic“), návštěvy se přepočtou koeficientem jako jinde a součet kanálů musí
+  sedět na řádek `TOTAL` trhu. Dashboard u běžícího měsíce píše, ke kterému dni čísla jsou,
+  a meziroční srovnání kanálů neukazuje.
 - **Denní čísla**: den se počítá, až když je jeho snímek aspoň dva dny starý (do té doby dobíhají
   faktury). Zobrazuje se měsíc posledního takového dne a dva měsíce před ním, pokud je log má od 1. dne.
   Ke každému dni se ukládají loňské tržby stejného dne v týdnu (o 364 dní dřív) i stejného data
@@ -170,8 +177,8 @@ v Google Cloud console (IAM) potřebuje ještě role *Firebase Rules Admin* a *S
   účtech za celou firmu) a marketingový plán (sloupec „MKT plán“, v dashboardu „Plán MKT“, vedený
   po řádcích). Položka, kterou finanční plán nevyplňuje, tak má aspoň plán marketingový.
 
-Nový měsíc ani nový rok nepotřebují zásah: listy `RRRR_MM Přehled trhů`, `RRRR_MM Křivky targetu`
-a `Náklady_MKT_<rok>` si úloha najde podle názvu. Kopie se slovem ZÁLOHA přeskočí.
+Nový měsíc ani nový rok nepotřebují zásah: listy `RRRR_MM Přehled trhů`, `RRRR_MM Křivky targetu`,
+`RRRR_MM Kanály výpočet`, `RRRR_MM Kanály vstupy` a `Náklady_MKT_<rok>` si úloha najde podle názvu. Kopie se slovem ZÁLOHA přeskočí.
 
 ### Kampaně z denních dat
 

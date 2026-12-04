@@ -33,7 +33,7 @@ class Checks(unittest.TestCase):
     def test_documents(self):
         docs = checks.documents(self.data)
         self.assertEqual(sorted(docs), ['channels', 'costs', 'days', 'meta', 'months'])
-        self.assertEqual(sorted(json.loads(docs['meta'])), ['asOf', 'closedThrough', 'lastMonth', 'sources'])
+        self.assertEqual(sorted(json.loads(docs['meta'])), ['asOf', 'channelsThrough', 'closedThrough', 'lastMonth', 'sources'])
         self.assertEqual(json.loads(docs['days']), self.data['days'])
         self.assertNotIn(': ', docs['months'])                                                 # compact, the documents have a size limit
 

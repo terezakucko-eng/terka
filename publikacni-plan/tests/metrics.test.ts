@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { niceScale } from '../src/components/charts'
 import {
-  channelGaps, channelStats, compare, compareDays, costLines, coverage, dailyMonths, dailySpan, dayRun, daySeries, emptyMetrics, formatDelta, formatPoints,
+  channelCoverage, channelGaps, channelStats, compare, compareDays, costLines, coverage, dailyMonths, dailySpan, dayRun, daySeries, emptyMetrics, formatDelta, formatPoints,
   formatShortCount, formatShortMoney, type Metrics, monthsOf, mtd, normalizeMetrics, pickDays, refreshState, scopesOf, shiftMonth, totals, yearBefore, yearSeries,
 } from '../src/lib/metrics'
 
@@ -268,6 +268,24 @@ describe('channels', () => {
     expect(channelGaps(data(), [CZ, SK], ['2026-11'])).toEqual([])
     expect(channelGaps(data(), [SK], ['2025-11', '2026-11'])).toEqual(['2025-11'])
     expect(channelGaps(data(), [KS], ['2026-11'])).toEqual(['2026-11'])
+  })
+
+  it('says which markets of a selection have channels in the period', () => {
+    // Small markets get channels from the daily sheet for the running month only.
+    expect(channelCoverage(data(), [CZ, SK, KS], ['2026-11'])).toEqual([CZ, SK])
+    expect(channelCoverage(data(), [CZ, SK], ['2025-11'])).toEqual([CZ])
+    expect(channelCoverage(data(), [KS], ['2026-11'])).toEqual([])
+  })
+
+  it('compares nothing with the year before for a month still running', () => {
+    const [sea] = channelStats(data(), [CZ], ['2026-11'], 'channel', false)
+    expect(sea).toMatchObject({ channel: 'Google ads sea', sessions: 600, sessionsChange: null, revenueChange: null })
+  })
+
+  it('keeps the day the running month counts through only when it is a day', () => {
+    expect(normalizeMetrics({ channelsThrough: '2026-12-02' }).channelsThrough).toBe('2026-12-02')
+    expect(normalizeMetrics({ channelsThrough: '2026-12' }).channelsThrough).toBe('')
+    expect(normalizeMetrics({}).channelsThrough).toBe('')
   })
 })
 

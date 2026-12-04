@@ -80,6 +80,8 @@ export interface Metrics {
   closedThrough: string
   /** Last complete month with data. */
   lastMonth: string
+  /** Day the channel rows of the month that is still running count through; '' when channels exist for whole months only. */
+  channelsThrough: ISODate | ''
   months: MonthRow[]
   channels: ChannelRow[]
   costs: CostRow[]
@@ -91,7 +93,7 @@ export interface Metrics {
   status: RefreshStatus | null
 }
 
-export const emptyMetrics = (): Metrics => ({ asOf: '', closedThrough: '', lastMonth: '', months: [], channels: [], costs: [], days: [], sources: [], updatedAt: null, status: null })
+export const emptyMetrics = (): Metrics => ({ asOf: '', closedThrough: '', lastMonth: '', channelsThrough: '', months: [], channels: [], costs: [], days: [], sources: [], updatedAt: null, status: null })
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
@@ -113,6 +115,7 @@ export function normalizeMetrics(raw: unknown): Metrics {
     asOf: str(r.asOf),
     closedThrough: str(r.closedThrough),
     lastMonth: str(r.lastMonth),
+    channelsThrough: isDay(str(r.channelsThrough)) ? str(r.channelsThrough) : '',
     months: rows(r.months).filter((x) => isMonth(str(x.m)) && str(x.market)).map((x) => ({
       m: str(x.m), market: str(x.market), revenue: num(x.revenue), orders: num(x.orders), sessions: num(x.sessions), target: num(x.target), goods: x.goods === true,
     })),
@@ -582,15 +585,25 @@ function stats(now: Map<string, Sums & { group: string }>, before: Map<string, S
   }).sort((a, b) => b.sessions - a.sessions)
 }
 
-/** Channels of the period with the change against the year before; by: single channels or their groups. */
-export function channelStats(metrics: Metrics, markets: string[], months: string[], by: 'channel' | 'group' = 'channel'): ChannelStat[] {
+/** Of these markets, the ones with a channel row in the period. */
+export function channelCoverage(metrics: Metrics, markets: string[], months: string[]): string[] {
+  const set = new Set(months)
+  const have = new Set(metrics.channels.filter((c) => set.has(c.m)).map((c) => c.market))
+  return markets.filter((mk) => have.has(mk))
+}
+
+/**
+ * Channels of the period with the change against the year before; by: single channels or their groups.
+ * `whole` false: the period is a month still running, which has nothing fair to compare with a year back.
+ */
+export function channelStats(metrics: Metrics, markets: string[], months: string[], by: 'channel' | 'group' = 'channel', whole = true): ChannelStat[] {
   const marketSet = new Set(markets)
   const pick = (ms: string[]) => {
     const set = new Set(ms)
     return metrics.channels.filter((c) => set.has(c.m) && marketSet.has(c.market))
   }
   const key = (c: ChannelRow) => (by === 'group' ? c.group : c.channel)
-  return stats(sumChannels(pick(months), key), sumChannels(pick(months.map(yearBefore)), key))
+  return stats(sumChannels(pick(months), key), sumChannels(whole ? pick(months.map(yearBefore)) : [], key))
 }
 
 // ---------- costs by line ----------

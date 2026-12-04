@@ -83,7 +83,25 @@ class Default(unittest.TestCase):
         self.assertEqual((brand['brand'], brand['group']), (True, 'Paid'))
         self.assertEqual(brand['revenue'], round(0.3 * fx.month_revenue('RS SK', '2026-11')))
         self.assertEqual(brand['cost'], round(0.02 * fx.month_revenue('RS SK', '2026-11')))
-        self.assertEqual(len(self.data['channels']), 23 * 3 * 2)
+        self.assertEqual(len([c for c in self.data['channels'] if c['m'] <= '2026-11']), 23 * 3 * 2)
+
+    def test_running_month_has_channels_from_the_daily_sheet(self):
+        self.assertEqual(self.data['channelsThrough'], '2026-12-01')
+        rows = by([c for c in self.data['channels'] if c['m'] == '2026-12'], 'market', 'channel')
+        self.assertEqual({market for market, _ in rows}, set(extract.MARKET.values()))           # every market, not only Power BI's two
+        self.assertEqual(sorted(ch for market, ch in rows if market == CZ), ['Brand organic', 'Direct', 'Google ads sea', 'Ostatní performance'])   # nothing for a channel with zeros
+        day = dt.date(2026, 12, 1)
+        revenue, visits, orders = fx.day_revenue('RS CZ', day), fx.day_visits('RS CZ', day), fx.day_orders('RS CZ', day)
+        brand = rows[(CZ, 'Brand organic')]                                                     # two rows of the sheet under the name Power BI uses
+        self.assertEqual((brand['group'], brand['brand']), ('Brand & Direct', True))
+        self.assertEqual((brand['revenue'], brand['orders'], brand['cost']), (round(0.3 * revenue), round(0.3 * orders), 0))
+        self.assertEqual(brand['sessions'], round(fx.estimated('RS CZ', 0.3 * visits)))            # measured in the sheet, here on Power BI's scale
+        self.assertEqual(rows[(CZ, 'Direct')]['group'], 'Direct')                               # a channel Power BI knows keeps its group
+        ads = rows[(HU, 'Google ads sea')]
+        self.assertEqual((ads['group'], ads['brand']), ('Paid', False))
+        self.assertEqual((ads['sessions'], ads['cost']), (round(0.4 * fx.day_visits('SE HU', day)), round(0.1 * fx.day_revenue('SE HU', day))))
+        self.assertEqual(rows[(CZ, 'Ostatní performance')]['cost'], round(0.01 * revenue))
+        self.assertAlmostEqual(sum(c['revenue'] for (market, _), c in rows.items() if market == CZ), revenue, delta=2)   # adds up to the day's revenue
 
     def test_days(self):
         self.assertEqual(self.report['dailyMonths'], ['2026-11', '2026-12'])                   # October is in the log from its 22nd only
@@ -143,7 +161,10 @@ class Calendar(unittest.TestCase):
         december = months[('2026-12', CZ)]                                                     # Power BI ends in November: the daily sheet carries on
         self.assertEqual(december['revenue'], fx.month_revenue('RS CZ', '2026-12'))
         self.assertEqual((december['sessions'], december['orders']), (fx.estimated('RS CZ', fx.month_visits('RS CZ', '2026-12')), fx.month_orders('RS CZ', '2026-12')))
-        self.assertFalse([c for c in data['channels'] if c['m'] == '2026-12'])
+        channels = by(data['channels'], 'm', 'market', 'channel')                               # and so do its channels: December whole, January so far
+        self.assertEqual(data['channelsThrough'], '2027-01-01')
+        self.assertEqual(channels[('2026-12', CZ, 'Direct')]['revenue'], round(0.3 * fx.month_revenue('RS CZ', '2026-12')))
+        self.assertEqual(channels[('2027-01', CZ, 'Direct')]['revenue'], round(0.3 * fx.day_revenue('RS CZ', dt.date(2027, 1, 1))))
         self.assertEqual(months[('2027-01', CZ)]['target'], fx.month_target('RS CZ', '2027-01'))
         self.assertEqual(report['dailyMonths'], ['2026-11', '2026-12', '2027-01'])
         day = by(data['days'], 'd', 'market')[('2027-01-01', CZ)]
@@ -152,16 +173,30 @@ class Calendar(unittest.TestCase):
     def test_power_bi_month_still_running_is_ignored(self):
         data, _ = built(through='2026-12')
         self.assertIsNone(by(data['months'], 'm', 'market')[('2026-12', CZ)]['revenue'])
-        self.assertFalse([c for c in data['channels'] if c['m'] == '2026-12'])
+        december = {c['channel'] for c in data['channels'] if c['m'] == '2026-12'}                # its channels are the daily sheet's, counted through a known day
+        self.assertIn('Google ads sea', december)
+        self.assertNotIn('Brand search', december)
 
     def test_power_bi_month_loaded_halfway_is_left_out(self):
         data, report = built(partial='2026-11')
         row = by(data['months'], 'm', 'market')[('2026-11', CZ)]
         self.assertEqual(row['revenue'], fx.month_revenue('RS CZ', '2026-11'))                 # from the daily sheet instead
         self.assertEqual(row['sessions'], fx.estimated('RS CZ', fx.month_visits('RS CZ', '2026-11')))   # the factor holds even for a month left out
-        self.assertFalse([c for c in data['channels'] if c['m'] == '2026-11'])
+        self.assertEqual({c['channel'] for c in data['channels'] if c['m'] == '2026-11' and c['market'] == CZ},
+                         {'Brand organic', 'Direct', 'Google ads sea', 'Ostatní performance'})  # channels from the daily sheet instead, too
         self.assertEqual(report['powerBiThrough'], '2026-10')
         self.assertTrue(report['notes'])
+
+
+    def test_channels_wait_for_the_first_settled_day_of_a_month(self):
+        data, _ = built(dt.date(2026, 12, 2))                                                  # 30 Nov is the newest settled day
+        self.assertEqual(data['channelsThrough'], '')
+        self.assertFalse([c for c in data['channels'] if c['m'] == '2026-12'])
+
+    def test_month_without_channel_tabs_has_no_channels(self):
+        data, _ = built(drop_tabs=('2026_12 Kanály výpočet',))
+        self.assertEqual(data['channelsThrough'], '')
+        self.assertFalse([c for c in data['channels'] if c['m'] == '2026-12'])
 
 
 class Layout(unittest.TestCase):
@@ -180,6 +215,12 @@ class Layout(unittest.TestCase):
     def test_daily_tab_without_visits(self):
         self.fails('avengers', 'SKUTEČNOST NÁVŠTĚV', plain_curves=('2026-10', '2026-11'))      # fine for October, the history covers it
 
+    def test_channels_that_do_not_add_up(self):
+        self.fails('avengers', 'TOTAL', channel_total_off=5000)
+
+    def test_channel_inputs_without_sessions(self):
+        self.fails('avengers', 'Sessions MTD', rename={'Sessions MTD (měřené = GA Sessions est × poměr)': 'Návštěvy'})
+
     def test_costs_that_do_not_add_up(self):
         self.fails('finplan', 'MKT TOTAL', total_off=5000)
 
@@ -190,7 +231,7 @@ class Layout(unittest.TestCase):
         self.assertIn(('2026-10', 'Flagranti CZ'), by(data['months'], 'm', 'market'))
 
     def test_messages_carry_no_numbers(self):
-        for options in ({'rename': {'Tržba': 'Obrat'}}, {'total_off': 5000}, {'legend': False}):
+        for options in ({'rename': {'Tržba': 'Obrat'}}, {'total_off': 5000}, {'legend': False}, {'channel_total_off': 5000}):
             with self.assertRaises(extract.LayoutError) as caught:
                 built(**options)
             self.assertNotRegex(re.sub(r'„[^“]*“', '', str(caught.exception)), r'\d')              # the log is public: tab names and labels only
