@@ -41,6 +41,15 @@ describe('costs', () => {
     expect(f.costs).toEqual([{ amount: 100, tag: 'Performance', note: '' }])
     expect(f.results.revenue).toBeNull()
     expect(f.evaluated).toBe(false)
+    expect(f.skipped).toBe(false)
+  })
+
+  it('remembers a campaign nobody is going to evaluate', () => {
+    expect(normalizeFinance({ skipped: true }).skipped).toBe(true)
+    expect(normalizeFinance({ skipped: 'ano' }).skipped).toBe(false)
+    expect(normalizeFinance({ skipped: true, evaluated: true })).toMatchObject({ evaluated: true, skipped: false })
+    expect(cleanFinance({ ...emptyFinance(), skipped: true }).skipped).toBe(true)
+    expect(isEmptyFinance({ ...emptyFinance(), skipped: true })).toBe(false)
   })
 })
 
@@ -85,8 +94,9 @@ describe('evaluation', () => {
       akce({ id: 'done', dateTo: '2026-11-15' }),
       akce({ id: 'day', type: SIGNIFICANT_DAY, dateTo: '2026-11-17' }),
       akce({ id: 'singles', dateTo: '2026-11-11' }),
+      akce({ id: 'small', dateTo: '2026-11-20' }),
     ]
-    const money = new Map([['done', finance({ evaluated: true })], ['bf', finance({ costs: [{ amount: 1, tag: 'Brand', note: '' }] })]])
+    const money = new Map([['done', finance({ evaluated: true })], ['bf', finance({ costs: [{ amount: 1, tag: 'Brand', note: '' }] })], ['small', finance({ skipped: true })]])
     expect(pendingEvaluations(all, money, '2026-12-03').map((a) => a.id)).toEqual(['bf', 'singles'])
     expect(pendingEvaluations(all, money, '2026-11-30')).not.toContainEqual(expect.objectContaining({ id: 'bf' }))
   })

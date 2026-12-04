@@ -19,7 +19,7 @@ export function EvaluationAlert({ pending, onOpen }: { pending: Akce[]; onOpen: 
         <ClipboardCheck className="size-4 shrink-0 text-accent" aria-hidden />
         {headline(pending.length)}
       </h2>
-      <p className="mt-0.5 text-xs text-muted">Otevři kampaň: ve Vyhodnocení najdeš, jaká data pro ni dodat.</p>
+      <p className="mt-0.5 text-xs text-muted">Otevři kampaň: ve Vyhodnocení najdeš, jaká data pro ni dodat. Kampaň, kterou vyhodnocovat nebudeš, tam označíš „Nevyhodnocovat“.</p>
       <div className="mt-2.5 flex flex-wrap gap-2">
         {shown.map((a) => (
           <button key={a.id} type="button" onClick={() => onOpen(a.id)} className="rounded-lg bg-surface px-3 py-1.5 text-left text-[13px] ring-1 ring-line transition hover:ring-accent">

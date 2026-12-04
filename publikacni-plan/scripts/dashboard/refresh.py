@@ -8,6 +8,8 @@ Runs every morning from .github/workflows/dashboard-publikacni-plan.yml. Needs t
   DASHBOARD_SOURCES         where the four spreadsheets are, as JSON or as lines "key=value" with the keys
                             avengers, finplan, drivers, data (a link or a file ID each) and optionally
                             historyThrough=YYYY-MM (overrides what the budget model says about its history).
+                            A source may be a Google Sheet, an Excel file on Drive, or a Drive folder: the
+                            newest spreadsheet in the folder (by its creation time) is then the one that is read.
 
 What is stored (collection plan_metrics, each document { json, updatedAt }):
   meta, months, channels, costs, days   the dataset, replaced together and only when something changed
@@ -47,6 +49,7 @@ FIRESTORE = 'https://firestore.googleapis.com'
 SCOPES = ['https://www.googleapis.com/auth/drive.readonly', 'https://www.googleapis.com/auth/datastore']
 SHEET = 'application/vnd.google-apps.spreadsheet'
 XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+FOLDER = 'application/vnd.google-apps.folder'
 COLLECTION = 'plan_metrics'
 PLAN = 'plan_akce'
 PRAGUE = zoneinfo.ZoneInfo('Europe/Prague')
@@ -69,7 +72,7 @@ def log(line: str) -> None:
 # ---------- settings ----------
 
 def parse_sources(raw: str) -> dict[str, str]:
-    """File IDs by source key. Accepts JSON or "key=value" lines; a value may be a whole link."""
+    """File or folder IDs by source key. Accepts JSON or "key=value" lines; a value may be a whole link."""
     try:
         pairs = json.loads(raw)
         if not isinstance(pairs, dict):
@@ -84,7 +87,7 @@ def parse_sources(raw: str) -> dict[str, str]:
                 raise Problem('DASHBOARD_SOURCES: historyThrough is not YYYY-MM', 'V nastavení zdrojů má historyThrough špatný tvar (má být například 2026-10).')
             out[key] = value
             continue
-        m = re.search(r'/d/([A-Za-z0-9_-]{20,})', value) or re.match(r'^([A-Za-z0-9_-]{20,})$', value)
+        m = re.search(r'/(?:d|folders)/([A-Za-z0-9_-]{20,})', value) or re.match(r'^([A-Za-z0-9_-]{20,})$', value)
         if key in KEYS and m:
             out[key] = m.group(1)
     missing = [k for k in KEYS if k not in out]
@@ -130,6 +133,20 @@ def download(session, key: str, file_id: str, target: str, robot: str) -> dict[s
     if not res.ok:
         raise Problem(f'{key}: Google Drive answered {res.status_code}', f'Tabulku „{label}“ se nepodařilo stáhnout (Google Disk vrátil chybu {res.status_code}).')
     meta = res.json()
+    if meta.get('mimeType') == FOLDER:      # a folder stands for the newest spreadsheet in it
+        listed = call(session, 'GET', f'{DRIVE}/files', params={
+            'q': f"'{file_id}' in parents and trashed = false and (mimeType = '{SHEET}' or mimeType = '{XLSX}')",
+            'orderBy': 'createdTime desc', 'pageSize': 1, 'fields': 'files(id,name,mimeType,modifiedTime,exportLinks)',
+            'supportsAllDrives': 'true', 'includeItemsFromAllDrives': 'true'})
+        if listed is None or not listed.ok:
+            raise Problem(f'{key}: listing the folder failed ({getattr(listed, "status_code", "no answer")})',
+                          f'Složku s tabulkou „{label}“ se nepodařilo přečíst. Zkusí se to při dalším běhu.')
+        newest = listed.json().get('files') or []
+        if not newest:
+            raise Problem(f'{key}: the folder holds no spreadsheet the service account can read',
+                          f'Ve složce pro „{label}“ robot nevidí žádnou tabulku. Je potřeba do ní nahrát soubor a složku nasdílet pro čtení na {robot}.')
+        meta = newest[0]
+        file_id = meta['id']
     title = meta.get('name') or label
     if meta.get('mimeType') == SHEET:
         attempts = [(meta.get('exportLinks') or {}).get(XLSX), f'{DRIVE}/files/{file_id}/export?mimeType={XLSX}']

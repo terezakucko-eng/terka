@@ -12,8 +12,8 @@ const STORES = 'Prodejny'
 
 const month = (m: string, market: string, revenue: number | null, orders: number | null = null, sessions: number | null = null, target: number | null = null, goods = false) =>
   ({ m, market, revenue, orders, sessions, target, goods })
-const day = (d: string, market: string, revenue: number | null, plan: number, lastYear: number, sessions: number | null = null, orders: number | null = null) =>
-  ({ d, market, revenue, plan, lastYear, sessions, orders })
+const day = (d: string, market: string, revenue: number | null, plan: number, lastYear: number, sessions: number | null = null, orders: number | null = null, lastYearDate: number | null = lastYear - 1) =>
+  ({ d, market, revenue, plan, lastYear, lastYearDate, sessions, orders })
 
 const data = (over: Partial<Metrics> = {}): Metrics => ({
   ...emptyMetrics(),
@@ -148,6 +148,36 @@ describe('month to date', () => {
     expect(r?.points.map((p) => p.cumRevenue)).toEqual([10, 22, 36, null, null])
     expect(r?.points.map((p) => p.cumPlan)).toEqual([12, 24, 36, 48, 60])
     expect(dailyMonths(m)).toEqual(['2026-12'])
+  })
+
+  it('keeps the numbers of each day next to the running totals', () => {
+    const m = data()
+    const r = mtd(m, scope(m, CZ), '2026-12')
+    expect(r?.points.map((p) => p.revenue)).toEqual([10, 12, 14, null, null])
+    expect(r?.points.map((p) => p.plan)).toEqual([12, 12, 12, 12, 12])
+    expect(r?.points.map((p) => p.lastYear)).toEqual([11, 10, 12, 13, 14])
+  })
+
+  it('compares with the same date last year when asked to', () => {
+    const m = data()
+    const r = mtd(m, scope(m, CZ), '2026-12', 'date')
+    expect(r?.points.map((p) => p.lastYear)).toEqual([10, 9, 11, 12, 13])
+    expect(r?.points.map((p) => p.cumLastYear)).toEqual([10, 19, 30, 42, 55])
+    expect(r).toMatchObject({ revenue: 36, planToDate: 36, lastYearToDate: 30, lastYearMonth: 55 })
+    expect(mtd(m, scope(m, CZ), '2026-12')).toMatchObject({ lastYearToDate: 33, lastYearMonth: 60 })
+  })
+
+  it('has no total by date from the first day that lacks last year', () => {
+    const m = data({ days: data().days.map((d) => (d.d === '2026-12-02' ? { ...d, lastYearDate: null } : d)) })
+    const r = mtd(m, scope(m, CZ), '2026-12', 'date')
+    expect(r?.points.map((p) => p.lastYear)).toEqual([10, null, 11, 12, 13])
+    expect(r).toMatchObject({ lastYearToDate: null, lastYearMonth: null })
+    expect(mtd(m, scope(m, CZ), '2026-12')).toMatchObject({ lastYearToDate: 33 })
+  })
+
+  it('reads data stored before the robot wrote the same date', () => {
+    const stored = normalizeMetrics({ days: [{ d: '2026-12-01', market: CZ, revenue: 10, plan: 12, lastYear: 11 }, { d: '2026-12-02', market: CZ, revenue: 9, lastYearDate: 8 }] })
+    expect(stored.days.map((d) => [d.lastYear, d.lastYearDate])).toEqual([[11, null], [null, 8]])
   })
 
   it('gives no outlook from the first two days', () => {

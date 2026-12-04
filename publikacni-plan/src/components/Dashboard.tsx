@@ -1,10 +1,10 @@
 import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Minus, TriangleAlert } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
-import { daysInMonth, formatDate, formatRange, iso, MONTHS, overlaps } from '../lib/dates'
+import { daysInMonth, formatDate, formatRange, iso, MONTHS, overlaps, weekday, WEEKDAYS } from '../lib/dates'
 import { type AutoResults, autoFields, change, costTotals, emptyFinance, type Finance, formatCount, formatMoney, formatPercent, isCampaign, isEmptyFinance, kpis, lastYearOf, withAuto } from '../lib/finance'
 import {
   channelGaps, channelMarkets, type ChannelStat, channelStats, compare, type Comparison, costLines, dailyMonths, formatDelta, formatPoints, formatShortCount, formatShortMoney,
-  type MetricKey, METRICS, type Metrics, month0Of, monthsOf, mtd, refreshState, type Scope, scopesOf, shiftMonth, type Span, yearOfMonth, yearSeries,
+  type MetricKey, METRICS, type Metrics, month0Of, monthsOf, mtd, refreshState, type Scope, scopesOf, shiftMonth, type Span, type YearAlign, yearOfMonth, yearSeries,
 } from '../lib/metrics'
 import { type Akce } from '../lib/model'
 import { type ViewState } from '../lib/urlState'
@@ -224,8 +224,10 @@ function Tiles({ cmp }: { cmp: Comparison }) {
 function MtdCard({ metrics, scope }: { metrics: Metrics; scope: Scope }) {
   const months = useMemo(() => dailyMonths(metrics), [metrics])
   const [picked, setPicked] = useState<string | null>(null)
+  const [view, setView] = useState<'total' | 'day'>('total')
+  const [align, setAlign] = useState<YearAlign>('weekday')
   const month = picked && months.includes(picked) ? picked : months.at(-1)
-  const data = useMemo(() => (month ? mtd(metrics, scope, month) : null), [metrics, scope, month])
+  const data = useMemo(() => (month ? mtd(metrics, scope, month, align) : null), [metrics, scope, month, align])
   if (!month) return null
   const title = `${monthName(month)[0].toUpperCase()}${monthName(month).slice(1)} ${yearOfMonth(month)} po dnech`
   const picker = months.length > 1 && (
@@ -240,17 +242,19 @@ function MtdCard({ metrics, scope }: { metrics: Metrics; scope: Scope }) {
     )
   }
   const complete = data.through === data.points.at(-1)?.d
-  const labels = data.points.map((p) => formatDate(p.d, false))
+  const daily = view === 'day'
+  const labels = data.points.map((p) => `${WEEKDAYS[weekday(p.d)]} ${formatDate(p.d, false)}`)
   const series: LineSeries[] = [
-    { key: 'now', label: 'Letos', color: THIS_YEAR, primary: true, values: data.points.map((p) => p.cumRevenue) },
-    { key: 'plan', label: 'Plán', color: PLAN, dashed: true, values: data.points.map((p) => p.cumPlan) },
-    { key: 'before', label: 'Loni', color: LAST_YEAR, values: data.points.map((p) => p.cumLastYear) },
+    { key: 'now', label: 'Letos', color: THIS_YEAR, primary: true, values: data.points.map((p) => (daily ? p.revenue : p.cumRevenue)) },
+    { key: 'plan', label: 'Plán', color: PLAN, dashed: true, values: data.points.map((p) => (daily ? p.plan : p.cumPlan)) },
+    { key: 'before', label: 'Loni', color: LAST_YEAR, values: data.points.map((p) => (daily ? p.lastYear : p.cumLastYear)) },
   ]
+  const sameDays = align === 'date' ? 'stejným datům' : 'stejným dnům'
   const stat = 'rounded-xl bg-raised px-3 py-2.5'
   return (
     <Card label={title}>
       <SectionTitle
-        note={complete ? 'Tržby bez DPH nasčítané den po dni, celý měsíc' : `Tržby bez DPH od začátku měsíce (MTD), data k ${formatDate(data.through, false)}`}
+        note={`Tržby bez DPH ${daily ? 'za jednotlivé dny' : complete ? 'nasčítané den po dni' : 'od začátku měsíce (MTD)'}, ${complete ? 'celý měsíc' : `data k ${formatDate(data.through, false)}`}`}
         action={picker}
       >
         {title}
@@ -268,7 +272,7 @@ function MtdCard({ metrics, scope }: { metrics: Metrics; scope: Scope }) {
             <dd className="text-xs text-muted">plán {formatShortMoney(data.planToDate)}</dd>
           </div>
           <div className={stat}>
-            <dt className="text-xs font-semibold text-muted">{complete ? 'Proti loňsku' : 'Proti stejným dnům loni'}</dt>
+            <dt className="text-xs font-semibold text-muted">{complete ? 'Proti loňsku' : `Proti ${sameDays} loni`}</dt>
             <dd className="text-lg"><Delta diff={change(data.revenue, data.lastYearToDate)} /></dd>
             <dd className="text-xs text-muted">loni {formatShortMoney(data.lastYearToDate)}</dd>
           </div>
@@ -288,19 +292,33 @@ function MtdCard({ metrics, scope }: { metrics: Metrics; scope: Scope }) {
           )}
         </dl>
         <div className="min-w-0">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <Segmented label="Zobrazení tržeb" value={view} onChange={setView} options={[['total', 'Nasčítaně'], ['day', 'Po dnech']]} />
+            <Segmented label="Srovnání s loňskem" value={align} onChange={setAlign} options={[['weekday', 'Pondělí na pondělí'], ['date', 'Datum na datum']]} />
+          </div>
           <Legend series={series} />
           <div className="mt-2">
             <LineChart
               series={series} labels={labels}
               ticks={data.points.map((_, i) => (i === 0 || (i + 1) % 5 === 0 ? String(i + 1) : ''))}
-              format={formatShortMoney} axisFormat={axisMoney} label={`${title}: tržby nasčítané po dnech, letos, plán a loni`} height={260}
+              format={formatShortMoney} axisFormat={axisMoney} height={260}
+              label={`${title}: tržby ${daily ? 'za jednotlivé dny' : 'nasčítané po dnech'}, letos, plán a loni`}
             />
           </div>
         </div>
       </div>
       <Notes>
         {data.missing.length > 0 && <li>Denní čísla nejsou pro: {data.missing.join(', ')}.</li>}
-        <li>Loni = stejné dny v týdnu před rokem (o 364 dní dřív), aby se víkendy srovnávaly s víkendy.</li>
+        {align === 'weekday'
+          ? <li>Loni = stejné dny v týdnu před rokem (o 364 dní dřív), aby se víkendy srovnávaly s víkendy.</li>
+          : <li>Loni = stejné datum před rokem. Dny v týdnu se nekryjí, víkend letos může vycházet proti všednímu dni loni.</li>}
+        {align === 'date' && data.lastYearMonth === null && (
+          <li>
+            {data.points.every((p) => p.lastYear === null)
+              ? 'Loňská čísla podle data zatím v datech nejsou. Doplní je příští obnova dat.'
+              : 'Pro srovnání podle data chybí loňská čísla některého dne, proto není součet za loňsko.'}
+          </li>
+        )}
         <li>Den se započítá až dva dny po svém konci, do té doby k němu dobíhají faktury. I potom se ještě asi o 4 % zvedne.</li>
       </Notes>
     </Card>
@@ -571,7 +589,8 @@ function CampaignsCard({ akce, finance, auto, pending, scope, months, period, on
     .sort((a, b) => b.dateFrom.localeCompare(a.dateFrom))
   // What people typed, and where they typed nothing, the daily numbers.
   const shown = (id: string): Finance => withAuto(finance.get(id) ?? emptyFinance(), auto.get(id))
-  const filled = inPeriod.filter((a) => !isEmptyFinance(shown(a.id)))
+  // A campaign that is only marked as not to be evaluated has nothing to show here.
+  const filled = inPeriod.filter((a) => !isEmptyFinance({ ...shown(a.id), skipped: false }))
   const waiting = inPeriod.filter((a) => pending.has(a.id) && !filled.includes(a))
   const counted = filled.some((a) => autoFields(finance.get(a.id) ?? emptyFinance(), auto.get(a.id)).length > 0)
   return (
@@ -609,7 +628,9 @@ function CampaignsCard({ akce, finance, auto, pending, scope, months, period, on
                     </span>
                     {f.evaluated
                       ? <span className="shrink-0 rounded-full bg-ok/15 px-2 py-0.5 text-[11px] font-semibold text-ok">Vyhodnoceno</span>
-                      : pending.has(a.id) && <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">K vyhodnocení</span>}
+                      : f.skipped
+                        ? <span className="shrink-0 rounded-full bg-raised px-2 py-0.5 text-[11px] font-semibold text-muted">Bez vyhodnocení</span>
+                        : pending.has(a.id) && <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">K vyhodnocení</span>}
                   </span>
                   {costs.total > 0 && (
                     <span className="mt-2.5 block">

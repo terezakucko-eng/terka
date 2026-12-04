@@ -88,6 +88,17 @@ def shift_month(m: str, by: int) -> str:
     return ym(n // 12, n % 12 + 1)
 
 
+def same_weekday(d: str) -> str:
+    """The day a year earlier that falls on the same weekday: 364 days back."""
+    return (dt.date.fromisoformat(d) - dt.timedelta(days=364)).isoformat()
+
+
+def same_date(d: str) -> str:
+    """The same date a year earlier; 29 February becomes the 28th."""
+    m = ym(int(d[:4]) - 1, int(d[5:7]))
+    return f'{m}-{min(int(d[8:10]), month_end(m).day):02d}'
+
+
 def close(a, b) -> bool:
     return a is not None and b is not None and abs(a - b) <= max(2, TOLERANCE * abs(b))
 
@@ -578,6 +589,11 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
         raise LayoutError('avengers', 'chybí tržby hlavního trhu')
     last_month = with_main[-1]
 
+    def earlier(d: str, market: str):
+        """Revenue of a day of the year before: as it was invoiced, else from the log."""
+        value = last_year.get((d, market))
+        return value if value is not None else settled.get((d, market), (None, None))[0]
+
     # daily rows: months the log covers from their first day
     covered = {m for (m, _), days in by_day.items() if f'{m}-01' in days}
     daily_months = {m for m in covered if m >= first_daily} | {as_of[:7]}
@@ -588,12 +604,9 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
             continue
         revenue, logged_plan = settled.get(key, (None, None))
         plan = plans.get(key, logged_plan)
-        before = (dt.date.fromisoformat(d) - dt.timedelta(days=364)).isoformat()
-        ly = last_year.get((before, market))
-        if ly is None:
-            ly = settled.get((before, market), (None, None))[0]
         s, o = (visits.get(key), orders.get(key)) if revenue is not None else (None, None)   # like the revenue: settled days only
-        days.append({'d': d, 'market': market, 'revenue': r0(revenue), 'plan': r0(plan), 'lastYear': r0(ly), 'sessions': r0(s), 'orders': r0(o)})
+        days.append({'d': d, 'market': market, 'revenue': r0(revenue), 'plan': r0(plan), 'lastYear': r0(earlier(same_weekday(d), market)),
+                     'lastYearDate': r0(earlier(same_date(d), market)), 'sessions': r0(s), 'orders': r0(o)})
 
     # every day the daily source knows: invoiced revenue from the sheet of last year's days, after it from the log
     known = {}

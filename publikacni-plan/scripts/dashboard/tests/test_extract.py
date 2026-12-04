@@ -89,11 +89,18 @@ class Default(unittest.TestCase):
         self.assertEqual(self.report['dailyMonths'], ['2026-11', '2026-12'])                   # October is in the log from its 22nd only
         self.assertEqual(len(self.data['days']), (30 + 31) * 9)
         settled = self.days[('2026-12-01', CZ)]
-        self.assertEqual(settled, {'d': '2026-12-01', 'market': CZ, 'revenue': 1001, 'plan': 1100, 'lastYear': 902, 'sessions': 201, 'orders': 20})
+        self.assertEqual(settled, {'d': '2026-12-01', 'market': CZ, 'revenue': 1001, 'plan': 1100, 'lastYear': 902, 'lastYearDate': 901, 'sessions': 201, 'orders': 20})
         fresh = self.days[('2026-12-02', CZ)]                                                  # a day old: invoices still coming in
         self.assertEqual((fresh['revenue'], fresh['sessions'], fresh['orders'], fresh['plan'], fresh['lastYear']), (None, None, None, 1100, 903))
         ahead = self.days[('2026-12-31', HU)]
         self.assertEqual((ahead['revenue'], ahead['plan'], ahead['lastYear']), (None, 1300, 900 + 200 + 1))
+
+    def test_days_carry_last_year_by_weekday_and_by_date(self):
+        day = self.days[('2026-11-01', SK)]                                                    # a Sunday
+        self.assertEqual(day['lastYear'], fx.last_year_revenue('RS SK', dt.date(2025, 11, 2)))      # the Sunday a year before
+        self.assertEqual(day['lastYearDate'], fx.last_year_revenue('RS SK', dt.date(2025, 11, 1)))  # 1 November, a Saturday
+        self.assertEqual(extract.same_date('2028-02-29'), '2027-02-28')
+        self.assertEqual(extract.same_weekday('2028-02-29'), '2027-03-02')
 
     def test_costs(self):
         ads = self.costs[('2026-01', CZ, 'Performance', 'Google Ads')]
