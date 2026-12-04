@@ -19,7 +19,7 @@ on:
     - cron: '52 11 * * *'
   # A change of the export itself: run it right away, so the spreadsheet follows the new code.
   push:
-    branches: [main, claude/practical-bell-aeljtw]
+    branches: [main]
     paths:
       - 'publikacni-plan/scripts/export/**'
       - '.github/workflows/export-publikacni-plan.yml'
