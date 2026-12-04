@@ -148,6 +148,16 @@ class Default(unittest.TestCase):
         self.assertFalse([c for c in self.data['costs'] if c['line'] == 'Ostatní režie'])       # projects below the total stay out
         self.assertEqual(len(self.data['costs']), len(self.costs))
 
+    def test_cost_lines_come_from_the_description(self):
+        project = 'MKT_TV, rádio, Outdoor'
+        self.assertEqual(extract.line_of(project, 'Kino', 'Brand'), 'Kino')
+        self.assertEqual(extract.line_of(project, 'Reklama v kině - multiplexy', 'Brand'), 'Kino')
+        self.assertEqual(extract.line_of(project, 'Kino (dřív v billboardech)', 'Brand'), 'Kino')   # its own line, whatever it was booked under
+        self.assertEqual(extract.line_of(project, 'Billboardy', 'Brand'), 'Billboardy')
+        self.assertEqual(extract.line_of(project, 'Rádio - náklady na výrobu spotů', 'Brand'), 'Rádio')
+        self.assertEqual(extract.line_of(project, 'Kinetický stojan, bikiny', 'Brand'), 'Ostatní brand')   # "kin" as a part of a word is not a cinema
+        self.assertEqual(extract.line_of(project, 'Náklady na výrobu TV spotů', 'Ostatní'), 'Výroba spotů')
+
     def test_sources_describe_the_files(self):
         self.assertEqual([s['range'] for s in self.data['sources']], ['1/2025–11/2026', '1/2025–10/2026', '1/2025–12/2027', '1. 11. 2026–1. 12. 2026'])
         self.assertTrue(all(s['name'] and s['what'] for s in self.data['sources']))
