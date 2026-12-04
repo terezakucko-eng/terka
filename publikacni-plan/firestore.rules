@@ -69,7 +69,8 @@ service cloud.firestore {
       allow read, write: if canSeeFinance();
     }
 
-    // Měsíční čísla pro dashboard (tržby, náklady, návštěvy po trzích a kanálech); nahrávají je správci.
+    // Čísla pro dashboard (tržby, náklady, návštěvy po trzích a kanálech) a výsledky kampaní z denních dat.
+    // Obnovuje je ranní úloha přes servisní účet (pravidla se na něj nevztahují), ručně je nahrají jen správci.
     match /plan_metrics/{id} {
       allow read: if canSeeFinance();
       allow write: if isFinanceAdmin();

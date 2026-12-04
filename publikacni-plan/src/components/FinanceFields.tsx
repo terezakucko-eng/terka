@@ -1,7 +1,10 @@
 import { ChevronDown, ExternalLink, Plus, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { formatDate, type ISODate } from '../lib/dates'
-import { type ChecklistGroup, type Cost, COST_TAGS, costTotals, type CostTag, type Finance, formatMoney, formatPercent, kpis, parseAmount, type Results } from '../lib/finance'
+import {
+  type AutoResults, autoFields, autoNote, change, type ChecklistGroup, type Cost, COST_TAGS, costTotals, type CostTag, type Finance, formatChange, formatMoney, formatPercent, kpis, parseAmount,
+  type Results, withAuto,
+} from '../lib/finance'
 import { isWebLink } from '../lib/model'
 import { Button, cx, HelpDot, inputClass, Segmented } from './ui'
 
@@ -84,21 +87,30 @@ interface EvaluationProps {
   started: boolean
   ended: boolean
   dateTo: ISODate
+  /** What the daily numbers say about the campaign; fills the results nobody typed. */
+  auto?: AutoResults
+  /** Every domain of the plan, to name the campaign's markets briefly. */
+  allDomains: string[]
 }
 
 /** After the campaign: what data to supply, the results themselves and the numbers that follow from them. */
-export function EvaluationFields({ finance, onChange, checklist, basis, started, ended, dateTo }: EvaluationProps) {
+export function EvaluationFields({ finance, onChange, checklist, basis, started, ended, dateTo, auto, allDomains }: EvaluationProps) {
   const id = useId()
   const waiting = ended && !finance.evaluated
   const [open, setOpen] = useState(waiting)
-  const k = kpis(finance)
+  const filled = autoFields(finance, auto)
+  const k = kpis(withAuto(finance, auto))
   const setResult = (key: keyof Results, v: number | null) => onChange({ results: { ...finance.results, [key]: v } })
+  // Plan and last year belong to the daily revenue; next to a typed revenue they would compare different things.
+  const daily = auto && filled.includes('revenue') ? auto : undefined
   const facts: [string, string, string][] = [
     ['PNO', formatPercent(k.pno), 'Podíl všech nákladů na tržbách.'],
     ['Cena za návštěvu', formatMoney(k.costPerSession), 'Performance náklady děleno návštěvami.'],
     ['Cena za zhlédnutí', formatMoney(k.costPerView), 'Brand náklady děleno zhlédnutími.'],
     ['Průměrná objednávka', formatMoney(k.aov), 'Tržby děleno objednávkami.'],
     ['Konverze', formatPercent(k.conversion, 2), 'Objednávky děleno návštěvami.'],
+    ['Plnění plánu', formatPercent(daily?.plan ? daily.revenue / daily.plan : null, 0), 'Tržby děleno plánem tržeb na stejné dny.'],
+    ['Proti stejným dnům loni', formatChange(daily ? change(daily.revenue, daily.lastYear) : null), 'Tržby proti stejným dnům v týdnu před rokem.'],
   ]
   const shown = facts.filter(([, value]) => value !== '–')
   return (
@@ -137,10 +149,17 @@ export function EvaluationFields({ finance, onChange, checklist, basis, started,
               {RESULT_FIELDS.map(([key, label]) => (
                 <div key={key}>
                   <label htmlFor={`${id}-${key}`} className="mb-1.5 block text-xs font-semibold tracking-wide text-muted uppercase">{label}</label>
-                  <AmountInput id={`${id}-${key}`} value={finance.results[key]} onChange={(v) => setResult(key, v)} />
+                  <AmountInput
+                    id={`${id}-${key}`}
+                    value={finance.results[key]}
+                    onChange={(v) => setResult(key, v)}
+                    placeholder={auto && key !== 'views' && filled.includes(key) ? grouped(auto[key]) : undefined}
+                  />
+                  {key !== 'views' && filled.includes(key) && <p className="mt-1 text-[11px] text-faint">z denních dat</p>}
                 </div>
               ))}
             </div>
+            {auto && <p className="text-xs text-muted">{autoNote(finance, auto, allDomains)}</p>}
             {shown.length > 0 && (
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg bg-raised px-3 py-2.5 sm:grid-cols-3">
                 {shown.map(([label, value, how]) => (

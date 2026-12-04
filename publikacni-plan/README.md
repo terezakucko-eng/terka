@@ -56,10 +56,13 @@ odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publika
 - Peníze jsou zvlášť, aby je pravidla mohla schovat: `plan_finance/{id akce}` (náklady, výsledky,
   vyhodnocení), `plan_access/finance` (`admins` a `viewers`, e-maily malými písmeny; dokud dokument
   neexistuje, nevidí peníze nikdo, první verzi je potřeba založit ručně) a `plan_metrics`.
-- Data dashboardu (`plan_metrics`) se do appky jen nahrávají, appka je nepočítá ani neupravuje.
-  Je to pět dokumentů `meta`, `months`, `channels`, `costs` a `days`, každý s polem `json` (text)
-  a `updatedAt`. Tvar dat popisuje `src/lib/metrics.ts` (`Metrics`). Číst je smí lidé s přístupem
-  k penězům, zapisovat jen správci. Zdrojové tabulky ani čísla z nich do repozitáře nepatří.
+- Data dashboardu (`plan_metrics`) appka jen čte, nepočítá je ani neupravuje. Pět dokumentů `meta`,
+  `months`, `channels`, `costs` a `days` (každý s polem `json` jako text a s `updatedAt`) nese data,
+  šestý `status` říká, jak dopadlo poslední automatické obnovení a sedmý `campaigns` nese výsledky
+  kampaní spočítané z denních dat (`AutoResults` v `src/lib/finance.ts`). Tvar dat popisuje
+  `src/lib/metrics.ts` (`Metrics`). Číst je smí lidé s přístupem k penězům, zapisovat jen správci.
+  Každé ráno je obnovuje úloha ze `scripts/dashboard` (viz *Automatické obnovení dat dashboardu*).
+  Repozitář je veřejný: zdrojové tabulky, odkazy na ně ani čísla z nich do něj nepatří.
 - Stav (V přípravě / Ke spuštění / Aktivní / Ukončená) se počítá z data. Ručně se nastavuje jen
   „Vše připraveno“.
 
@@ -94,6 +97,110 @@ Když se má přihlašovat i jiná doména (např. `kondomshop.cz`), přidej ji 
 - `firestore.rules`: `matches('.*@(ruzovyslon[.]cz|kondomshop[.]cz)$')`
 - při buildu: `VITE_ALLOWED_DOMAINS=ruzovyslon.cz,kondomshop.cz`
 
+## Automatické obnovení dat dashboardu
+
+Úloha `.github/workflows/dashboard-publikacni-plan.yml` třikrát denně (7:23, 10:23 a 14:23 zimního
+času, v létě o hodinu později) stáhne čtyři zdrojové tabulky, spočítá z nich data dashboardu a uloží
+je do `plan_metrics`. Při tom spočítá i výsledky kampaní z plánu (viz *Kampaně z denních dat*).
+Když se nic nezměnilo, uloží jen čas kontroly. Jde pustit i ručně: GitHub → Actions →
+*publikacni-plan dashboard data* → Run workflow.
+
+### Nastavení (jednou, na počítači)
+
+1. **Klíč robota**: Firebase console → projekt *publikacni-plan* → ozubené kolo → Project settings →
+   Service accounts → *Generate new private key*. Stáhne se soubor JSON. Nikam ho neposílej, nedávej
+   ho do chatu ani do repozitáře; patří jen do GitHubu v dalším kroku.
+2. **Dvě tajné hodnoty v GitHubu**: repozitář → Settings → Secrets and variables → Actions →
+   *New repository secret*:
+   - `FIREBASE_SERVICE_ACCOUNT`: celý obsah toho souboru JSON,
+   - `DASHBOARD_SOURCES`: odkazy na čtyři tabulky, každý na svém řádku:
+     ```
+     avengers=https://docs.google.com/spreadsheets/d/…
+     finplan=https://docs.google.com/spreadsheets/d/…
+     drivers=https://docs.google.com/spreadsheets/d/…
+     data=https://docs.google.com/spreadsheets/d/…
+     ```
+     `avengers` je denní přehled trhů, `finplan` finanční plán marketingu, `drivers` rozpočtový
+     model s měsíční historií všech trhů a `data` export z Power BI s kanály.
+3. **Google Drive API**: Google Cloud console → projekt *publikacni-plan* → APIs & Services →
+   Library → Google Drive API → Enable.
+4. **Sdílení**: každou ze čtyř tabulek nasdílet jako *Čtenář* na e-mail robota. Je v souboru JSON
+   jako `client_email` (`…@publikacni-plan.iam.gserviceaccount.com`).
+
+Stejný klíč použije i úloha, která appku po každé změně v `main` sama nasazuje. Kdyby nasazení
+spadlo na oprávněních, potřebuje účet robota v Google Cloud console (IAM) ještě role *Firebase
+Hosting Admin* a *Firebase Rules Admin*.
+
+### Co se odkud bere
+
+- **Měsíční tržby, objednávky a návštěvy**: historie všech trhů z rozpočtového modelu (jen do
+  měsíce, do kterého model sám uvádí skutečnost; tržby jsou tam jen za zboží). Kde jsou lepší čísla,
+  nahradí je: export z Power BI pro Růžový Slon CZ a SK, fakturované tržby uzavřených měsíců
+  a loňské dny z denního přehledu. Měsíc, který ještě nikde uzavřený není, se bere z jeho listu
+  v denním přehledu, jakmile má i jeho poslední den aspoň dva dny staré číslo.
+- **Kanály**: jen z exportu Power BI. Měsíc, který v exportu není celý (tržby pod 97 % fakturovaných),
+  se vynechá a dashboard u kanálů napíše, za které měsíce rozpad chybí.
+- **Denní čísla**: den se počítá, až když je jeho snímek aspoň dva dny starý (do té doby dobíhají
+  faktury). Zobrazuje se měsíc posledního takového dne a dva měsíce před ním, pokud je log má od 1. dne.
+- **Náklady**: list `Náklady_MKT_<rok>` finančního plánu, každý rok ze svého listu, řádky nad
+  `MKT TOTAL` se štítkem Brand / Performance / Ostatní. Projekty pod `MKT TOTAL` se nepočítají.
+
+Nový měsíc ani nový rok nepotřebují zásah: listy `RRRR_MM Přehled trhů`, `RRRR_MM Křivky targetu`
+a `Náklady_MKT_<rok>` si úloha najde podle názvu. Kopie se slovem ZÁLOHA přeskočí.
+
+### Kampaně z denních dat
+
+Úloha si z plánu přečte kampaně (jen typ, data a domény; názvy ani poznámky ne) a ke každé, pro
+jejíž všechny dny má denní čísla, spočítá za její domény:
+
+- **tržby** bez DPH, **objednávky** a **návštěvy** za dny kampaně,
+- **plán tržeb** na ty dny a **tržby stejných dnů v týdnu před rokem** (o 364 dní dřív).
+
+Je to celý e-shop v zemích kampaně za dobu, kdy běžela, ne jen prodeje přes kampaň. U běžící
+kampaně se počítá do posledního dne, který je aspoň dva dny starý. Dny před začátkem denního logu
+mají jen tržby (z listu loňských dnů), bez objednávek a návštěv. Doména bez denních dat (Flagranti)
+se vynechá a appka to u čísel napíše. Když kampani chybí jediný den, nespočítá se nic.
+
+Výsledek se ukládá do `plan_metrics/campaigns`, odděleně od plánu. **Do plánu ani do ručně
+vyplněných nákladů a výsledků (`plan_akce`, `plan_finance`) úloha nikdy nezapisuje.** Appka čísla
+ukáže v detailu kampaně, v seznamu, v exportu a na dashboardu, dokud ve vyhodnocení nikdo nevyplní
+tržby, objednávky nebo návštěvy ručně. Od té chvíle se počítá jen s ručními čísly (aby se ručně
+zadané tržby nedělily objednávkami celého e-shopu) a denní čísla zůstanou u polí pro srovnání.
+
+Čísla kampaně zůstanou uložená, i když její dny z denního přehledu časem zmizí. Když se v plánu
+změní data nebo domény kampaně, stará čísla přestanou platit a při dalším běhu se spočítají znovu,
+pokud na ty dny denní data ještě dosáhnou. Smazaná kampaň o svá čísla přijde.
+
+### Kdy úloha nic nepřepíše
+
+Tabulky jsou cizí pracovní soubory, proto úloha všechno hledá podle popisků a při pochybnosti
+skončí, než aby hádala. Data v dashboardu pak zůstanou, jak byla, a dashboard nahoře ukáže, co se
+nepovedlo. Stane se to, když:
+
+- některá tabulka není robotovi nasdílená nebo se nedá stáhnout,
+- chybí list nebo sloupec, který úloha čte, nebo řádky nákladů nesedí na součet v tabulce,
+- nová data vypadají podezřele proti uloženým: datum by se vrátilo zpět, zmizela by část historie,
+  tržby uzavřených měsíců by se změnily o víc než 3 %, náklady minulých let o víc než 5 % nebo by
+  ubyla desetina řádků.
+
+Když je velká změna správně (třeba oprava ve zdroji), pusť úlohu ručně se zaškrtnutým *force*.
+Dashboard upozorní i na to, když se úloha dva dny neozvala: GitHub plánované úlohy ve veřejném
+repozitáři po 60 dnech bez změny v repozitáři sám vypne, zapnout jdou zpátky v Actions.
+
+Rozpočtový model má v listu *Legend* větu, do kterého měsíce je historie skutečnost. Kdyby zmizela,
+jde měsíc napsat do `DASHBOARD_SOURCES` jako další řádek `historyThrough=2026-10`.
+
+Záznam běhu je veřejný jako celý repozitář. Úloha do něj píše jen data a počty řádků a kampaní,
+nikdy čísla z tabulek, názvy souborů, kampaní ani odkazy.
+
+### Spuštění u sebe
+
+```
+pip install -r scripts/dashboard/requirements.txt
+python3 scripts/dashboard/refresh.py --files avengers=a.xlsx finplan=f.xlsx drivers=d.xlsx data=p.xlsx --no-store --out metrics.json
+npm run test:dashboard        # testy úlohy na vymyšlených tabulkách
+```
+
 ## Vývoj
 
 ```
@@ -113,4 +220,5 @@ Třetí argument `bundle-demo.mjs` je soubor s daty dashboardu (stejný tvar jak
 pak má i dashboard. Soubor se skutečnými čísly nech jen u sebe, nikam ho nenahrávej.
 
 Kontroly: `npm run lint`, `npm run typecheck`, `npm test` (logika: data, stavy, převod starých dat,
-významné dny, náklady a vyhodnocení, výpočty dashboardu) a `npm run test:rules` (pravidla ve Firestore proti emulátoru).
+významné dny, náklady a vyhodnocení, výpočty dashboardu), `npm run test:rules` (pravidla ve Firestore proti emulátoru)
+a `npm run test:dashboard` (úloha, která obnovuje data dashboardu; potřebuje Python a `scripts/dashboard/requirements.txt`).

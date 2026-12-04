@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { niceScale } from '../src/components/charts'
 import {
-  channelStats, compare, costLines, coverage, dailyMonths, emptyMetrics, formatDelta, formatPoints, formatShortCount, formatShortMoney,
-  type Metrics, monthsOf, mtd, normalizeMetrics, scopesOf, shiftMonth, totals, yearBefore, yearSeries,
+  channelGaps, channelStats, compare, costLines, coverage, dailyMonths, emptyMetrics, formatDelta, formatPoints, formatShortCount, formatShortMoney,
+  type Metrics, monthsOf, mtd, normalizeMetrics, refreshState, scopesOf, shiftMonth, totals, yearBefore, yearSeries,
 } from '../src/lib/metrics'
 
 const CZ = 'Růžový Slon CZ'
@@ -176,6 +176,14 @@ describe('channels', () => {
     const groups = channelStats(data(), [CZ, SK], ['2026-11'], 'group')
     expect(groups.map((g) => [g.channel, g.sessions])).toEqual([['Paid', 600], ['CRM', 450]])
   })
+
+  it('names the months of a period the breakdown does not cover', () => {
+    // The export behind the channels can stop while revenue keeps coming from elsewhere.
+    expect(channelGaps(data(), [CZ], ['2026-10', '2026-11'])).toEqual(['2026-10'])
+    expect(channelGaps(data(), [CZ, SK], ['2026-11'])).toEqual([])
+    expect(channelGaps(data(), [SK], ['2025-11', '2026-11'])).toEqual(['2025-11'])
+    expect(channelGaps(data(), [KS], ['2026-11'])).toEqual(['2026-11'])
+  })
 })
 
 describe('cost lines', () => {
@@ -199,16 +207,39 @@ describe('stored data', () => {
       channels: [{ m: '2026-11', market: CZ, channel: 'Direct', sessions: '12' }],
       costs: [{ m: '2026-11', market: '', tag: 'Něco', actual: 3 }],
       days: [{ d: '2026-12-01', market: CZ, revenue: 9 }, { d: '1. 12.', market: CZ, revenue: 9 }],
-      sources: [{ name: 'Power BI', what: 'tržby', range: '2025–2026' }, { what: 'bez názvu' }],
+      sources: [{ name: 'Power BI', what: 'tržby', range: '2025–2026', updated: '2026-12-03' }, { name: 'Plán', updated: 'včera' }, { what: 'bez názvu' }],
+      status: { checkedAt: 1000, ok: 'ano', problems: ['Chybí list.', 5, ''] },
     })
     expect(m.closedThrough).toBe('')
     expect(m.months).toEqual([{ m: '2026-11', market: CZ, revenue: 5, orders: null, sessions: null, target: null, goods: false }])
     expect(m.channels).toEqual([{ m: '2026-11', market: CZ, channel: 'Direct', group: 'Other', brand: false, sessions: 0, orders: 0, revenue: 0, cost: 0 }])
     expect(m.costs).toEqual([{ m: '2026-11', market: '', tag: 'Ostatní', line: 'Ostatní', actual: 3, plan: null, forecast: null }])
     expect(m.days.map((d) => d.d)).toEqual(['2026-12-01'])
-    expect(m.sources).toHaveLength(1)
+    expect(m.sources).toEqual([{ name: 'Power BI', what: 'tržby', range: '2025–2026', updated: '2026-12-03' }, { name: 'Plán', what: '', range: '', updated: '' }])
+    expect(m.status).toEqual({ checkedAt: 1000, ok: false, problems: ['Chybí list.'] })
+    expect(normalizeMetrics({ status: { ok: true } }).status).toBeNull()
     expect(normalizeMetrics(undefined)).toEqual(emptyMetrics())
     expect(normalizeMetrics('x')).toEqual(emptyMetrics())
+  })
+})
+
+describe('automatic refresh', () => {
+  const HOUR = 3600 * 1000
+  const now = 1000 * HOUR
+
+  it('is quiet while the morning checks keep coming', () => {
+    expect(refreshState({ checkedAt: now - 20 * HOUR, ok: true, problems: [] }, now)).toBe('ok')
+    expect(refreshState({ checkedAt: now - 47 * HOUR, ok: true, problems: [] }, now)).toBe('ok')
+  })
+
+  it('speaks up when a check failed or the checks stopped', () => {
+    expect(refreshState({ checkedAt: now - HOUR, ok: false, problems: ['x'] }, now)).toBe('failed')
+    expect(refreshState({ checkedAt: now - 49 * HOUR, ok: true, problems: [] }, now)).toBe('overdue')
+    expect(refreshState({ checkedAt: now - 90 * 24 * HOUR, ok: false, problems: [] }, now)).toBe('failed')
+  })
+
+  it('does not apply to data loaded by hand', () => {
+    expect(refreshState(null, now)).toBe('manual')
   })
 })
 

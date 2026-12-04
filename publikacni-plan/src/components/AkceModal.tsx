@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { deleteAkce, saveAkce, saveFinance } from '../data/store'
 import { hue } from '../lib/colors'
 import { formatRange, type ISODate } from '../lib/dates'
-import { campaignPublications, cleanFinance, emptyFinance, evaluationChecklist, type Finance, hasEnded } from '../lib/finance'
+import { autoFits, type AutoResults, campaignPublications, cleanFinance, emptyFinance, evaluationChecklist, type Finance, hasEnded } from '../lib/finance'
 import { personLine } from '../lib/format'
 import { HELP } from '../lib/help'
 import { type AkceInput, type Links, type Lists, type Person, type Publikace, SIGNIFICANT_DAY, uniq } from '../lib/model'
@@ -36,12 +36,14 @@ interface Props {
   today: ISODate
   /** Costs and results of this plan item; left out for people without finance access. */
   finance?: Finance
+  /** What the daily numbers say about this campaign, when the automatic refresh has counted it. */
+  auto?: AutoResults
   onClose: () => void
   onOpenPublikace: (id: string) => void
   onAddPublikace: (akceId: string, d: AkceDraft) => void
 }
 
-export function AkceModal({ draft, lists, publikace, person, today, finance, onClose, onOpenPublikace, onAddPublikace }: Props) {
+export function AkceModal({ draft, lists, publikace, person, today, finance, auto, onClose, onOpenPublikace, onAddPublikace }: Props) {
   const [d, setD] = useState<AkceDraft>(draft)
   const [f, setF] = useState<Finance>(finance ?? emptyFinance())
   const [saving, setSaving] = useState(false)
@@ -206,6 +208,8 @@ export function AkceModal({ draft, lists, publikace, person, today, finance, onC
             started={today >= d.dateFrom}
             ended={hasEnded(d, today)}
             dateTo={d.dateTo}
+            auto={auto && autoFits(auto, d) ? auto : undefined}
+            allDomains={lists.domains}
           />
         )}
 

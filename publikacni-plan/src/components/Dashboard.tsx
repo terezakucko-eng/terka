@@ -1,10 +1,10 @@
-import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Minus } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Minus, TriangleAlert } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { daysInMonth, formatDate, formatRange, iso, MONTHS, overlaps } from '../lib/dates'
-import { change, costTotals, type Finance, formatCount, formatMoney, formatPercent, isCampaign, isEmptyFinance, kpis, lastYearOf } from '../lib/finance'
+import { type AutoResults, autoFields, change, costTotals, emptyFinance, type Finance, formatCount, formatMoney, formatPercent, isCampaign, isEmptyFinance, kpis, lastYearOf, withAuto } from '../lib/finance'
 import {
-  channelMarkets, type ChannelStat, channelStats, compare, type Comparison, costLines, dailyMonths, formatDelta, formatPoints, formatShortCount, formatShortMoney,
-  type MetricKey, METRICS, type Metrics, month0Of, monthsOf, mtd, type Scope, scopesOf, shiftMonth, type Span, yearOfMonth, yearSeries,
+  channelGaps, channelMarkets, type ChannelStat, channelStats, compare, type Comparison, costLines, dailyMonths, formatDelta, formatPoints, formatShortCount, formatShortMoney,
+  type MetricKey, METRICS, type Metrics, month0Of, monthsOf, mtd, refreshState, type Scope, scopesOf, shiftMonth, type Span, yearOfMonth, yearSeries,
 } from '../lib/metrics'
 import { type Akce } from '../lib/model'
 import { type ViewState } from '../lib/urlState'
@@ -17,6 +17,8 @@ interface Props {
   metrics: Metrics
   akce: Akce[]
   finance: Map<string, Finance>
+  /** What the daily numbers say about campaigns; shown where nobody typed a result. */
+  auto: Map<string, AutoResults>
   /** Campaigns waiting for an evaluation. */
   pending: Set<string>
   dash: Dash
@@ -50,7 +52,11 @@ export function Dashboard(props: Props) {
   return <Body {...props} />
 }
 
-function Body({ metrics, akce, finance, pending, dash, onDash, onOpenAkce }: Props) {
+const dateTime = (ms: number) => new Date(ms).toLocaleString('cs-CZ', { dateStyle: 'medium', timeStyle: 'short' })
+
+function Body({ metrics, akce, finance, auto, pending, dash, onDash, onOpenAkce }: Props) {
+  const [now] = useState(() => Date.now())
+  const refresh = refreshState(metrics.status, now)
   const scopes = useMemo(() => scopesOf(metrics), [metrics])
   const scope = scopes.find((s) => s.id === dash.scope) ?? scopes[0]
   const first = useMemo(() => metrics.months.reduce((a, r) => (r.m < a ? r.m : a), metrics.lastMonth), [metrics])
@@ -83,6 +89,18 @@ function Body({ metrics, akce, finance, pending, dash, onDash, onOpenAkce }: Pro
         </div>
       </header>
 
+      {metrics.status && (refresh === 'failed' || refresh === 'overdue') && (
+        <div role="status" className="rounded-xl px-4 py-3 text-sm text-ink" style={{ background: 'color-mix(in oklab, var(--warn) 12%, var(--surface))' }}>
+          <p className="flex items-start gap-2 font-semibold">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
+            {refresh === 'failed'
+              ? `Automatické obnovení dat se ${dateTime(metrics.status.checkedAt)} nepovedlo. Vidíš poslední dobrá data${metrics.asOf ? ` (k ${formatDate(metrics.asOf)})` : ''}.`
+              : `Data se mají obnovovat sama každé ráno, ale naposledy se to povedlo ${dateTime(metrics.status.checkedAt)}. Čísla můžou být starší, než čekáš.`}
+          </p>
+          {refresh === 'failed' && metrics.status.problems.map((p) => <p key={p} className="mt-1 pl-6 text-muted">{p}</p>)}
+        </div>
+      )}
+
       <MtdCard metrics={metrics} scope={scope} />
 
       <section aria-label={`Hlavní čísla za období ${periodLabel(month, dash.span)}`}>
@@ -99,7 +117,7 @@ function Body({ metrics, akce, finance, pending, dash, onDash, onOpenAkce }: Pro
       <TrendCard metrics={metrics} scope={scope} year={yearOfMonth(month)} metric={dash.metric} onMetric={(metric) => onDash({ metric })} />
       <ChannelsCard metrics={metrics} scope={scope} months={months} period={periodLabel(month, dash.span)} />
       <CostCard metrics={metrics} scope={scope} cmp={cmp} months={months} period={periodLabel(month, dash.span)} />
-      <CampaignsCard akce={akce} finance={finance} pending={pending} scope={scope} months={months} period={periodLabel(month, dash.span)} onOpen={onOpenAkce} />
+      <CampaignsCard akce={akce} finance={finance} auto={auto} pending={pending} scope={scope} months={months} period={periodLabel(month, dash.span)} onOpen={onOpenAkce} />
       <SourcesCard metrics={metrics} />
     </>
   )
@@ -342,11 +360,21 @@ function ChannelsCard({ metrics, scope, months, period }: { metrics: Metrics; sc
   const markets = useMemo(() => scope.markets.filter((mk) => available.includes(mk)), [scope, available])
   const all = useMemo(() => channelStats(metrics, markets, months, by), [metrics, markets, months, by])
   const groups = useMemo(() => channelStats(metrics, markets, months, 'group').map((g) => g.channel), [metrics, markets, months])
+  const gaps = useMemo(() => channelGaps(metrics, markets, months), [metrics, markets, months])
   if (markets.length === 0) {
     return (
       <Card label="Kanály">
         <SectionTitle>Kanály</SectionTitle>
         <p className="text-sm text-muted">Rozpad na kanály mají zdrojová data jen pro {available.join(' a ') || 'některé trhy'}. Vyber je nahoře ve výběru trhu.</p>
+      </Card>
+    )
+  }
+  if (gaps.length === months.length) {
+    const newest = metrics.channels.reduce((a, c) => (markets.includes(c.market) && c.m > a ? c.m : a), '')
+    return (
+      <Card label="Kanály">
+        <SectionTitle note={`${markets.join(' + ')} · ${period}`}>Kanály</SectionTitle>
+        <p className="text-sm text-muted">Za toto období zdrojová tabulka rozpad na kanály nemá{newest ? `, poslední je za ${monthName(newest)} ${yearOfMonth(newest)}` : ''}. Tržby a návštěvy celkem jsou nahoře v hlavních číslech.</p>
       </Card>
     )
   }
@@ -416,6 +444,7 @@ function ChannelsCard({ metrics, scope, months, period }: { metrics: Metrics; sc
         </table>
       </div>
       <Notes>
+        {gaps.length > 0 && <li className="text-warn">Rozpad na kanály chybí za: {gaps.map((m) => `${monthName(m)} ${yearOfMonth(m)}`).join(', ')}. Tabulka sčítá jen zbylé měsíce období, s hlavními čísly nahoře proto nesedí.</li>}
         <li>Náklady v této tabulce = útrata v reklamních systémech (Google Ads, Sklik, srovnávače). Newsletter, SMS, sociální sítě a affiliate tu náklady nemají, ty jsou níž v části Brand a Performance.</li>
         <li>Tržby kanálu = tržby e-shopu rozdělené podle podílu kanálu v GA4.</li>
       </Notes>
@@ -524,6 +553,7 @@ function CostCard({ metrics, scope, cmp, months, period }: { metrics: Metrics; s
 interface CampaignsProps {
   akce: Akce[]
   finance: Map<string, Finance>
+  auto: Map<string, AutoResults>
   pending: Set<string>
   scope: Scope
   months: string[]
@@ -531,7 +561,7 @@ interface CampaignsProps {
   onOpen: (id: string) => void
 }
 
-function CampaignsCard({ akce, finance, pending, scope, months, period, onOpen }: CampaignsProps) {
+function CampaignsCard({ akce, finance, auto, pending, scope, months, period, onOpen }: CampaignsProps) {
   const from = iso(yearOfMonth(months[0]), month0Of(months[0]), 1)
   const lastMonth = months[months.length - 1]
   const to = iso(yearOfMonth(lastMonth), month0Of(lastMonth), daysInMonth(yearOfMonth(lastMonth), month0Of(lastMonth)))
@@ -539,29 +569,35 @@ function CampaignsCard({ akce, finance, pending, scope, months, period, onOpen }
     .filter((a) => overlaps(a.dateFrom, a.dateTo, from, to))
     .filter((a) => scope.whole || a.domains.length === 0 || a.domains.some((d) => scope.markets.includes(d)))
     .sort((a, b) => b.dateFrom.localeCompare(a.dateFrom))
-  const filled = inPeriod.filter((a) => { const f = finance.get(a.id); return f !== undefined && !isEmptyFinance(f) })
+  // What people typed, and where they typed nothing, the daily numbers.
+  const shown = (id: string): Finance => withAuto(finance.get(id) ?? emptyFinance(), auto.get(id))
+  const filled = inPeriod.filter((a) => !isEmptyFinance(shown(a.id)))
   const waiting = inPeriod.filter((a) => pending.has(a.id) && !filled.includes(a))
+  const counted = filled.some((a) => autoFields(finance.get(a.id) ?? emptyFinance(), auto.get(a.id)).length > 0)
   return (
     <Card label="Kampaně">
       <SectionTitle note={`Kampaně z plánu, které běžely v období ${period}`}>Kampaně</SectionTitle>
       {filled.length === 0 ? (
         <p className="text-sm text-muted">
-          Žádná kampaň v tomto období zatím nemá vyplněné náklady ani výsledky. Doplňují se v detailu akce, v částech Náklady a Vyhodnocení.
+          Žádná kampaň v tomto období zatím nemá náklady ani výsledky. Náklady se doplňují v detailu akce. Tržby, objednávky a návštěvy se počítají samy tam, kde pro dny kampaně existují denní data.
         </p>
       ) : (
         <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
           {filled.map((a) => {
-            const f = finance.get(a.id) as Finance
+            const f = shown(a.id)
             const k = kpis(f)
             const costs = costTotals(f.costs)
-            const previous = lastYearOf(a, akce)
+            // The plan and last year's same days belong to the daily revenue. A typed revenue is compared with the one typed for last year's campaign.
+            const daily = autoFields(finance.get(a.id) ?? emptyFinance(), auto.get(a.id)).includes('revenue') ? auto.get(a.id) : undefined
+            const previous = daily ? undefined : lastYearOf(a, akce)
             const before = previous ? finance.get(previous.id)?.results.revenue ?? null : null
             const facts: [string, string][] = [
               ['Náklady', formatShortMoney(costs.total || null)],
-              ['Tržby', formatShortMoney(f.results.revenue)],
+              [daily && daily.through < daily.to ? `Tržby do ${formatDate(daily.through, false)}` : 'Tržby', formatShortMoney(f.results.revenue)],
               ['PNO', formatPercent(k.pno, 1)],
               ['Cena za návštěvu', formatMoney(k.costPerSession)],
               ['Cena za zhlédnutí', formatMoney(k.costPerView)],
+              ['Plnění plánu', formatPercent(daily?.plan ? daily.revenue / daily.plan : null, 0)],
             ]
             return (
               <li key={a.id}>
@@ -593,6 +629,12 @@ function CampaignsCard({ akce, finance, pending, scope, months, period, onOpen }
                         <span className="block text-sm"><Delta diff={change(f.results.revenue, before)} /></span>
                       </span>
                     )}
+                    {daily && daily.lastYear !== null && (
+                      <span>
+                        <span className="block text-[11px] text-muted">Stejné dny loni</span>
+                        <span className="block text-sm"><Delta diff={change(daily.revenue, daily.lastYear)} /></span>
+                      </span>
+                    )}
                   </span>
                 </button>
               </li>
@@ -601,6 +643,7 @@ function CampaignsCard({ akce, finance, pending, scope, months, period, onOpen }
         </ul>
       )}
       <Notes>
+        {counted && <li>Kde výsledky nikdo nevyplnil ručně, jsou tržby, objednávky a návštěvy z denních dat: celý e-shop v zemích kampaně za její dny, ne jen prodeje přes kampaň.</li>}
         {waiting.length > 0 && <li>Čeká na vyhodnocení bez vyplněných čísel: {waiting.map((a) => a.name).join(', ')}.</li>}
         {inPeriod.length > filled.length && <li>Kampaní v období celkem {inPeriod.length}, s náklady nebo výsledky {filled.length}.</li>}
       </Notes>
@@ -619,10 +662,14 @@ function SourcesCard({ metrics }: { metrics: Metrics }) {
           <h3 className="mb-1.5 text-xs font-bold tracking-wide text-muted uppercase">Zdroje</h3>
           <ul className="space-y-2">
             {metrics.sources.map((s) => (
-              <li key={s.name}><strong className="text-ink">{s.name}</strong> ({s.range})<br />{s.what}</li>
+              <li key={s.name}><strong className="text-ink">{s.name}</strong> ({s.range})<br />{s.what}{s.updated && <><br /><span className="text-xs">Tabulka naposledy změněná {formatDate(s.updated)}.</span></>}</li>
             ))}
           </ul>
-          {metrics.updatedAt !== null && <p className="mt-2 text-xs">Naposledy nahráno {new Date(metrics.updatedAt).toLocaleString('cs-CZ', { dateStyle: 'medium', timeStyle: 'short' })}.</p>}
+          <p className="mt-2 text-xs">
+            {metrics.status
+              ? <>Data se obnovují sama každé ráno ze zdrojových tabulek. Poslední kontrola {dateTime(metrics.status.checkedAt)}{metrics.updatedAt !== null && <>, čísla se naposledy změnila {dateTime(metrics.updatedAt)}</>}.</>
+              : metrics.updatedAt !== null && <>Naposledy nahráno {dateTime(metrics.updatedAt)}.</>}
+          </p>
         </div>
         <div>
           <h3 className="mb-1.5 text-xs font-bold tracking-wide text-muted uppercase">Jak se počítá</h3>
@@ -632,6 +679,7 @@ function SourcesCard({ metrics }: { metrics: Metrics }) {
             <li><strong className="text-ink">Cena za návštěvu</strong>: Performance náklady děleno návštěvami (GA4 se souhlasem).</li>
             <li><strong className="text-ink">Meziročně</strong>: stejné období loni, jen za trhy, které mají data v obou obdobích.</li>
             <li><strong className="text-ink">Zhlédnutí a dosah</strong>: zdrojové tabulky je neobsahují. Cena za zhlédnutí se počítá u kampaní z čísel vyplněných ve vyhodnocení.</li>
+            <li><strong className="text-ink">Kampaně</strong>: tržby, objednávky a návštěvy za dny kampaně v jejích zemích se počítají samy z denních dat. Jakmile je někdo zapíše do vyhodnocení ručně, počítá se jen s ručními čísly.</li>
           </ul>
         </div>
       </div>
