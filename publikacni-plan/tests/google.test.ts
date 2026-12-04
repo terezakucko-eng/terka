@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { dropSheetsToken, setSheetsToken, sheetsToken } from '../src/google/sheetsAuth'
+import type { UserCredential } from 'firebase/auth'
+import { clearSheetsRedirectProblem, dropSheetsToken, finishSheetsRedirect, setSheetsToken, sheetsRedirectProblem, sheetsToken } from '../src/google/sheetsAuth'
 import { restSheets, SheetsError } from '../src/google/sheetsRest'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 afterEach(() => {
   dropSheetsToken()
+  clearSheetsRedirectProblem()
+  vi.unstubAllGlobals()
   vi.useRealTimers()
 })
 
@@ -79,5 +82,74 @@ describe('Sheets REST client', () => {
     const busy = restSheets('S', () => 't', (async () => { writes++; return json({ error: { message: 'busy' } }, 429) }) as unknown as typeof fetch)
     await expect(busy.update('A1', [['x']])).rejects.toBeInstanceOf(SheetsError)
     expect(writes).toBe(1)
+  })
+})
+
+describe('Coming back from Google on a phone', () => {
+  const KEY = 'publikacni-plan:sheets-redirect'
+  const fakeStorage = () => {
+    const m = new Map<string, string>()
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }
+  }
+  // what Firebase hands back after a redirect: the Google access token sits in the token response
+  const granted = (token: string | undefined) => ({ _tokenResponse: { oauthAccessToken: token, providerId: 'google.com' } }) as unknown as UserCredential
+
+  it('stores the token when the page had left for the Sheets permission', () => {
+    const session = fakeStorage()
+    vi.stubGlobal('sessionStorage', session)
+    vi.stubGlobal('localStorage', fakeStorage())
+    session.setItem(KEY, String(Date.now()))
+    finishSheetsRedirect(granted('tok-123'))
+    expect(sheetsToken()).toBe('tok-123')
+    expect(sheetsRedirectProblem()).toBeNull()
+    // the mark is used up: a later ordinary sign-in redirect does not replace the token
+    finishSheetsRedirect(granted('other'))
+    expect(sheetsToken()).toBe('tok-123')
+  })
+
+  it('still recognises the answer when the phone kept only one of the two storages', () => {
+    const local = fakeStorage()
+    vi.stubGlobal('sessionStorage', fakeStorage())
+    vi.stubGlobal('localStorage', local)
+    local.setItem(KEY, String(Date.now()))
+    finishSheetsRedirect(granted('tok-local'))
+    expect(sheetsToken()).toBe('tok-local')
+  })
+
+  it('ignores an ordinary sign-in redirect and a mark that is too old', () => {
+    const session = fakeStorage()
+    vi.stubGlobal('sessionStorage', session)
+    vi.stubGlobal('localStorage', fakeStorage())
+    finishSheetsRedirect(granted('plain-sign-in'))
+    expect(sheetsToken()).toBeNull()
+    session.setItem(KEY, String(Date.now() - 20 * 60_000))
+    finishSheetsRedirect(granted('late'))
+    expect(sheetsToken()).toBeNull()
+    expect(sheetsRedirectProblem()).toBeNull()
+  })
+
+  it('says why when Google came back without the permission', () => {
+    const session = fakeStorage()
+    vi.stubGlobal('sessionStorage', session)
+    vi.stubGlobal('localStorage', fakeStorage())
+    session.setItem(KEY, String(Date.now()))
+    finishSheetsRedirect(granted(undefined))
+    expect(sheetsToken()).toBeNull()
+    expect(sheetsRedirectProblem()).toContain('Google nevydal přístup')
+    clearSheetsRedirectProblem()
+    expect(sheetsRedirectProblem()).toBeNull()
+  })
+
+  it('explains an error from Google, with a general sentence when there is nothing more specific to say', () => {
+    const session = fakeStorage()
+    vi.stubGlobal('sessionStorage', session)
+    vi.stubGlobal('localStorage', fakeStorage())
+    session.setItem(KEY, String(Date.now()))
+    finishSheetsRedirect(null, { code: 'auth/access-denied' })
+    expect(sheetsRedirectProblem()).toContain('nepovolil')
+    clearSheetsRedirectProblem()
+    session.setItem(KEY, String(Date.now()))
+    finishSheetsRedirect(null, { code: 'auth/cancelled-popup-request' })
+    expect(sheetsRedirectProblem()).toContain('nedokončilo')
   })
 })
