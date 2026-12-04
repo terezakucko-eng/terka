@@ -19,6 +19,7 @@ import fixtures as fx  # noqa: E402
 import refresh  # noqa: E402
 
 ROBOT = 'robot@demo.iam.gserviceaccount.com'
+CZ, SK = 'Růžový Slon CZ', 'Růžový Slon SK'
 IDS = {'avengers': 'A' * 44, 'finplan': 'F' * 44, 'drivers': 'D' * 44, 'data': 'P' * 44}
 TITLES = {'avengers': 'Tajná denní tabulka', 'finplan': 'Tajný plán', 'drivers': 'Tajný model', 'data': 'Tajný export'}
 
@@ -39,6 +40,10 @@ class Google:
     def __init__(self, files=None):
         self.files = files or {}          # file id -> path of an xlsx
         self.docs = {}                    # document id -> {'json', 'updatedAt'}
+        self.plan = []                    # items of the plan: (id, type, first day, last day, domains)
+        self.plan_status = 200
+        self.plan_requests = []           # the query of every request for the plan
+        self.written = []                 # full name of every document written
         self.drive_status = {}            # file id -> status to answer with
         self.export_link_works = True
         self.calls = []
@@ -60,17 +65,37 @@ class Google:
         return Response(content=Path(self.files[file_id]).read_bytes())
 
     def firestore(self, method, url, kw):
+        if url.endswith('/plan_akce'):
+            return self.plan_page(kw.get('params', []))
         if method == 'GET':
             return Response(body={'documents': [
                 {'name': f'projects/demo/databases/(default)/documents/plan_metrics/{name}', 'fields': {'json': {'stringValue': d['json']}, 'updatedAt': {'integerValue': str(d['updatedAt'])}}}
                 for name, d in self.docs.items()]})
         for w in kw['json']['writes']:
+            self.written.append(w['update']['name'])
             fields = w['update']['fields']
             self.docs[w['update']['name'].rsplit('/', 1)[1]] = {'json': fields['json']['stringValue'], 'updatedAt': int(fields['updatedAt']['integerValue'])}
         return Response(body={})
 
+    def plan_page(self, params, size=2):
+        """The plan two items at a time, each with a name the job has no business reading."""
+        self.plan_requests.append(params)
+        if self.plan_status != 200:
+            return Response(self.plan_status, {'error': {'status': 'UNAVAILABLE'}})
+        start = int(dict(params).get('pageToken', 0))
+        text = lambda v: {'stringValue': v}   # noqa: E731
+        docs = [{'name': f'projects/demo/databases/(default)/documents/plan_akce/{key}',
+                 'fields': {'name': text(f'Tajná kampaň {key}'), 'type': text(kind), 'dateFrom': text(first), 'dateTo': text(last),
+                            'domains': {'arrayValue': {'values': [text(d) for d in domains]} if domains else {}}}}
+                for key, kind, first, last, domains in self.plan[start:start + size]]
+        more = {'nextPageToken': str(start + size)} if start + size < len(self.plan) else {}
+        return Response(body={'documents': docs, **more} if docs else {})
+
     def status(self):
         return json.loads(self.docs['status']['json'])
+
+    def campaigns(self):
+        return json.loads(self.docs['campaigns']['json'])
 
 
 def arguments(**over):
@@ -213,6 +238,86 @@ class Job(unittest.TestCase):
         self.assertNotIn('123456', log)
         self.assertIn('unexpected ValueError', log)
         self.assertFalse(self.google.status()['ok'])
+
+    # ---------- campaigns of the plan ----------
+
+    PLAN = [
+        ('bf', 'Hlavní kampaň', '2026-11-16', '2026-11-30', [CZ, SK]),
+        ('advent', 'Hlavní kampaň', '2026-11-25', '2026-12-24', [CZ, SK]),
+        ('den', 'Významný den', '2026-11-17', '2026-11-17', []),
+        ('jaro', 'Sekundární kampaň', '2026-03-01', '2026-03-10', [CZ]),
+        ('loni', 'Hlavní kampaň', '2025-11-17', '2025-11-30', [CZ, SK]),
+    ]
+
+    def test_campaigns_are_counted_and_stored_next_to_the_data(self):
+        self.google.plan = list(self.PLAN)
+        code, log = self.run_job()
+        self.assertEqual(code, 0, log)
+        stored = self.google.campaigns()
+        self.assertEqual(sorted(stored), ['advent', 'bf', 'loni'])                              # no significant day, nothing before the daily data
+        days = [dt.date(2026, 11, d) for d in range(16, 31)]
+        self.assertEqual(stored['bf']['revenue'], sum(fx.day_revenue(code, d) for code in ('RS CZ', 'RS SK') for d in days))
+        self.assertEqual((stored['advent']['through'], stored['advent']['to']), ('2026-12-01', '2026-12-24'))   # still running: up to the newest settled day
+        self.assertIn('campaigns: 4 in the plan, 3 counted from the daily numbers, 0 kept from earlier runs', log)
+        self.assertEqual(len(self.google.plan_requests), 3)                                     # five items, two at a time
+        asked = [value for key, value in self.google.plan_requests[0] if key == 'mask.fieldPaths']
+        self.assertEqual(sorted(asked), ['dateFrom', 'dateTo', 'domains', 'type'])              # never the names or notes
+        self.assertFalse(any(method != 'GET' and 'plan_akce' in url for method, url in self.google.calls))
+        self.assertFalse(any('plan_akce' in w or 'plan_finance' in w for w in self.google.written))
+
+    def test_campaign_numbers_stay_out_of_the_public_log(self):
+        self.google.plan = list(self.PLAN)
+        _, log = self.run_job()
+        for secret in ('Tajná kampaň', 'advent', 'loni', str(self.google.campaigns()['bf']['revenue'])):
+            self.assertNotIn(secret, log)
+
+    def test_a_new_campaign_is_stored_without_touching_the_data(self):
+        self.google.plan = list(self.PLAN)
+        self.run_job()
+        first = copy.deepcopy(self.google.docs)
+        self.clock += 3600
+        code, log = self.run_job()
+        self.assertEqual((code, self.google.docs['campaigns']), (0, first['campaigns']), log)
+        self.assertIn('nothing new', log)
+        self.google.plan.append(('mikulas', 'Sekundární kampaň', '2026-11-28', '2026-12-01', [SK]))
+        self.clock += 3600
+        code, log = self.run_job()
+        self.assertEqual(code, 0, log)
+        self.assertIn('changed parts: campaigns', log)
+        self.assertIn('mikulas', self.google.campaigns())
+        self.assertEqual(self.google.docs['days'], first['days'])                               # the data keep the time they last changed
+        self.assertEqual(self.google.docs['campaigns']['updatedAt'], first['status']['updatedAt'] + 7_200_000)
+
+    def test_campaigns_out_of_reach_keep_their_numbers(self):
+        self.google.plan = list(self.PLAN)
+        kept = {'from': '2026-03-01', 'to': '2026-03-10', 'through': '2026-03-10', 'markets': [CZ], 'missing': [], 'revenue': 5, 'orders': 1, 'sessions': 9, 'plan': 4, 'lastYear': 3}
+        stale = {**kept, 'from': '2026-03-02'}
+        self.google.docs['campaigns'] = {'json': json.dumps({'jaro': kept, 'bf': stale, 'smazana': kept}), 'updatedAt': 1}
+        code, log = self.run_job()
+        self.assertEqual(code, 0, log)
+        stored = self.google.campaigns()
+        self.assertEqual(stored['jaro'], kept)                                                  # the daily data no longer reach March
+        self.assertEqual(stored['bf']['from'], '2026-11-16')                                    # counted again for the dates it has now
+        self.assertNotIn('smazana', stored)                                                     # gone from the plan
+        self.assertIn('1 kept from earlier runs', log)
+
+    def test_plan_that_cannot_be_read_does_not_stop_the_data(self):
+        self.google.plan, self.google.plan_status = list(self.PLAN), 503
+        self.google.docs['campaigns'] = {'json': '{"x":1}', 'updatedAt': 1}
+        code, log = self.run_job()
+        self.assertEqual(code, 0, log)
+        self.assertTrue(self.google.status()['ok'])
+        self.assertIn('meta', self.google.docs)
+        self.assertEqual(self.google.docs['campaigns'], {'json': '{"x":1}', 'updatedAt': 1})
+        self.assertIn('::warning::Firestore: reading plan_akce failed (503)', log)
+
+    def test_failed_run_leaves_the_campaigns_alone(self):
+        self.google.plan = list(self.PLAN)
+        self.run_job()
+        first = copy.deepcopy(self.google.docs['campaigns'])
+        self.google.plan.append(('mikulas', 'Sekundární kampaň', '2026-11-28', '2026-12-01', [SK]))
+        code, _ = self.run_job(files=self.local(self.broken))
+        self.assertEqual((code, self.google.docs['campaigns']), (1, first))
 
     def test_local_files_without_store(self):
         target = Path(self.tmp.name, 'out.json')

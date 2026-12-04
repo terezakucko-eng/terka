@@ -13,12 +13,12 @@ import { Logo, Sidebar } from './components/Sidebar'
 import { Button, cx, inputClass, Segmented, Spinner, toggle, useToast } from './components/ui'
 import { type TimelineItem, YearTimeline } from './components/YearTimeline'
 import { isDemo } from './config'
-import { movePublikace, resetDemo, useAkce, useAuth, useFinance, useFinanceAccess, useLists, useMetrics, usePublikace, useTemplates } from './data/store'
+import { movePublikace, resetDemo, useAkce, useAuth, useAutoResults, useFinance, useFinanceAccess, useLists, useMetrics, usePublikace, useTemplates } from './data/store'
 import { hue } from './lib/colors'
 import { download, toCsv } from './lib/csv'
 import { addDays, daysInMonth, formatDate, formatRange, iso, monthOf, monthTitle, todayISO, yearOf, type ISODate } from './lib/dates'
 import { isFiltered, matchAkce, matchPublikace } from './lib/filters'
-import { canSeeFinance, costTotals, emptyFinance, type Finance, kpis, pendingEvaluations } from './lib/finance'
+import { autoResultsFor, canSeeFinance, costTotals, emptyFinance, type Finance, financeWithAuto, kpis, pendingEvaluations } from './lib/finance'
 import { HELP } from './lib/help'
 import { domainSummary, storeSummary } from './lib/format'
 import { type Akce, brandsOf, emptyLinks, type Lists, type Person, type Publikace, SIGNIFICANT_DAY, splitDomain, STATUS, statusOf, uniq } from './lib/model'
@@ -65,6 +65,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
   const money = access !== null && canSeeFinance(access, person.email)
   const financeLive = useFinance(money)
   const finance = financeLive.data ?? NO_FINANCE
+  const counted = useAutoResults(money)
   const metricsLive = useMetrics(money && view === 'dashboard')
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -87,6 +88,10 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
   const error = pubs.error || akceLive.error
   const pending = useMemo(() => (money && financeLive.data ? pendingEvaluations(allAkce, financeLive.data, today) : []), [money, financeLive.data, allAkce, today])
   const pendingIds = useMemo(() => new Set(pending.map((a) => a.id)), [pending])
+  // Results counted from the daily numbers, for the campaigns that still have the dates they were counted for;
+  // lists and the export show them wherever nobody typed a result.
+  const auto = useMemo(() => autoResultsFor(allAkce, counted), [allAkce, counted])
+  const shownFinance = useMemo(() => financeWithAuto(finance, auto), [finance, auto])
 
   const periodFrom = view === 'kalendar' ? iso(year, month0, 1) : iso(year, 0, 1)
   const periodTo = view === 'kalendar' ? iso(year, month0, daysInMonth(year, month0)) : iso(year, 11, 31)
@@ -257,7 +262,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                 {view === 'seznam' && (
                   <>
                     <Segmented label="Co zobrazit" value={mode} onChange={(m) => update({ mode: m })} options={[['akce', 'Roční plán'], ['publikace', 'Publikace'], ['vse', 'Vše']]} hints={HELP} />
-                    <Button variant="ghost" onClick={() => (isDemo ? toast('V ukázce se soubory nestahují, v ostré verzi ano.') : exportCsv(listRows(mode, fa, fp), year, akceById, lists, today, money ? finance : undefined))}>
+                    <Button variant="ghost" onClick={() => (isDemo ? toast('V ukázce se soubory nestahují, v ostré verzi ano.') : exportCsv(listRows(mode, fa, fp), year, akceById, lists, today, money ? shownFinance : undefined))}>
                       <Download className="size-4" /> Excel
                     </Button>
                   </>
@@ -297,6 +302,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                   metrics={metricsLive.data}
                   akce={allAkce}
                   finance={finance}
+                  auto={auto}
                   pending={pendingIds}
                   dash={state.dash}
                   onDash={(patch) => update({ dash: { ...state.dash, ...patch } })}
@@ -357,7 +363,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                 />
               )}
               {view === 'seznam' && (
-                <ListView year={year} today={today} rows={listRows(mode, fa, fp)} akceById={akceById} allDomains={lists.domains} allStores={lists.stores} finance={money ? finance : undefined} pending={pendingIds} onOpen={open} />
+                <ListView year={year} today={today} rows={listRows(mode, fa, fp)} akceById={akceById} allDomains={lists.domains} allStores={lists.stores} finance={money ? shownFinance : undefined} pending={pendingIds} onOpen={open} />
               )}
             </>
           )}
@@ -388,6 +394,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
           person={person}
           today={today}
           finance={money ? finance.get(dialog.draft.id ?? '') ?? emptyFinance() : undefined}
+          auto={money ? counted.get(dialog.draft.id ?? '') : undefined}
           onClose={closeDialog}
           onOpenPublikace={openPublikace}
           onAddPublikace={(akceId, a) => newPublikace(a.dateFrom, { dateTo: a.dateTo, domains: a.domains, stores: a.stores, akceId })}

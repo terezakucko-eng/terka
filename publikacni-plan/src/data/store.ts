@@ -5,7 +5,7 @@ import {
 } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { allowedDomains, authOnOwnAddress, isAllowedEmail, useEmulators } from '../config'
-import { cleanFinance, type Finance, type FinanceAccess, NO_ACCESS, normalizeAccess, normalizeFinance } from '../lib/finance'
+import { type AutoResults, cleanFinance, type Finance, type FinanceAccess, NO_ACCESS, normalizeAccess, normalizeAutoResults, normalizeFinance } from '../lib/finance'
 import { type Metrics, normalizeMetrics } from '../lib/metrics'
 import { type Akce, type AkceInput, DEFAULT_LISTS, DEFAULT_TEMPLATES, type Lists, type Person, type Publikace, type PublikaceInput, type Template, emptyLinks } from '../lib/model'
 import { normalizeTemplates } from '../lib/templates'
@@ -145,7 +145,6 @@ export function useFinanceAccess(enabled: boolean): FinanceAccess | null {
   return live.data ?? (live.error ? NO_ACCESS : null)
 }
 
-/** Costs and results of plan items by the item's id; only for people with finance access. */
 /** Dashboard numbers: each document of plan_metrics keeps one part of the dataset as JSON text; `status` is how the last automatic refresh went. null = still loading. */
 export function useMetrics(enabled: boolean): Live<Metrics> {
   return useLive<Metrics>((ok, fail) => {
@@ -170,6 +169,28 @@ export function useMetrics(enabled: boolean): Live<Metrics> {
   }, [enabled])
 }
 
+const NO_AUTO = new Map<string, AutoResults>()
+
+/**
+ * What the daily numbers say about campaigns, by campaign id. The automatic refresh keeps it in
+ * plan_metrics/campaigns; until it has run, or when the document cannot be read, there are none.
+ */
+export function useAutoResults(enabled: boolean): Map<string, AutoResults> {
+  const live = useLive<Map<string, AutoResults>>((ok, fail) => {
+    if (!enabled) return () => {}
+    return onSnapshot(doc(db, COL.metrics, 'campaigns'), (s) => {
+      const json: unknown = s.data()?.json
+      try {
+        ok(normalizeAutoResults(JSON.parse(typeof json === 'string' ? json : 'null')))
+      } catch {
+        ok(NO_AUTO)
+      }
+    }, fail)
+  }, [enabled])
+  return live.data ?? NO_AUTO
+}
+
+/** Costs and results of plan items by the item's id; only for people with finance access. */
 export function useFinance(enabled: boolean): Live<Map<string, Finance>> {
   return useLive<Map<string, Finance>>((ok, fail) => {
     if (!enabled) return () => {}

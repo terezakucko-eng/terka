@@ -58,7 +58,8 @@ odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publika
   neexistuje, nevidí peníze nikdo, první verzi je potřeba založit ručně) a `plan_metrics`.
 - Data dashboardu (`plan_metrics`) appka jen čte, nepočítá je ani neupravuje. Pět dokumentů `meta`,
   `months`, `channels`, `costs` a `days` (každý s polem `json` jako text a s `updatedAt`) nese data,
-  šestý `status` říká, jak dopadlo poslední automatické obnovení. Tvar dat popisuje
+  šestý `status` říká, jak dopadlo poslední automatické obnovení a sedmý `campaigns` nese výsledky
+  kampaní spočítané z denních dat (`AutoResults` v `src/lib/finance.ts`). Tvar dat popisuje
   `src/lib/metrics.ts` (`Metrics`). Číst je smí lidé s přístupem k penězům, zapisovat jen správci.
   Každé ráno je obnovuje úloha ze `scripts/dashboard` (viz *Automatické obnovení dat dashboardu*).
   Repozitář je veřejný: zdrojové tabulky, odkazy na ně ani čísla z nich do něj nepatří.
@@ -100,8 +101,9 @@ Když se má přihlašovat i jiná doména (např. `kondomshop.cz`), přidej ji 
 
 Úloha `.github/workflows/dashboard-publikacni-plan.yml` třikrát denně (7:23, 10:23 a 14:23 zimního
 času, v létě o hodinu později) stáhne čtyři zdrojové tabulky, spočítá z nich data dashboardu a uloží
-je do `plan_metrics`. Když se nic nezměnilo, uloží jen čas kontroly. Jde pustit i ručně: GitHub →
-Actions → *publikacni-plan dashboard data* → Run workflow.
+je do `plan_metrics`. Při tom spočítá i výsledky kampaní z plánu (viz *Kampaně z denních dat*).
+Když se nic nezměnilo, uloží jen čas kontroly. Jde pustit i ručně: GitHub → Actions →
+*publikacni-plan dashboard data* → Run workflow.
 
 ### Nastavení (jednou, na počítači)
 
@@ -146,6 +148,29 @@ Hosting Admin* a *Firebase Rules Admin*.
 Nový měsíc ani nový rok nepotřebují zásah: listy `RRRR_MM Přehled trhů`, `RRRR_MM Křivky targetu`
 a `Náklady_MKT_<rok>` si úloha najde podle názvu. Kopie se slovem ZÁLOHA přeskočí.
 
+### Kampaně z denních dat
+
+Úloha si z plánu přečte kampaně (jen typ, data a domény; názvy ani poznámky ne) a ke každé, pro
+jejíž všechny dny má denní čísla, spočítá za její domény:
+
+- **tržby** bez DPH, **objednávky** a **návštěvy** za dny kampaně,
+- **plán tržeb** na ty dny a **tržby stejných dnů v týdnu před rokem** (o 364 dní dřív).
+
+Je to celý e-shop v zemích kampaně za dobu, kdy běžela, ne jen prodeje přes kampaň. U běžící
+kampaně se počítá do posledního dne, který je aspoň dva dny starý. Dny před začátkem denního logu
+mají jen tržby (z listu loňských dnů), bez objednávek a návštěv. Doména bez denních dat (Flagranti)
+se vynechá a appka to u čísel napíše. Když kampani chybí jediný den, nespočítá se nic.
+
+Výsledek se ukládá do `plan_metrics/campaigns`, odděleně od plánu. **Do plánu ani do ručně
+vyplněných nákladů a výsledků (`plan_akce`, `plan_finance`) úloha nikdy nezapisuje.** Appka čísla
+ukáže v detailu kampaně, v seznamu, v exportu a na dashboardu, dokud ve vyhodnocení nikdo nevyplní
+tržby, objednávky nebo návštěvy ručně. Od té chvíle se počítá jen s ručními čísly (aby se ručně
+zadané tržby nedělily objednávkami celého e-shopu) a denní čísla zůstanou u polí pro srovnání.
+
+Čísla kampaně zůstanou uložená, i když její dny z denního přehledu časem zmizí. Když se v plánu
+změní data nebo domény kampaně, stará čísla přestanou platit a při dalším běhu se spočítají znovu,
+pokud na ty dny denní data ještě dosáhnou. Smazaná kampaň o svá čísla přijde.
+
 ### Kdy úloha nic nepřepíše
 
 Tabulky jsou cizí pracovní soubory, proto úloha všechno hledá podle popisků a při pochybnosti
@@ -165,8 +190,8 @@ repozitáři po 60 dnech bez změny v repozitáři sám vypne, zapnout jdou zpá
 Rozpočtový model má v listu *Legend* větu, do kterého měsíce je historie skutečnost. Kdyby zmizela,
 jde měsíc napsat do `DASHBOARD_SOURCES` jako další řádek `historyThrough=2026-10`.
 
-Záznam běhu je veřejný jako celý repozitář. Úloha do něj píše jen data a počty řádků, nikdy čísla
-z tabulek, názvy souborů ani odkazy.
+Záznam běhu je veřejný jako celý repozitář. Úloha do něj píše jen data a počty řádků a kampaní,
+nikdy čísla z tabulek, názvy souborů, kampaní ani odkazy.
 
 ### Spuštění u sebe
 

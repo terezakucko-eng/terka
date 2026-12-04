@@ -458,7 +458,11 @@ def cz_month(m: str) -> str:
 
 
 def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: dict[str, str] | None = None, history_through: str | None = None):
-    """Returns (dataset, report). `paths` has one xlsx per source key; `names` and `updated` describe the files for the sources card."""
+    """Returns (dataset, report, known days). `paths` has one xlsx per source key; `names` and `updated` describe the files for the sources card.
+
+    The known days are everything the daily source says, also outside the months the dashboard shows day by day:
+    {(day, market): {'revenue', 'plan', 'sessions', 'orders'}}. Campaign results are counted from them.
+    """
     names, updated = names or {}, updated or {}
     notes: list[str] = []
 
@@ -591,6 +595,14 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
         s, o = (visits.get(key), orders.get(key)) if revenue is not None else (None, None)   # like the revenue: settled days only
         days.append({'d': d, 'market': market, 'revenue': r0(revenue), 'plan': r0(plan), 'lastYear': r0(ly), 'sessions': r0(s), 'orders': r0(o)})
 
+    # every day the daily source knows: invoiced revenue from the sheet of last year's days, after it from the log
+    known = {}
+    for key in set(settled) | set(last_year) | set(plans):
+        revenue, logged_plan = settled.get(key, (None, None))
+        counted = revenue is not None                                                              # visits and orders: settled days only
+        known[key] = {'revenue': last_year.get(key, revenue), 'plan': plans.get(key, logged_plan),
+                      'sessions': visits.get(key) if counted else None, 'orders': orders.get(key) if counted else None}
+
     costs, cost_years = read_costs(load(paths['finplan']))
 
     def source(key: str, what: str, rng: str) -> dict:
@@ -622,4 +634,4 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
         'dailyMonths': sorted(daily_months), 'costYears': cost_years, 'powerBiThrough': pbi[-1] if pbi else '',
         'sourceMismatches': mismatches,
     }
-    return dataset, report
+    return dataset, report, known

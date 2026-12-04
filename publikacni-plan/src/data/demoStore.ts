@@ -6,7 +6,7 @@
 import type { User } from 'firebase/auth'
 import { useMemo, useSyncExternalStore } from 'react'
 import { significantDayId, significantDays } from '../lib/holidays'
-import { cleanFinance, type Finance, type FinanceAccess } from '../lib/finance'
+import { type AutoResults, cleanFinance, type Finance, type FinanceAccess, normalizeAutoResults } from '../lib/finance'
 import { emptyMetrics, type Metrics, normalizeMetrics } from '../lib/metrics'
 import { type Migrated, migrateCampaign, migrateYearly, type OldCampaign, type OldYearDoc } from '../lib/migrate'
 import { type Akce, type AkceInput, DEFAULT_LISTS, DEFAULT_TEMPLATES, type Lists, type Person, type Publikace, type PublikaceInput, type Template } from '../lib/model'
@@ -150,21 +150,33 @@ export function useFinanceAccess(enabled: boolean): FinanceAccess | null {
   return enabled ? access : null
 }
 
-let demoMetrics: Metrics | null = null
-/** Dashboard numbers embedded in the preview page (#demo-metrics); without them the dashboard shows its empty state. */
-function readMetrics(): Metrics {
-  if (demoMetrics) return demoMetrics
-  try {
-    const raw = typeof document === 'undefined' ? null : document.getElementById('demo-metrics')?.textContent
-    demoMetrics = raw ? normalizeMetrics(JSON.parse(raw)) : emptyMetrics()
-  } catch {
-    demoMetrics = emptyMetrics()
-  }
-  return demoMetrics
+interface DemoNumbers {
+  metrics: Metrics
+  auto: Map<string, AutoResults>
 }
 
+let demoNumbers: DemoNumbers | null = null
+/** Dashboard numbers embedded in the preview page (#demo-metrics); without them the dashboard shows its empty state. */
+function readNumbers(): DemoNumbers {
+  if (demoNumbers) return demoNumbers
+  try {
+    const text = typeof document === 'undefined' ? null : document.getElementById('demo-metrics')?.textContent
+    const raw: unknown = text ? JSON.parse(text) : null
+    demoNumbers = { metrics: raw ? normalizeMetrics(raw) : emptyMetrics(), auto: normalizeAutoResults((raw as { campaigns?: unknown } | null)?.campaigns) }
+  } catch {
+    demoNumbers = { metrics: emptyMetrics(), auto: new Map() }
+  }
+  return demoNumbers
+}
+
+const NO_AUTO = new Map<string, AutoResults>()
+
 export function useMetrics(enabled: boolean): Live<Metrics> {
-  return useMemo(() => ({ data: enabled ? readMetrics() : null, error: null }), [enabled])
+  return useMemo(() => ({ data: enabled ? readNumbers().metrics : null, error: null }), [enabled])
+}
+
+export function useAutoResults(enabled: boolean): Map<string, AutoResults> {
+  return enabled ? readNumbers().auto : NO_AUTO
 }
 
 export function useFinance(enabled: boolean): Live<Map<string, Finance>> {

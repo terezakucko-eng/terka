@@ -19,7 +19,7 @@ class Checks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with tempfile.TemporaryDirectory() as tmp:
-            cls.data, _ = extract.build(fx.make(tmp))
+            cls.data, _, _ = extract.build(fx.make(tmp))
 
     def changed(self, edit):
         new = copy.deepcopy(self.data)

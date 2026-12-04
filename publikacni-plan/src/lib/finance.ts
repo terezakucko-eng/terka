@@ -1,4 +1,5 @@
-import { addDays, type ISODate } from './dates'
+import { addDays, formatRange, type ISODate } from './dates'
+import { domainSummary } from './format'
 import { type Akce, type Person, type Publikace, SIGNIFICANT_DAY } from './model'
 
 /** Every cost says what it pays for: building the brand, or bringing visits and orders right now. */
@@ -256,6 +257,118 @@ export function lastYearOf(akce: Akce, all: Akce[]): Akce | undefined {
   const year = Number(akce.dateTo.slice(0, 4)) - 1
   if (!key) return undefined
   return all.find((a) => a.id !== akce.id && isCampaign(a) && Number(a.dateTo.slice(0, 4)) === year && campaignKey(a.name) === key)
+}
+
+// ---------- čísla z denních dat ----------
+
+/**
+ * What the daily numbers say about a campaign: the whole e-shop in the campaign's markets over its days,
+ * not what the campaign alone brought. The automatic refresh counts it (document plan_metrics/campaigns);
+ * the app shows it until somebody types a result of their own. What people typed is never replaced.
+ */
+export interface AutoResults {
+  /** The dates the campaign had when it was counted. */
+  from: ISODate
+  to: ISODate
+  /** Last day counted; earlier than `to` while the campaign still runs. */
+  through: ISODate
+  markets: string[]
+  /** Domains of the campaign that the daily numbers do not cover. */
+  missing: string[]
+  revenue: number
+  orders: number | null
+  sessions: number | null
+  /** Revenue plan of the same days. */
+  plan: number | null
+  /** Revenue of the same weekdays a year earlier. */
+  lastYear: number | null
+}
+
+const day = (v: unknown): ISODate | null => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
+const names = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x !== '') : [])
+
+/** Tolerant parse of the stored records, by campaign id; a malformed one is left out. */
+export function normalizeAutoResults(raw: unknown): Map<string, AutoResults> {
+  const out = new Map<string, AutoResults>()
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return out
+  for (const [id, value] of Object.entries(raw)) {
+    const r = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
+    const [from, to, through, revenue, markets] = [day(r.from), day(r.to), day(r.through), count(r.revenue), names(r.markets)]
+    if (!from || !to || !through || revenue === null || markets.length === 0) continue
+    out.set(id, { from, to, through, markets, missing: names(r.missing), revenue, orders: count(r.orders), sessions: count(r.sessions), plan: count(r.plan), lastYear: count(r.lastYear) })
+  }
+  return out
+}
+
+type Counted = Pick<Akce, 'type' | 'dateFrom' | 'dateTo' | 'domains'>
+
+/** The numbers belong to the campaign only while it has the dates and domains they were counted for. */
+export function autoFits(r: AutoResults, akce: Counted): boolean {
+  if (!isCampaign(akce) || r.from !== akce.dateFrom || r.to !== akce.dateTo) return false
+  if (akce.domains.length === 0) return r.missing.length === 0
+  const counted = new Set([...r.markets, ...r.missing])
+  return counted.size === new Set(akce.domains).size && akce.domains.every((d) => counted.has(d))
+}
+
+/** Records of the campaigns they still fit, by campaign id. */
+export function autoResultsFor(akce: (Counted & Pick<Akce, 'id'>)[], all: Map<string, AutoResults>): Map<string, AutoResults> {
+  const out = new Map<string, AutoResults>()
+  for (const a of akce) {
+    const r = all.get(a.id)
+    if (r && autoFits(r, a)) out.set(a.id, r)
+  }
+  return out
+}
+
+const AUTO_FIELDS = ['revenue', 'orders', 'sessions'] as const
+export type AutoField = (typeof AUTO_FIELDS)[number]
+
+/**
+ * Which results come from the daily numbers. All of them or none: a typed revenue may mean something else
+ * than the whole e-shop (only the campaign's products, say), and dividing it by the e-shop's orders would
+ * give a nonsense average order. So once any of the three is typed, only typed numbers count.
+ */
+export function autoFields(f: Finance, auto: AutoResults | undefined): AutoField[] {
+  if (!auto || AUTO_FIELDS.some((k) => f.results[k] !== null)) return []
+  return AUTO_FIELDS.filter((k) => auto[k] !== null)
+}
+
+/** Results to show and count with: what people typed, or while they typed none of the three, the daily numbers. */
+export function withAuto(f: Finance, auto: AutoResults | undefined): Finance {
+  const fields = autoFields(f, auto)
+  if (!auto || fields.length === 0) return f
+  return { ...f, results: { ...f.results, ...Object.fromEntries(fields.map((k) => [k, auto[k]])) } }
+}
+
+const AUTO_LABEL: Record<AutoField, string> = { revenue: 'tržby', orders: 'objednávky', sessions: 'návštěvy' }
+
+/**
+ * The paragraph under the result fields of the evaluation form: where the filled-in numbers come from,
+ * or, once somebody typed their own, what the daily numbers say next to them.
+ */
+export function autoNote(f: Finance, auto: AutoResults, allDomains: string[]): string {
+  const used = autoFields(f, auto)
+  const scope = `celý e-shop (${domainSummary(auto.markets, allDomains)}) za ${formatRange(auto.from, auto.through)}${auto.through < auto.to ? ', kampaň ještě běží' : ''}`
+  const without = auto.missing.length > 0 ? `Bez ${auto.missing.join(', ')}, denní data pro ně nejsou.` : ''
+  if (used.length === 0) {
+    const numbers = [`tržby ${formatMoney(auto.revenue)}`, auto.orders !== null ? `objednávky ${formatCount(auto.orders)}` : '', auto.sessions !== null ? `návštěvy ${formatCount(auto.sessions)}` : ''].filter(Boolean)
+    return [`Počítá se s ručně vyplněnými čísly. Denní data pro srovnání, ${scope}: ${numbers.join(', ')}.`, without].filter(Boolean).join(' ')
+  }
+  const words = used.map((k) => AUTO_LABEL[k])
+  const list = words.length > 1 ? `${words.slice(0, -1).join(', ')} a ${words[words.length - 1]}` : words[0]
+  return [
+    `${list.charAt(0).toUpperCase()}${list.slice(1)} doplnila appka z denních dat: ${scope}.`,
+    without,
+    'Jakmile tržby, objednávky nebo návštěvy vyplníš ručně, počítá se jen s ručně vyplněnými čísly.',
+  ].filter(Boolean).join(' ')
+}
+
+/** Costs and results of every plan item that has any, with the daily numbers filled in. */
+export function financeWithAuto(finance: Map<string, Finance>, auto: Map<string, AutoResults>): Map<string, Finance> {
+  if (auto.size === 0) return finance
+  const out = new Map(finance)
+  for (const [id, r] of auto) out.set(id, withAuto(finance.get(id) ?? emptyFinance(), r))
+  return out
 }
 
 // ---------- přístup ----------

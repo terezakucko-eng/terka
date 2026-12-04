@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  campaignKey, campaignPublications, canSeeFinance, change, cleanFinance, costTotals, emptyFinance, evaluationChecklist, type Finance, formatChange, formatMoney, formatPercent,
-  isEmptyFinance, isFinanceAdmin, kpis, lastYearOf, normalizeAccess, normalizeFinance, parseAmount, pendingEvaluations,
+  autoFields, autoFits, autoNote, type AutoResults, autoResultsFor, campaignKey, campaignPublications, canSeeFinance, change, cleanFinance, costTotals, emptyFinance, evaluationChecklist,
+  type Finance, financeWithAuto, formatChange, formatMoney, formatPercent, isEmptyFinance, isFinanceAdmin, kpis, lastYearOf, normalizeAccess, normalizeAutoResults, normalizeFinance, parseAmount,
+  pendingEvaluations, withAuto,
 } from '../src/lib/finance'
-import { type Akce, emptyLinks, SIGNIFICANT_DAY } from '../src/lib/model'
+import { type Akce, DEFAULT_LISTS, emptyLinks, SIGNIFICANT_DAY } from '../src/lib/model'
 
 const akce = (over: Partial<Akce> = {}): Akce => ({
   id: 'a1', name: 'Black Friday 2026', type: 'Hlavní kampaň', dateFrom: '2026-11-20', dateTo: '2026-11-30',
@@ -131,6 +132,104 @@ describe('evaluation', () => {
     const other = akce({ id: 'x', name: 'Vánoce 2025', dateTo: '2025-12-23' })
     expect(lastYearOf(now, [now, other, before])?.id).toBe('a0')
     expect(lastYearOf(before, [now, other, before])).toBeUndefined()
+  })
+})
+
+describe('numbers from the daily data', () => {
+  const CZ = 'Růžový Slon CZ'
+  const SK = 'Růžový Slon SK'
+  const record = (over: Partial<AutoResults> = {}): AutoResults => ({
+    from: '2026-11-20', to: '2026-11-30', through: '2026-11-30', markets: [CZ, SK], missing: [],
+    revenue: 2_000_000, orders: 2_000, sessions: 50_000, plan: 1_600_000, lastYear: 1_800_000, ...over,
+  })
+  const campaign = akce({ domains: [CZ, SK] })
+
+  it('reads the stored records and leaves out the malformed ones', () => {
+    const stored = {
+      a1: record(),
+      onlyRevenue: { from: '2025-11-17', to: '2025-11-30', through: '2025-11-30', markets: [CZ], revenue: 900_000.4, orders: null },
+      noDates: { markets: [CZ], revenue: 1 },
+      noMarkets: { ...record(), markets: [] },
+      noRevenue: { ...record(), revenue: null },
+      text: 'x',
+    }
+    const all = normalizeAutoResults(stored)
+    expect([...all.keys()]).toEqual(['a1', 'onlyRevenue'])
+    expect(all.get('a1')).toEqual(record())
+    expect(all.get('onlyRevenue')).toEqual({ from: '2025-11-17', to: '2025-11-30', through: '2025-11-30', markets: [CZ], missing: [], revenue: 900_000, orders: null, sessions: null, plan: null, lastYear: null })
+    for (const raw of [null, undefined, 'x', 5, [], [record()]]) expect(normalizeAutoResults(raw).size).toBe(0)
+  })
+
+  it('belong to a campaign only while it has the dates and domains they were counted for', () => {
+    expect(autoFits(record(), campaign)).toBe(true)
+    expect(autoFits(record(), { ...campaign, domains: [SK, CZ] })).toBe(true)
+    expect(autoFits(record(), { ...campaign, dateTo: '2026-12-01' })).toBe(false)
+    expect(autoFits(record(), { ...campaign, dateFrom: '2026-11-19' })).toBe(false)
+    expect(autoFits(record(), { ...campaign, domains: [CZ] })).toBe(false)
+    expect(autoFits(record(), { ...campaign, domains: [CZ, SK, 'Růžový Slon HU'] })).toBe(false)
+    expect(autoFits(record(), { ...campaign, type: SIGNIFICANT_DAY })).toBe(false)
+    // a domain without daily data stays part of what was counted
+    expect(autoFits(record({ markets: [CZ], missing: ['Flagranti CZ'] }), { ...campaign, domains: [CZ, 'Flagranti CZ'] })).toBe(true)
+    // no domains in the plan = every market
+    expect(autoFits(record(), { ...campaign, domains: [] })).toBe(true)
+    expect(autoFits(record({ markets: [CZ], missing: [SK] }), { ...campaign, domains: [] })).toBe(false)
+  })
+
+  it('are picked for the campaigns they fit', () => {
+    const all = new Map([['a1', record()], ['a2', record()], ['gone', record()]])
+    const fits = autoResultsFor([campaign, akce({ id: 'a2', dateTo: '2026-12-05', domains: [CZ, SK] }), akce({ id: 'a3' })], all)
+    expect([...fits.keys()]).toEqual(['a1'])
+  })
+
+  it('apply until somebody types a result, and then not at all', () => {
+    const views = finance({ results: { revenue: null, orders: null, sessions: null, views: 80_000 } })
+    expect(autoFields(views, record())).toEqual(['revenue', 'orders', 'sessions'])
+    expect(withAuto(views, record()).results).toEqual({ revenue: 2_000_000, orders: 2_000, sessions: 50_000, views: 80_000 })
+    expect(autoFields(finance(), record({ orders: null, sessions: null }))).toEqual(['revenue'])
+    expect(withAuto(finance(), record({ orders: null })).results).toEqual({ revenue: 2_000_000, orders: null, sessions: 50_000, views: null })
+    expect(autoFields(views, undefined)).toEqual([])
+    expect(withAuto(views, undefined)).toBe(views)
+    // a typed revenue may mean something else than the whole e-shop: it is never divided by the e-shop's orders
+    for (const results of [{ revenue: 300_000 }, { orders: 40 }, { sessions: 900 }, { revenue: 0 }]) {
+      const typed = finance({ results: { revenue: null, orders: null, sessions: null, views: null, ...results } })
+      expect(autoFields(typed, record())).toEqual([])
+      expect(withAuto(typed, record())).toBe(typed)
+    }
+    expect(kpis(withAuto(finance({ results: { revenue: 300_000, orders: null, sessions: null, views: null } }), record())).aov).toBeNull()
+  })
+
+  it('never reach what gets saved', () => {
+    const typed = finance({ costs: [{ amount: 100_000, tag: 'Brand', note: '' }] })
+    expect(cleanFinance(typed).results).toEqual({ revenue: null, orders: null, sessions: null, views: null })
+    expect(kpis(withAuto(typed, record())).pno).toBeCloseTo(0.05)
+    expect(kpis(typed).pno).toBeNull()
+  })
+
+  it('give lists and the export a result for campaigns nobody evaluated', () => {
+    const stored = new Map([['a1', finance({ costs: [{ amount: 100_000, tag: 'Brand', note: '' }] })], ['a9', finance({ summary: 'ok' })]])
+    const shown = financeWithAuto(stored, new Map([['a1', record()], ['a2', record({ revenue: 5 })]]))
+    expect([...shown.keys()].sort()).toEqual(['a1', 'a2', 'a9'])
+    expect(shown.get('a1')?.results.revenue).toBe(2_000_000)
+    expect(shown.get('a1')?.costs).toHaveLength(1)
+    expect(shown.get('a2')?.results.revenue).toBe(5)
+    expect(shown.get('a9')).toBe(stored.get('a9'))
+    expect(financeWithAuto(stored, new Map())).toBe(stored)
+    expect(stored.get('a1')?.results.revenue).toBeNull()
+  })
+
+  it('say where they come from', () => {
+    const rule = 'Jakmile tržby, objednávky nebo návštěvy vyplníš ručně, počítá se jen s ručně vyplněnými čísly.'
+    expect(autoNote(finance(), record(), DEFAULT_LISTS.domains))
+      .toBe(`Tržby, objednávky a návštěvy doplnila appka z denních dat: celý e-shop (Růžový Slon CZ SK) za 20. 11. – 30. 11. 2026. ${rule}`)
+    expect(autoNote(finance(), record({ through: '2026-11-24', markets: [CZ], missing: ['Flagranti CZ'], orders: null, sessions: null }), DEFAULT_LISTS.domains))
+      .toBe(`Tržby doplnila appka z denních dat: celý e-shop (Růžový Slon CZ) za 20. 11. – 24. 11. 2026, kampaň ještě běží. Bez Flagranti CZ, denní data pro ně nejsou. ${rule}`)
+  })
+
+  it('stay at hand for comparison once somebody typed their own', () => {
+    const typed = finance({ results: { revenue: 300_000, orders: null, sessions: null, views: null } })
+    expect(autoNote(typed, record(), DEFAULT_LISTS.domains).replace(/\u00a0/g, ' '))
+      .toBe('Počítá se s ručně vyplněnými čísly. Denní data pro srovnání, celý e-shop (Růžový Slon CZ SK) za 20. 11. – 30. 11. 2026: tržby 2 000 000 Kč, objednávky 2 000, návštěvy 50 000.')
+    expect(autoNote(typed, record({ orders: null, sessions: null }), DEFAULT_LISTS.domains).replace(/\u00a0/g, ' ')).toContain(': tržby 2 000 000 Kč.')
   })
 })
 

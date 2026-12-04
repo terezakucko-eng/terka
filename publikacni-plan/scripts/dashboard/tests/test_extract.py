@@ -16,7 +16,7 @@ CZ, SK, HU = 'Růžový Slon CZ', 'Růžový Slon SK', 'Růžový Slon HU'
 
 def built(today=dt.date(2026, 12, 3), history_through=None, **options):
     with tempfile.TemporaryDirectory() as tmp:
-        return extract.build(fx.make(tmp, today, **options), history_through=history_through)
+        return extract.build(fx.make(tmp, today, **options), history_through=history_through)[:2]
 
 
 def by(rows, *key):
@@ -118,7 +118,7 @@ class Default(unittest.TestCase):
         self.assertTrue(all(s['name'] and s['what'] for s in self.data['sources']))
         self.assertNotIn('updated', self.data['sources'][0])
         with tempfile.TemporaryDirectory() as tmp:
-            data, _ = extract.build(fx.make(tmp), names={'avengers': 'Moje tabulka'}, updated={'avengers': '2026-12-03'})
+            data, _, _ = extract.build(fx.make(tmp), names={'avengers': 'Moje tabulka'}, updated={'avengers': '2026-12-03'})
         self.assertEqual((data['sources'][3]['name'], data['sources'][3]['updated']), ('Moje tabulka', '2026-12-03'))
 
 

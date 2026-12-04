@@ -11,7 +11,11 @@ Runs every morning from .github/workflows/dashboard-publikacni-plan.yml. Needs t
 
 What is stored (collection plan_metrics, each document { json, updatedAt }):
   meta, months, channels, costs, days   the dataset, replaced together and only when something changed
+  campaigns                             what the daily numbers say about the campaigns of the plan (campaigns.py)
   status                                { checkedAt, ok, problems } of the last run, shown in the dashboard
+
+The plan itself is only read, and of it only the type, dates and domains of its items (collection plan_akce).
+Nothing people wrote is ever changed: the campaign numbers live here, next to the dashboard data.
 
 A run that finds a problem leaves the stored data alone, writes the problem into status and exits with 1.
 The log of this job is public: it carries dates and row counts, never names of files, links or numbers.
@@ -33,6 +37,7 @@ import zoneinfo
 
 import requests
 
+import campaigns
 import checks
 import extract
 
@@ -43,6 +48,7 @@ SCOPES = ['https://www.googleapis.com/auth/drive.readonly', 'https://www.googlea
 SHEET = 'application/vnd.google-apps.spreadsheet'
 XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 COLLECTION = 'plan_metrics'
+PLAN = 'plan_akce'
 PRAGUE = zoneinfo.ZoneInfo('Europe/Prague')
 RETRY_SECONDS = 3
 
@@ -159,6 +165,24 @@ class Store:
             out[d['name'].rsplit('/', 1)[1]] = {'json': fields.get('json', {}).get('stringValue', ''), 'updatedAt': int(fields.get('updatedAt', {}).get('integerValue', 0))}
         return out
 
+    def plan(self) -> list[dict]:
+        """Type, dates and domains of every item of the plan; nothing else of it is asked for."""
+        out, page = [], None
+        while True:
+            params = [('pageSize', 300), *(('mask.fieldPaths', f) for f in ('type', 'dateFrom', 'dateTo', 'domains'))]
+            res = call(self.session, 'GET', f'{self.base}/{PLAN}', params=params + ([('pageToken', page)] if page else []))
+            if res is None or not res.ok:
+                raise Problem(f'Firestore: reading {PLAN} failed ({getattr(res, "status_code", "no answer")})', 'Nepodařilo se přečíst kampaně z plánu.')
+            body = res.json()
+            for d in body.get('documents', []):
+                fields = d.get('fields', {})
+                type_, first, last = (fields.get(k, {}).get('stringValue', '') for k in ('type', 'dateFrom', 'dateTo'))
+                domains = [v['stringValue'] for v in fields.get('domains', {}).get('arrayValue', {}).get('values', []) if v.get('stringValue')]
+                out.append({'id': d['name'].rsplit('/', 1)[1], 'type': type_, 'from': first, 'to': last, 'domains': domains})
+            page = body.get('nextPageToken')
+            if not page:
+                return out
+
     def write(self, docs: dict[str, str], now: int) -> None:
         """All documents in one commit, so the dashboard never sees half of a load."""
         writes = [{'update': {'name': f'{self.db}/documents/{COLLECTION}/{name}', 'fields': {'json': {'stringValue': body}, 'updatedAt': {'integerValue': str(now)}}}} for name, body in docs.items()]
@@ -182,6 +206,26 @@ def stored_dataset(stored: dict[str, dict]) -> dict | None:
     if not meta:
         return None
     return {**{k: meta.get(k, '') for k in ('asOf', 'closedThrough', 'lastMonth')}, **{p: parse(p, []) for p in checks.PARTS}}
+
+
+def campaign_document(store: Store, stored: dict[str, dict], known: dict, as_of: str) -> str | None:
+    """The stored form of what the daily numbers say about the plan's campaigns; None = leave what is stored alone."""
+    try:
+        plan = [c for c in store.plan() if campaigns.usable(c)]
+    except Problem as e:                      # the dashboard data are fine; campaigns catch up with the next run
+        log(f'::warning::{e.public}; the campaign numbers stay as they were')
+        return None
+    if not plan:
+        log('campaigns: none in the plan')
+        return None
+    try:
+        before = json.loads(stored['campaigns']['json'])
+    except (KeyError, ValueError):
+        before = {}
+    fresh = campaigns.results(plan, known, as_of)
+    merged = campaigns.merge(fresh, before, plan)
+    log(f'campaigns: {len(plan)} in the plan, {len(fresh)} counted from the daily numbers, {len(merged) - len(fresh)} kept from earlier runs')
+    return checks.encode(merged)
 
 
 # ---------- the run ----------
@@ -233,7 +277,7 @@ def run(args) -> int:
                     names[key], updated[key] = info['name'], info['updated']
                     log(f'downloaded {key}: {os.path.getsize(paths[key]) // 1024} kB, last changed {info["updated"] or "?"}')
             try:
-                dataset, report = extract.build(paths, names, updated, history_through)
+                dataset, report, known = extract.build(paths, names, updated, history_through)
             except extract.LayoutError as e:
                 label = names.get(e.source) or extract.SOURCE_LABEL.get(e.source, e.source)
                 raise Problem(f'layout: {e}', f'Tabulka „{label}“ vypadá jinak, než robot čeká, a neumí ji bezpečně přečíst: {e.message}.') from None
@@ -252,10 +296,15 @@ def run(args) -> int:
 
         docs = checks.documents(dataset)
         changed = [name for name, body in docs.items() if stored.get(name, {}).get('json') != body]
+        writes = {name: docs[name] for name in (docs if changed else [])}
+        counted = campaign_document(store, stored, known, dataset['asOf']) if store else None
+        if counted is not None and stored.get('campaigns', {}).get('json') != counted:
+            writes['campaigns'] = counted
+            changed.append('campaigns')
         log(f'changed parts: {", ".join(changed) or "none"}')
         if store and not args.dry_run:
             status = checks.encode({'checkedAt': now, 'ok': True, 'problems': []})
-            store.write({**{name: docs[name] for name in (docs if changed else [])}, 'status': status}, now)
+            store.write({**writes, 'status': status}, now)
             log('stored' if changed else 'nothing new, only the time of the check was stored')
         return 0
     except Exception as e:

@@ -1,12 +1,13 @@
 name: publikacni-plan dashboard data
 
-# Every morning: reads the source spreadsheets and refreshes the numbers of the dashboard
-# (Firestore collection plan_metrics). Needs the repository secrets FIREBASE_SERVICE_ACCOUNT
+# Every morning: reads the source spreadsheets and refreshes the numbers of the dashboard and
+# what the daily numbers say about the plan's campaigns (Firestore collection plan_metrics; the
+# plan itself is only read). Needs the repository secrets FIREBASE_SERVICE_ACCOUNT
 # and DASHBOARD_SOURCES (see publikacni-plan/README.md); without them the job is skipped
 # instead of failing.
 #
-# This repository is public and so is the log of this job. The script prints dates and row
-# counts only: no numbers from the spreadsheets, no file names, no links.
+# This repository is public and so is the log of this job. The script prints dates and counts
+# only: no numbers from the spreadsheets, no names of files or campaigns, no links.
 on:
   schedule:
     # In UTC. The daily sheet takes its snapshot between 6 and 8 in the morning Prague time;
