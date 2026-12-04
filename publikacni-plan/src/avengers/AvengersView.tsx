@@ -6,8 +6,10 @@ import { SheetsGate } from '../google/SheetsGate'
 import { dropSheetsToken, sheetsToken } from '../google/sheetsAuth'
 import { restSheets, SheetsError } from '../google/sheetsRest'
 import { type Person } from '../lib/model'
-import { ChannelChart, DailyChart, DriverChart, METRICS } from './charts'
+import { ChannelChart, DailyChart, METRICS } from './charts'
+import { CAUSE_KEY, CAUSE_TITLE } from './explain'
 import { dmy, fKc, fMil, fN, fP, fS, spendTone, TONE_BG, tone } from './format'
+import { Why } from './Why'
 import {
   AvengersError, computeKanaly, computeTrhy, MARKETS, monthKey, monthLabel, parseAll, ranges, recentMonths, SPREADSHEET_ID,
   type KanalRow, type Metrika, type Sheets, type TrhRow,
@@ -160,6 +162,7 @@ export function Report({ sheets, at }: { sheets: Sheets; at: Date }) {
   const worstK = kanaly.filter((k) => k.trh === 'VŠE' && k.druh === 'kanal').sort((a, b) => a.rozdil - b.rozdil)[0]
   const met = !!total && total.rozdil_mtd != null && total.rozdil_mtd >= 0
   const efKey = ({ 'návštěvy': 'ef_vis', konverze: 'ef_cr', 'hodnota objednávky': 'ef_aov' } as Record<string, keyof TrhRow>)[total?.pricina ?? '']
+  const causeWords = CAUSE_KEY[total?.pricina ?? ''] ? CAUSE_TITLE[CAUSE_KEY[total?.pricina ?? '']].bad : total?.pricina
 
   const channelRows = (trh: string, order: (a: KanalRow, b: KanalRow) => number) => {
     const sel = kanaly.filter((r) => r.trh === trh && (r.druh !== 'kanal' || r.plan !== 0 || r.rr !== 0 || r.sp_plan !== 0 || r.sp_rr !== 0))
@@ -177,7 +180,7 @@ export function Report({ sheets, at }: { sheets: Sheets; at: Date }) {
               ? <>K <b>{dmy(stav.datum)}</b> je tržba od 1. dne na <b>{fP(total.plneni_mtd, 0)}</b> plánu, plán se plní.</>
               : <>
                 K <b>{dmy(stav.datum)}</b> je tržba od 1. dne na <b>{fP(total.plneni_mtd, 0)}</b> plánu (<b>{fS(total.rozdil_mtd)}</b>).
-                {total.pricina && efKey && <> Nejvíc ji táhne dolů <b>{total.pricina}</b> (<b>{fS(total[efKey] as number)}</b>).</>}
+                {total.pricina && efKey && <> Nejvíc ji táhne dolů <b>{causeWords}</b> (<b>{fS(total[efKey] as number)}</b>).</>}
                 {worstT && <> Nejvíc plánu chybí na trhu <b>{worstT.trh}</b> (<b>{fS(worstT.rozdil_mtd)}</b> od 1. dne)</>}
                 {worstK && <> a v kanálu <b>{worstK.kanal}</b> (<b>{fS(worstK.rozdil)}</b> v odhadu celého měsíce)</>}
                 {(worstT || worstK) && '.'}
@@ -217,30 +220,22 @@ export function Report({ sheets, at }: { sheets: Sheets; at: Date }) {
         )}
       </Section>
 
-      <Section title="Proč se plán neplní" note="Rozdíl tržby od plánu od 1. dne, rozložený na tři příčiny: kolik tržby chybí nebo přebývá kvůli počtu návštěv, konverznímu poměru a hodnotě objednávky. Dohromady dají přesně rozdíl tržby. Vpravo je celkový rozdíl.">
-        <H3>Celá firma</H3>
-        {total && total.ef_vis != null
-          ? <DriverChart rowH={46} rows={[{ label: 'Celá firma', effects: [total.ef_vis, total.ef_cr, total.ef_aov], net: total.rozdil_mtd }]}
-              aria={`Rozdíl tržby od plánu od 1. dne ${fS(total.rozdil_mtd)}: návštěvy ${fS(total.ef_vis)}, konverze ${fS(total.ef_cr)}, hodnota objednávky ${fS(total.ef_aov)}`} />
-          : <p className="text-sm text-muted">Rozklad příčin není z dat k dispozici.</p>}
-        <H3>Podle trhů</H3>
-        {(() => {
-          const rows = trhy.filter((t) => t.trh !== 'TOTAL' && t.ef_vis != null).sort((a, b) => (a.rozdil_mtd ?? 0) - (b.rozdil_mtd ?? 0))
-          return rows.length
-            ? <DriverChart rowH={30} rows={rows.map((t) => ({ label: t.trh, effects: [t.ef_vis, t.ef_cr, t.ef_aov], net: t.rozdil_mtd }))}
-                aria={`Rozdíl tržby od plánu od 1. dne po trzích rozložený na návštěvy, konverzi a hodnotu objednávky: ${rows.map((t) => `${t.trh} ${fS(t.rozdil_mtd)}`).join(', ')}`} />
-            : <p className="text-sm text-muted">Rozklad příčin není z dat k dispozici.</p>
-        })()}
-        <H3>Plnění plánu od 1. dne po příčinách</H3>
-        <p className="max-w-[76ch] text-sm text-muted">Procenta jsou skutečnost děleno plánem za stejné dny. Hlavní příčina je ta, která ubírá nejvíc tržby. Na začátku měsíce stojí čísla od 1. dne na málo dnech a hodně kolísají, proto je vedle nich odhad celého měsíce z modelu tabulky.</p>
-        <Table head={[{ label: 'Trh', left: true }, { label: 'Tržba od 1. dne' }, { label: 'Tržba, odhad měsíce' }, { label: 'Návštěvy' }, { label: 'Konverze' }, { label: 'Hodnota objednávky' }, { label: 'Objednávky' }, { label: 'Hrubá marže' }, { label: 'Rozdíl tržby' }, { label: 'Hlavní příčina', left: true }]}>
-          {[...trhy.filter((t) => t.trh !== 'TOTAL').sort((a, b) => (a.rozdil_mtd ?? 0) - (b.rozdil_mtd ?? 0)), ...(total ? [total] : [])].map((t) => (
-            <tr key={t.trh} className={t.trh === 'TOTAL' ? 'font-semibold [&>td]:border-t-2 [&>td]:border-line-strong' : ''}>
-              <Td left>{t.trh}</Td>{pctCell(t.plneni_mtd)}{pctCell(t.rr_plneni)}{pctCell(t.vis_pct)}{pctCell(t.cr_pct)}{pctCell(t.aov_pct)}{pctCell(t.ord_pct)}{pctCell(t.gm_pct)}
-              <Td>{fS(t.rozdil_mtd)}</Td><Td left>{t.pricina}</Td>
-            </tr>
-          ))}
-        </Table>
+      <Section title="Proč se plán neplní">
+        <Why total={total} trhy={trhy} />
+        <details className="max-w-[80ch] pt-2 text-sm text-muted">
+          <summary className="cursor-pointer text-ink">Podrobná čísla v procentech (pro ty, kdo chtějí víc)</summary>
+          <div className="space-y-2 pt-2">
+            <p>Procenta jsou skutečnost děleno plánem za stejné dny. Hlavní příčina je ta, která ubírá nejvíc tržby. Na začátku měsíce stojí čísla od 1. dne na málo dnech a hodně kolísají, proto je vedle nich odhad celého měsíce z modelu tabulky.</p>
+            <Table head={[{ label: 'Trh', left: true }, { label: 'Tržba od 1. dne' }, { label: 'Tržba, odhad měsíce' }, { label: 'Návštěvy' }, { label: 'Konverze' }, { label: 'Hodnota objednávky' }, { label: 'Objednávky' }, { label: 'Hrubá marže' }, { label: 'Rozdíl tržby' }, { label: 'Hlavní příčina', left: true }]}>
+              {[...trhy.filter((t) => t.trh !== 'TOTAL').sort((a, b) => (a.rozdil_mtd ?? 0) - (b.rozdil_mtd ?? 0)), ...(total ? [total] : [])].map((t) => (
+                <tr key={t.trh} className={t.trh === 'TOTAL' ? 'font-semibold [&>td]:border-t-2 [&>td]:border-line-strong' : ''}>
+                  <Td left>{t.trh}</Td>{pctCell(t.plneni_mtd)}{pctCell(t.rr_plneni)}{pctCell(t.vis_pct)}{pctCell(t.cr_pct)}{pctCell(t.aov_pct)}{pctCell(t.ord_pct)}{pctCell(t.gm_pct)}
+                  <Td>{fS(t.rozdil_mtd)}</Td><Td left>{t.pricina}</Td>
+                </tr>
+              ))}
+            </Table>
+          </div>
+        </details>
       </Section>
 
       <Section title="Které kanály táhnou plán dolů" note="Odhad tržby na konci měsíce proti plánu po kanálech, nejhorší nahoře. Návštěvy a objednávky po kanálech jsou odhad z Google Analytics.">
