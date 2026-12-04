@@ -2,6 +2,8 @@ import { ChevronLeft, ChevronRight, Download, Menu, Plus, Search } from 'lucide-
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Agenda } from './components/Agenda'
 import { Dashboard } from './components/Dashboard'
+import { AvengersView } from './avengers/AvengersView'
+import { MarketingView } from './marketing/MarketingView'
 import { EvaluationAlert } from './components/EvaluationAlert'
 import { AkceModal, type AkceDraft } from './components/AkceModal'
 import { groupByMonth, ListView, type Row } from './components/ListView'
@@ -231,7 +233,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
         <main className="space-y-6 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
           {view === 'nastaveni' ? (
             <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Nastavení</h1>
-          ) : view === 'dashboard' ? null : (
+          ) : view === 'dashboard' || view === 'avengers' || view === 'marketing' ? null : (
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
               <div className="min-w-0">
                 <h1 className="font-display text-3xl leading-tight font-semibold tracking-tight text-ink tabular-nums sm:text-4xl">
@@ -283,6 +285,19 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
 
           {view === 'nastaveni' ? (
             <SettingsView key={JSON.stringify(lists)} lists={lists} templates={templates} akce={allAkce} person={person} year={year} access={access} money={money} />
+          ) : view === 'marketing' ? (
+            <MarketingView person={person} />
+          ) : view === 'avengers' ? (
+            access === null ? (
+              <Spinner />
+            ) : !money ? (
+              <div className="rounded-2xl bg-surface px-5 py-6 text-sm text-muted ring-1 ring-line">
+                <p className="font-semibold text-ink">Avengers jsou jen pro lidi s přístupem k financím.</p>
+                <p className="mt-1">Přístup přidává správce v Nastavení, v části „Kdo vidí peníze“.</p>
+              </div>
+            ) : (
+              <AvengersView person={person} />
+            )
           ) : loading && !error ? (
             <Spinner />
           ) : view === 'dashboard' ? (

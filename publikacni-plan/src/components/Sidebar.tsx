@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarHeart, ChartNoAxesCombined, GanttChart, List, LogOut, Monitor, Moon, Plus, Settings, Store, Sun, X } from 'lucide-react'
+import { CalendarDays, CalendarHeart, ChartNoAxesCombined, ClipboardList, GanttChart, List, LogOut, Monitor, Moon, Plus, Radar, Settings, Store, Sun, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { isDemo } from '../config'
 import { logOut } from '../data/store'
@@ -15,6 +15,8 @@ const NAV: [View, string, typeof CalendarDays][] = [
   ['rok', 'Rok', GanttChart],
   ['seznam', 'Seznam', List],
   ['dashboard', 'Dashboard', ChartNoAxesCombined],
+  ['avengers', 'Avengers', Radar],
+  ['marketing', 'Marketingový plán', ClipboardList],
   ['nastaveni', 'Nastavení', Settings],
 ]
 
@@ -85,7 +87,7 @@ export function Sidebar({ view, onView, lists, filters, onFilters, showChannels,
       </div>
 
       <nav aria-label="Pohledy" className="space-y-0.5">
-        {NAV.filter(([v]) => v !== 'dashboard' || showDashboard).map(([v, label, Icon]) => (
+        {NAV.filter(([v]) => (v !== 'dashboard' && v !== 'avengers') || showDashboard).map(([v, label, Icon]) => (
           <button
             key={v}
             type="button"
@@ -101,7 +103,7 @@ export function Sidebar({ view, onView, lists, filters, onFilters, showChannels,
         ))}
       </nav>
 
-      {view !== 'nastaveni' && view !== 'dashboard' && (
+      {view !== 'nastaveni' && view !== 'dashboard' && view !== 'avengers' && view !== 'marketing' && (
         <div className="space-y-5">
           <section>
             <SectionTitle action={isFiltered(filters) && (
