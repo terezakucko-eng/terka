@@ -259,6 +259,8 @@ function Tile({ label, help, value, exact, delta, before, extra }: TileProps) {
 }
 
 /** `byDays`: the numbers come from the daily rows, which have no costs and of last year only the revenue. `month`: the running month, for its outlook. */
+const VISITS_HELP = 'Odhad všech návštěv z Power BI (Estimated): měřené návštěvy vynásobené koeficientem souhlasu s cookies. Trhy mimo Růžový Slon CZ a SK ho nemají, u nich jsou to měřené návštěvy.'
+
 function Tiles({ cmp, byDays, month }: { cmp: Comparison; byDays: boolean; month: Mtd | null }) {
   const { now, before } = cmp
   const fulfilment = now.target && now.targetRevenue !== null ? now.targetRevenue / now.target : null
@@ -281,7 +283,7 @@ function Tiles({ cmp, byDays, month }: { cmp: Comparison; byDays: boolean; month
           )}
         />
         <Tile label="Objednávky" value={formatCount(now.orders)} />
-        <Tile label="Návštěvy" help="Sessions z GA4 se souhlasem." value={formatShortCount(now.sessions)} exact={formatCount(now.sessions)} />
+        <Tile label="Návštěvy" help={`${VISITS_HELP} Dny a běžící měsíc se počítají koeficientem posledního měsíce, který Power BI má.`} value={formatShortCount(now.sessions)} exact={formatCount(now.sessions)} />
         <Tile label="Konverze" help="Objednávky děleno návštěvami." value={formatPercent(now.conversion, 2)} />
         <Tile label="Průměrná objednávka" help="Tržby děleno objednávkami." value={formatMoney(now.aov === null ? null : Math.round(now.aov))} />
       </div>
@@ -295,7 +297,7 @@ function Tiles({ cmp, byDays, month }: { cmp: Comparison; byDays: boolean; month
         extra={fulfilment !== null && <>plán {formatShortMoney(now.target)} · plnění <strong className="text-ink">{formatPercent(fulfilment, 1)}</strong></>}
       />
       <Tile label="Objednávky" value={formatCount(now.orders)} delta={<Delta diff={change(now.orders, before.orders)} />} before={formatCount(before.orders)} />
-      <Tile label="Návštěvy" help="Sessions z GA4 se souhlasem (stejné číslo jako v měsíčním reportu)." value={formatShortCount(now.sessions)} exact={formatCount(now.sessions)} delta={<Delta diff={change(now.sessions, before.sessions)} />} before={formatShortCount(before.sessions)} />
+      <Tile label="Návštěvy" help={VISITS_HELP} value={formatShortCount(now.sessions)} exact={formatCount(now.sessions)} delta={<Delta diff={change(now.sessions, before.sessions)} />} before={formatShortCount(before.sessions)} />
       <Tile
         label="Konverze" help="Objednávky děleno návštěvami." value={formatPercent(now.conversion, 2)}
         delta={<Delta diff={pointsDiff(now.conversion, before.conversion)} text={formatPoints(now.conversion, before.conversion, 2)} />} before={formatPercent(before.conversion, 2)}
@@ -787,7 +789,8 @@ function SourcesCard({ metrics }: { metrics: Metrics }) {
           <ul className="list-disc space-y-1 pl-4">
             <li><strong className="text-ink">Tržby</strong>: bez DPH podle data zdanitelného plnění (Σ Sales v Power BI). Flagranti, prodejny a B2B mají tržby za zboží z finančního plánu.</li>
             <li><strong className="text-ink">PNO</strong>: náklady na reklamu (Brand + Performance) děleno tržbami.</li>
-            <li><strong className="text-ink">Cena za návštěvu</strong>: Performance náklady děleno návštěvami (GA4 se souhlasem).</li>
+            <li><strong className="text-ink">Návštěvy</strong>: odhad všech návštěv z Power BI (sloupec Estimated = měřené návštěvy × koeficient souhlasu s cookies). Má ho Růžový Slon CZ a SK po měsících; dny a běžící měsíc se přepočítávají koeficientem posledního měsíce, který Power BI má. Ostatní trhy mají měřené návštěvy.</li>
+            <li><strong className="text-ink">Cena za návštěvu</strong>: Performance náklady děleno návštěvami.</li>
             <li><strong className="text-ink">Meziročně</strong>: stejné období loni, jen za trhy, které mají data v obou obdobích.</li>
             <li><strong className="text-ink">Zhlédnutí a dosah</strong>: zdrojové tabulky je neobsahují. Cena za zhlédnutí se počítá u kampaní z čísel vyplněných ve vyhodnocení.</li>
             <li><strong className="text-ink">Kampaně</strong>: tržby, objednávky a návštěvy za dny kampaně v jejích zemích se počítají samy z denních dat. Jakmile je někdo zapíše do vyhodnocení ručně, počítá se jen s ručními čísly.</li>

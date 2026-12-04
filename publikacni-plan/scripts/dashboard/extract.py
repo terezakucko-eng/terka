@@ -347,11 +347,20 @@ def read_history(book, through: str | None):
 # ---------- data (Power BI export) ----------
 
 def read_power_bi(book):
-    """Monthly totals and channel rows of the markets that have a channel breakdown."""
-    totals, channels = {}, collections.defaultdict(list)
+    """Monthly totals and channel rows of the markets that have a channel breakdown, and their consent factors.
+
+    Visits are Power BI's estimate of all visits (column „Estimated“: the measured sessions times the consent
+    factor), the same way its orders and sales are estimates. `factors` keeps that factor by month and market,
+    so that measured sessions from the other sources can be brought to the same scale.
+    """
+    totals, channels, factors = {}, collections.defaultdict(list), {}
     for tab, market in POWER_BI:
         rows = grid(book, 'data', tab, max_col=24)
-        col = columns(rows[0], ['Rok', 'Měsíc', 'Kanál', 'Sessions', 'Náklady Ads', 'Skupina', 'Brand', 'Orders est', 'Sales est'], 'data', tab)
+        col = columns(rows[0], ['Rok', 'Měsíc', 'Kanál', 'Sessions', 'Estimated', 'Náklady Ads', 'Skupina', 'Brand', 'Orders est', 'Sales est'], 'data', tab)
+
+        def visits(r):
+            estimated = num(r[col['Estimated']])
+            return estimated if estimated is not None else num(r[col['Sessions']])
         for r in rows[1:]:
             if not r[0] or num(r[col['Rok']]) is None or num(r[col['Měsíc']]) is None:
                 continue
@@ -360,16 +369,19 @@ def read_power_bi(book):
             if m < START or not channel:
                 continue
             if channel == 'Total':
-                totals[(m, market)] = {'revenue': num(r[col['Sales est']]), 'orders': num(r[col['Orders est']]), 'sessions': num(r[col['Sessions']])}
+                totals[(m, market)] = {'revenue': num(r[col['Sales est']]), 'orders': num(r[col['Orders est']]), 'sessions': visits(r)}
+                measured, estimated = num(r[col['Sessions']]), num(r[col['Estimated']])
+                if measured and estimated:
+                    factors[(m, market)] = estimated / measured
                 continue
             channels[(m, market)].append({
                 'm': m, 'market': market, 'channel': channel, 'group': text(r[col['Skupina']]), 'brand': text(r[col['Brand']]) == 'Ano',
-                'sessions': r0(num(r[col['Sessions']]) or 0), 'orders': r0(num(r[col['Orders est']]) or 0),
+                'sessions': r0(visits(r) or 0), 'orders': r0(num(r[col['Orders est']]) or 0),
                 'revenue': r0(num(r[col['Sales est']]) or 0), 'cost': r0(num(r[col['Náklady Ads']]) or 0),
             })
         if not any(k[1] == market for k in totals):
             raise LayoutError('data', f'na listu „{tab}“ chybí řádky „Total“')
-    return totals, channels
+    return totals, channels, factors
 
 
 # ---------- finplan ----------
@@ -486,7 +498,20 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
 
     history, history_end = read_history(load(paths['drivers']), history_through)
     history = {k: v for k, v in history.items() if complete(k[0])}
-    totals, channel_rows = read_power_bi(load(paths['data']))
+    totals, channel_rows, factors = read_power_bi(load(paths['data']))
+    with_factor = collections.defaultdict(list)
+    for (m, market) in sorted(factors):
+        with_factor[market].append(m)
+
+    def consent(m: str, market: str) -> float:
+        """Estimated visits per measured session: of that month, else of the nearest month Power BI has; 1 for a market it does not cover."""
+        known = with_factor.get(market)
+        if not known:
+            return 1
+        if (m, market) in factors:
+            return factors[(m, market)]
+        before = [k for k in known if k < m]
+        return factors[(before[-1] if before else known[0], market)]
 
     # daily tabs: the months shown day by day, and every month after the history (their visits and orders come from here)
     first_daily = shift_month(as_of[:7], -DAILY_MONTHS_BACK)
@@ -499,6 +524,8 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
         plans.update(p)
         visits.update(v)
         orders.update(o)
+    # the daily sheet has measured sessions; they go to Power BI's scale (a running month by the factor of the last month it has)
+    visits = {(d, market): None if v is None else v * consent(d[:7], market) for (d, market), v in visits.items()}
 
     # invoiced revenue and targets by month: closed months, then the months after them from their overview tab
     invoiced = {k: v['revenue'] for k, v in closed.items() if v['revenue'] is not None}
@@ -528,7 +555,8 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
     # 1) the budget model: every business; its revenue is goods only, so anything better replaces it below
     for (m, market), x in history.items():
         row = month(m, market)
-        row['revenue'], row['orders'], row['sessions'], row['goods'] = r0(x['revenue']), r0(x['orders']), r0(x['sessions']), True
+        sessions = None if x['sessions'] is None else x['sessions'] * consent(m, market)   # measured there too
+        row['revenue'], row['orders'], row['sessions'], row['goods'] = r0(x['revenue']), r0(x['orders']), r0(sessions), True
 
     # 2) Power BI totals of the markets with channels; a month that is still running or not loaded in full is left out
     channels, power_bi_months, dropped = [], set(), set()
@@ -630,7 +658,7 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
         'asOf': as_of, 'closedThrough': closed_through, 'lastMonth': last_month,
         'months': month_rows, 'channels': channels, 'costs': costs, 'days': days,
         'sources': [
-            source('data', 'Power BI: tržby bez DPH, fakturované objednávky a návštěvy po měsících pro Růžový Slon CZ a SK, rozpad na kanály',
+            source('data', 'Power BI: tržby bez DPH, fakturované objednávky a návštěvy (odhad všech návštěv) po měsících pro Růžový Slon CZ a SK, rozpad na kanály',
                    f'{cz_month(pbi[0])}–{cz_month(pbi[-1])}' if pbi else 'bez dat'),
             source('drivers', 'Měsíční historie tržeb, objednávek a návštěv všech trhů včetně Flagranti, prodejen a B2B',
                    f'{cz_month(START)}–{cz_month(history_end)}'),

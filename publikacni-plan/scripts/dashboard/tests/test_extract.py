@@ -44,7 +44,7 @@ class Default(unittest.TestCase):
     def test_power_bi_wins_for_its_markets(self):
         row = self.months[('2026-11', CZ)]
         self.assertEqual((row['revenue'], row['goods']), (fx.month_revenue('RS CZ', '2026-11'), False))
-        self.assertEqual((row['sessions'], row['orders']), (fx.month_visits('RS CZ', '2026-11'), fx.month_orders('RS CZ', '2026-11')))
+        self.assertEqual((row['sessions'], row['orders']), (fx.estimated('RS CZ', fx.month_visits('RS CZ', '2026-11')), fx.month_orders('RS CZ', '2026-11')))   # Power BI's estimate of all visits
         self.assertEqual(row['target'], fx.month_target('RS CZ', '2026-11'))
 
     def test_closed_month_replaces_goods_only_revenue(self):
@@ -89,7 +89,7 @@ class Default(unittest.TestCase):
         self.assertEqual(self.report['dailyMonths'], ['2026-11', '2026-12'])                   # October is in the log from its 22nd only
         self.assertEqual(len(self.data['days']), (30 + 31) * 9)
         settled = self.days[('2026-12-01', CZ)]
-        self.assertEqual(settled, {'d': '2026-12-01', 'market': CZ, 'revenue': 1001, 'plan': 1100, 'lastYear': 902, 'lastYearDate': 901, 'sessions': 201, 'orders': 20})
+        self.assertEqual(settled, {'d': '2026-12-01', 'market': CZ, 'revenue': 1001, 'plan': 1100, 'lastYear': 902, 'lastYearDate': 901, 'sessions': 402, 'orders': 20})   # 201 measured, by the consent factor of the last month Power BI has
         fresh = self.days[('2026-12-02', CZ)]                                                  # a day old: invoices still coming in
         self.assertEqual((fresh['revenue'], fresh['sessions'], fresh['orders'], fresh['plan'], fresh['lastYear']), (None, None, None, 1100, 903))
         ahead = self.days[('2026-12-31', HU)]
@@ -142,7 +142,7 @@ class Calendar(unittest.TestCase):
         self.assertEqual((data['asOf'], data['lastMonth'], data['closedThrough']), ('2027-01-01', '2026-12', '2026-10'))
         december = months[('2026-12', CZ)]                                                     # Power BI ends in November: the daily sheet carries on
         self.assertEqual(december['revenue'], fx.month_revenue('RS CZ', '2026-12'))
-        self.assertEqual((december['sessions'], december['orders']), (fx.month_visits('RS CZ', '2026-12'), fx.month_orders('RS CZ', '2026-12')))
+        self.assertEqual((december['sessions'], december['orders']), (fx.estimated('RS CZ', fx.month_visits('RS CZ', '2026-12')), fx.month_orders('RS CZ', '2026-12')))
         self.assertFalse([c for c in data['channels'] if c['m'] == '2026-12'])
         self.assertEqual(months[('2027-01', CZ)]['target'], fx.month_target('RS CZ', '2027-01'))
         self.assertEqual(report['dailyMonths'], ['2026-11', '2026-12', '2027-01'])
@@ -158,7 +158,7 @@ class Calendar(unittest.TestCase):
         data, report = built(partial='2026-11')
         row = by(data['months'], 'm', 'market')[('2026-11', CZ)]
         self.assertEqual(row['revenue'], fx.month_revenue('RS CZ', '2026-11'))                 # from the daily sheet instead
-        self.assertEqual(row['sessions'], fx.month_visits('RS CZ', '2026-11'))
+        self.assertEqual(row['sessions'], fx.estimated('RS CZ', fx.month_visits('RS CZ', '2026-11')))   # the factor holds even for a month left out
         self.assertFalse([c for c in data['channels'] if c['m'] == '2026-11'])
         self.assertEqual(report['powerBiThrough'], '2026-10')
         self.assertTrue(report['notes'])

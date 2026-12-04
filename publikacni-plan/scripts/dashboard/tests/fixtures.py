@@ -69,6 +69,18 @@ def month_visits(code: str, m: str) -> int:
     return sum(day_visits(code, d) for d in month_days(m))
 
 
+# Power BI's estimate of all visits: the measured sessions times a consent factor, for the markets it covers
+CONSENT = {'RS CZ': 2, 'RS SK': 3}
+
+
+def estimated(code: str, visits):
+    return visits * CONSENT.get(code, 1)
+
+
+def day_visits_estimated(code: str, d: dt.date) -> int:
+    return estimated(code, day_visits(code, d))
+
+
 def month_orders(code: str, m: str) -> int:
     return sum(day_orders(code, d) for d in month_days(m))
 
@@ -217,9 +229,9 @@ def power_bi(path: str, through: str = '2026-11', partial: str = '') -> None:
             k = 0.5 if m == partial else 1
             revenue, visits, orders = k * month_revenue(code, m), k * month_visits(code, m), k * month_orders(code, m)
             for name, group, brand, share, cost_share in CHANNELS:
-                ws.append([float(m[:4]), float(m[5:7]), code, f' {name}', visits * share, None, None, None, None, revenue * cost_share, None, None,
+                ws.append([float(m[:4]), float(m[5:7]), code, f' {name}', visits * share, estimated(code, visits * share), None, None, None, revenue * cost_share, None, None,
                            group, None, brand, orders * share, revenue * share, None, None])
-            ws.append([float(m[:4]), float(m[5:7]), code, 'Total', float(visits), None, None, None, None, None, None, None, None, None, None, float(orders), float(revenue), None, None])
+            ws.append([float(m[:4]), float(m[5:7]), code, 'Total', float(visits), float(estimated(code, visits)), None, None, None, None, None, None, None, None, None, float(orders), float(revenue), None, None])
     wb.save(path)
 
 

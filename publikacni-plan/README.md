@@ -110,8 +110,9 @@ Když se má přihlašovat i jiná doména (např. `kondomshop.cz`), přidej ji 
 Úloha `.github/workflows/dashboard-publikacni-plan.yml` třikrát denně (7:23, 10:23 a 14:23 zimního
 času, v létě o hodinu později) stáhne čtyři zdrojové tabulky, spočítá z nich data dashboardu a uloží
 je do `plan_metrics`. Při tom spočítá i výsledky kampaní z plánu (viz *Kampaně z denních dat*).
-Když se nic nezměnilo, uloží jen čas kontroly. Jde pustit i ručně: GitHub → Actions →
-*publikacni-plan dashboard data* → Run workflow.
+Když se nic nezměnilo, uloží jen čas kontroly. Spustí se i sama hned po sloučení změny ve svém kódu
+(`scripts/dashboard/` nebo soubor úlohy), aby data odpovídala novému výpočtu bez čekání na další
+plánovaný běh. Jde pustit i ručně: GitHub → Actions → *publikacni-plan dashboard data* → Run workflow.
 
 ### Nastavení (jednou, na počítači)
 
@@ -151,6 +152,12 @@ v Google Cloud console (IAM) potřebuje ještě role *Firebase Rules Admin* a *S
   nahradí je: export z Power BI pro Růžový Slon CZ a SK, fakturované tržby uzavřených měsíců
   a loňské dny z denního přehledu. Měsíc, který ještě nikde uzavřený není, se bere z jeho listu
   v denním přehledu, jakmile má i jeho poslední den aspoň dva dny staré číslo.
+- **Návštěvy**: odhad všech návštěv z Power BI (sloupec `Estimated` exportu = měřené sessions ×
+  koeficient souhlasu s cookies), stejně jako objednávky a tržby (`Orders est`, `Sales est`). Export
+  ho má pro Růžový Slon CZ a SK po měsících. Denní přehled a rozpočtový model mají měřené sessions,
+  proto se u těchto dvou trhů násobí koeficientem daného měsíce (odhad ÷ měřené z řádku `Total`);
+  měsíc, který v exportu ještě není, koeficientem posledního měsíce, který tam je. Ostatní trhy
+  zůstávají v měřených návštěvách.
 - **Kanály**: jen z exportu Power BI. Měsíc, který v exportu není celý (tržby pod 97 % fakturovaných),
   se vynechá a dashboard u kanálů napíše, za které měsíce rozpad chybí.
 - **Denní čísla**: den se počítá, až když je jeho snímek aspoň dva dny starý (do té doby dobíhají
