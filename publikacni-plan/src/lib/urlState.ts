@@ -15,12 +15,16 @@ export interface ViewState {
   filters: Filters
   /** 'p:<id>' or 'a:<id>' – the item open in a dialog, so a link can point straight at it */
   open: string | null
-  /** Dashboard: month ('' = the last complete one), month or year to date, markets, metric of the trend chart. */
-  dash: { month: string; span: 'month' | 'ytd'; scope: string; metric: string }
+  /**
+   * Dashboard: month ('' = the newest one with data); a month, the year up to it, or the days `from`–`to`;
+   * markets; metric of the trend chart.
+   */
+  dash: { month: string; span: 'month' | 'ytd' | 'range'; from: string; to: string; scope: string; metric: string }
 }
 
 const VIEWS: View[] = ['kalendar', 'rok', 'seznam', 'dashboard', 'nastaveni']
 const list = (v: string | null) => (v ? v.split(',').filter(Boolean) : [])
+const day = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')
 
 export function parse(search: string, now = new Date()): ViewState {
   const p = new URLSearchParams(search)
@@ -39,7 +43,9 @@ export function parse(search: string, now = new Date()): ViewState {
     open: p.get('open'),
     dash: {
       month: /^\d{4}-\d{2}$/.test(p.get('dm') ?? '') ? (p.get('dm') as string) : '',
-      span: p.get('obdobi') === 'rok' ? 'ytd' : 'month',
+      span: p.get('obdobi') === 'rok' ? 'ytd' : p.get('obdobi') === 'dny' ? 'range' : 'month',
+      from: day(p.get('od')),
+      to: day(p.get('do')),
       scope: p.get('trh') ?? '',
       metric: p.get('metrika') ?? '',
     },
@@ -62,6 +68,11 @@ export function serialize(s: ViewState): string {
   if (s.view === 'dashboard') {
     if (s.dash.month) p.set('dm', s.dash.month)
     if (s.dash.span === 'ytd') p.set('obdobi', 'rok')
+    if (s.dash.span === 'range') {
+      p.set('obdobi', 'dny')
+      if (s.dash.from) p.set('od', s.dash.from)
+      if (s.dash.to) p.set('do', s.dash.to)
+    }
     if (s.dash.scope) p.set('trh', s.dash.scope)
     if (s.dash.metric) p.set('metrika', s.dash.metric)
   }

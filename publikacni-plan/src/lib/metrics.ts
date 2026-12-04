@@ -1,4 +1,4 @@
-import { type ISODate } from './dates'
+import { daysInMonth, type ISODate, isISODate, iso } from './dates'
 import { change } from './finance'
 import { DEFAULT_LISTS, splitDomain, uniq } from './model'
 
@@ -340,14 +340,20 @@ export interface DayPoint {
   revenue: number | null
   plan: number | null
   lastYear: number | null
-  /** Running totals; revenue stops at the last day with data, plan and last year run to the month end. */
+  orders: number | null
+  sessions: number | null
+  /** Running totals; revenue, orders and visits stop at the last day with data, plan and last year run to the last day. */
   cumRevenue: number | null
   cumPlan: number | null
   cumLastYear: number | null
+  cumOrders: number | null
+  cumSessions: number | null
 }
 
+/** A run of days: a month, or any days picked by date. */
 export interface Mtd {
-  month: string
+  from: ISODate
+  to: ISODate
   /** Last day with revenue. */
   through: ISODate
   dayCount: number
@@ -355,10 +361,11 @@ export interface Mtd {
   revenue: number
   planToDate: number | null
   lastYearToDate: number | null
+  /** Plan of all the days of the run, also those still ahead. */
   monthPlan: number | null
-  /** Last year's days over the whole month, aligned the way the points are. */
+  /** Last year's days over the whole run, aligned the way the points are. */
   lastYearMonth: number | null
-  /** Month plan scaled by how the month runs against the plan so far. */
+  /** Month plan scaled by how the month runs against the plan so far; only when the run is a month. */
   outlook: number | null
   sessions: { value: number; through: ISODate } | null
   orders: { value: number; through: ISODate } | null
@@ -368,8 +375,38 @@ export interface Mtd {
 
 export const dailyMonths = (metrics: Metrics): string[] => uniq(metrics.days.filter((d) => d.revenue !== null).map((d) => d.d.slice(0, 7))).sort()
 
-export function mtd(metrics: Metrics, scope: Scope, month: string, align: YearAlign = 'weekday'): Mtd | null {
-  const all = metrics.days.filter((d) => d.d.startsWith(month))
+/** First and last day the daily numbers have rows for, and the last day that already counts; of all markets, or of those given. */
+export function dailySpan(metrics: Metrics, markets?: string[]): { from: ISODate; to: ISODate; through: ISODate } | null {
+  let from = ''
+  let to = ''
+  let through = ''
+  for (const d of metrics.days) {
+    if (markets && !markets.includes(d.market)) continue
+    if (!from || d.d < from) from = d.d
+    if (d.d > to) to = d.d
+    if (d.revenue !== null && d.d > through) through = d.d
+  }
+  return through ? { from, to, through } : null
+}
+
+/** Last day of a month. */
+export const monthEnd = (m: string): ISODate => iso(yearOfMonth(m), month0Of(m), daysInMonth(yearOfMonth(m), month0Of(m)))
+
+/**
+ * Days picked by date, kept inside what the daily numbers already count. Without a valid pick:
+ * the days of `month`, or of the newest month when the daily numbers do not reach `month`.
+ */
+export function pickDays(from: string, to: string, daily: { from: ISODate; through: ISODate }, month: string): { from: ISODate; to: ISODate } {
+  const seed = month && `${month}-01` <= daily.through && monthEnd(month) >= daily.from ? month : daily.through.slice(0, 7)
+  const inside = (d: ISODate) => (d < daily.from ? daily.from : d > daily.through ? daily.through : d)
+  const start = inside(isISODate(from) ? from : `${seed}-01`)
+  const end = inside(isISODate(to) ? to : monthEnd(seed))
+  return { from: start, to: end < start ? start : end }
+}
+
+/** The days from `from` to `to`, one point each. */
+export function dayRun(metrics: Metrics, scope: Scope, from: ISODate, to: ISODate, align: YearAlign = 'weekday'): Mtd | null {
+  const all = metrics.days.filter((d) => d.d >= from && d.d <= to)
   const covered = new Set(all.map((d) => d.market))
   const markets = new Set(scope.markets.filter((mk) => covered.has(mk)))
   const days = all.filter((d) => markets.has(d.market))
@@ -377,21 +414,32 @@ export function mtd(metrics: Metrics, scope: Scope, month: string, align: YearAl
   if (!through) return null
   const byDay = new Map<ISODate, DayRow[]>()
   for (const d of days) byDay.set(d.d, [...(byDay.get(d.d) ?? []), d])
+  const add = (total: number | null, value: number | null) => (total === null || value === null ? null : total + value)
   let cumRevenue = 0
   let cumPlan: number | null = 0
   let cumLastYear: number | null = 0
+  let cumOrders: number | null = 0
+  let cumSessions: number | null = 0
   const points: DayPoint[] = []
   let planToDate: number | null = null
   let lastYearToDate: number | null = null
   for (const d of [...byDay.keys()].sort()) {
     const list = byDay.get(d) ?? []
-    const revenue = d <= through ? sum(list.map((x) => x.revenue)) : null
+    const counts = d <= through
+    const revenue = counts ? sum(list.map((x) => x.revenue)) : null
     const plan = sum(list.map((x) => x.plan))
     const lastYear = sum(list.map((x) => (align === 'date' ? x.lastYearDate : x.lastYear)))
+    const orders = counts ? sum(list.map((x) => x.orders)) : null
+    const sessions = counts ? sum(list.map((x) => x.sessions)) : null
     cumRevenue += revenue ?? 0
-    cumPlan = cumPlan === null || plan === null ? null : cumPlan + plan
-    cumLastYear = cumLastYear === null || lastYear === null ? null : cumLastYear + lastYear
-    points.push({ d, revenue, plan, lastYear, cumRevenue: d <= through ? cumRevenue : null, cumPlan, cumLastYear })
+    cumPlan = add(cumPlan, plan)
+    cumLastYear = add(cumLastYear, lastYear)
+    cumOrders = add(cumOrders, orders)
+    cumSessions = add(cumSessions, sessions)
+    points.push({
+      d, revenue, plan, lastYear, orders, sessions, cumPlan, cumLastYear,
+      cumRevenue: counts ? cumRevenue : null, cumOrders: counts ? cumOrders : null, cumSessions: counts ? cumSessions : null,
+    })
     if (d === through) {
       planToDate = cumPlan
       lastYearToDate = cumLastYear
@@ -402,17 +450,73 @@ export function mtd(metrics: Metrics, scope: Scope, month: string, align: YearAl
     if (!known.length) return null
     return { value: known.reduce((a, d) => a + (d[key] ?? 0), 0), through: known.map((d) => d.d).sort().at(-1) ?? through }
   }
-  const monthPlan = points.at(-1)?.cumPlan ?? null
-  const dayCount = points.filter((p) => p.d <= through).length
   return {
-    month, through, dayCount, points,
+    from, to, through, points,
+    dayCount: points.filter((p) => p.d <= through).length,
     revenue: cumRevenueAt(points, through),
-    planToDate, lastYearToDate, monthPlan,
+    planToDate, lastYearToDate,
+    monthPlan: points.at(-1)?.cumPlan ?? null,
     lastYearMonth: points.at(-1)?.cumLastYear ?? null,
-    // Two days say little about a month; the outlook starts with the third.
-    outlook: dayCount >= 3 && monthPlan !== null && planToDate !== null && planToDate > 0 ? (monthPlan * cumRevenueAt(points, through)) / planToDate : null,
+    outlook: null,
     sessions: measure('sessions'), orders: measure('orders'),
     missing: scope.markets.filter((mk) => !covered.has(mk)),
+  }
+}
+
+/** A whole month day by day, with the outlook for its end. */
+export function mtd(metrics: Metrics, scope: Scope, month: string, align: YearAlign = 'weekday'): Mtd | null {
+  const run = dayRun(metrics, scope, `${month}-01`, `${month}-31`, align)
+  if (!run) return null
+  // Two days say little about a month; the outlook starts with the third.
+  const { dayCount, monthPlan, planToDate, revenue } = run
+  return { ...run, outlook: dayCount >= 3 && monthPlan !== null && planToDate !== null && planToDate > 0 ? (monthPlan * revenue) / planToDate : null }
+}
+
+/** Metrics the daily numbers can show. Only revenue has a plan and last year's days. */
+export const DAILY_METRICS: MetricKey[] = ['revenue', 'orders', 'sessions', 'conversion', 'aov']
+
+/** One value per day of the run: of the day itself, or running from the first day. */
+export function daySeries(run: Mtd, key: MetricKey, running: boolean): (number | null)[] {
+  return run.points.map((p) => {
+    const revenue = running ? p.cumRevenue : p.revenue
+    const orders = running ? p.cumOrders : p.orders
+    const sessions = running ? p.cumSessions : p.sessions
+    if (key === 'revenue') return revenue
+    if (key === 'orders') return orders
+    if (key === 'sessions') return sessions
+    if (key === 'conversion') return ratio(orders, sessions)
+    return key === 'aov' ? ratio(revenue, orders) : null
+  })
+}
+
+/**
+ * The main numbers of a run of days, shaped like those of whole months. They come from the daily
+ * rows, which know no costs, and of the year before only the revenue.
+ */
+export function compareDays(metrics: Metrics, scope: Scope, from: ISODate, to: ISODate, align: YearAlign = 'weekday'): Comparison {
+  const settled = metrics.days.filter((d) => d.d >= from && d.d <= to && d.revenue !== null)
+  const covered = new Set(settled.map((d) => d.market))
+  const markets = scope.markets.filter((mk) => covered.has(mk))
+  const rows = settled.filter((d) => markets.includes(d.market))
+  const withSessions = rows.filter((d) => d.sessions !== null && d.sessions > 0)
+  const planned = rows.filter((d) => d.plan !== null)
+  const revenue = sum(rows.map((d) => d.revenue))
+  const orders = sum(rows.map((d) => d.orders))
+  const sessions = sum(withSessions.map((d) => d.sessions))
+  const before = rows.map((d) => (align === 'date' ? d.lastYearDate : d.lastYear))
+  const none: Totals = {
+    revenue: null, orders: null, sessions: null, target: null, targetRevenue: null, brand: null, performance: null, other: null,
+    ads: null, adsPlan: null, pno: null, costPerSession: null, conversion: null, aov: null,
+  }
+  return {
+    now: {
+      ...none, revenue, orders, sessions,
+      target: sum(planned.map((d) => d.plan)), targetRevenue: sum(planned.map((d) => d.revenue)),
+      conversion: ratio(sum(withSessions.map((d) => d.orders)), sessions), aov: ratio(revenue, orders),
+    },
+    // A day without last year's number would make the year before look smaller than it was.
+    before: { ...none, revenue: before.every((v) => v !== null) ? sum(before) : null },
+    missing: scope.markets.filter((mk) => !covered.has(mk)), markets, mixed: false,
   }
 }
 
@@ -495,7 +599,10 @@ export interface CostLine {
   tag: CostKind
   line: string
   actual: number
+  /** Finance plan; kept per account, so only whole selections have it. */
   plan: number | null
+  /** Marketing's own plan from the same sheet, kept row by row. */
+  forecast: number
   before: number
 }
 
@@ -509,14 +616,15 @@ export function costLines(metrics: Metrics, markets: string[], shared: string[],
     const isNow = nowSet.has(c.m)
     if (!isNow && !beforeSet.has(c.m)) continue
     const k = `${c.tag}|${c.line}`
-    const line = out.get(k) ?? { tag: c.tag, line: c.line, actual: 0, plan: withPlan ? 0 : null, before: 0 }
+    const line = out.get(k) ?? { tag: c.tag, line: c.line, actual: 0, plan: withPlan ? 0 : null, forecast: 0, before: 0 }
     if (isNow) {
       line.actual += c.actual
+      line.forecast += c.forecast ?? 0
       if (line.plan !== null) line.plan += c.plan ?? 0
     } else line.before += c.actual
     out.set(k, line)
   }
-  return [...out.values()].filter((l) => l.actual !== 0 || l.before !== 0 || (l.plan ?? 0) !== 0)
+  return [...out.values()].filter((l) => l.actual !== 0 || l.before !== 0 || (l.plan ?? 0) !== 0 || l.forecast !== 0)
     .sort((a, b) => COST_KINDS.indexOf(a.tag) - COST_KINDS.indexOf(b.tag) || b.actual - a.actual)
 }
 

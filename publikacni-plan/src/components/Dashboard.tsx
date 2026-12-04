@@ -1,10 +1,11 @@
 import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Minus, TriangleAlert } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
-import { daysInMonth, formatDate, formatRange, iso, MONTHS, overlaps, weekday, WEEKDAYS } from '../lib/dates'
+import { formatDate, formatRange, type ISODate, isISODate, MONTHS, overlaps, weekday, WEEKDAYS } from '../lib/dates'
 import { type AutoResults, autoFields, change, costTotals, emptyFinance, type Finance, formatCount, formatMoney, formatPercent, isCampaign, isEmptyFinance, kpis, lastYearOf, withAuto } from '../lib/finance'
 import {
-  channelGaps, channelMarkets, type ChannelStat, channelStats, compare, type Comparison, costLines, dailyMonths, formatDelta, formatPoints, formatShortCount, formatShortMoney,
-  type MetricKey, METRICS, type Metrics, month0Of, monthsOf, mtd, refreshState, type Scope, scopesOf, shiftMonth, type Span, type YearAlign, yearOfMonth, yearSeries,
+  channelGaps, channelMarkets, type ChannelStat, channelStats, compare, compareDays, type Comparison, costLines, DAILY_METRICS, dailySpan, dayRun, daySeries,
+  formatDelta, formatPoints, formatShortCount, formatShortMoney, type MetricKey, METRICS, type Metrics, month0Of, monthEnd, monthsOf, type Mtd, mtd, pickDays,
+  refreshState, type Scope, scopesOf, shiftMonth, type Span, type YearAlign, yearOfMonth, yearSeries,
 } from '../lib/metrics'
 import { type Akce } from '../lib/model'
 import { type ViewState } from '../lib/urlState'
@@ -59,12 +60,40 @@ function Body({ metrics, akce, finance, auto, pending, dash, onDash, onOpenAkce 
   const refresh = refreshState(metrics.status, now)
   const scopes = useMemo(() => scopesOf(metrics), [metrics])
   const scope = scopes.find((s) => s.id === dash.scope) ?? scopes[0]
+  const [align, setAlign] = useState<YearAlign>('weekday')
   const first = useMemo(() => metrics.months.reduce((a, r) => (r.m < a ? r.m : a), metrics.lastMonth), [metrics])
+  // Days are offered only to a selection that has them.
+  const daily = useMemo(() => dailySpan(metrics, scope.markets), [metrics, scope])
   const last = metrics.lastMonth
-  const month = dash.month && dash.month >= first && dash.month <= last ? dash.month : last
-  const months = useMemo(() => monthsOf(month, dash.span), [month, dash.span])
-  const cmp = useMemo(() => compare(metrics, scope, months), [metrics, scope, months])
+  // The month that is still running exists in the daily numbers only; it is the newest thing to look at.
+  const running = daily && daily.through.slice(0, 7) > last ? daily.through.slice(0, 7) : ''
+  const span: Span = dash.span === 'ytd' ? 'ytd' : 'month'
+  const newest = span === 'ytd' || !running ? last : running
+  const month = dash.month && dash.month >= first && dash.month <= newest ? dash.month : newest
+  const range = dash.span === 'range' && daily ? pickDays(dash.from, dash.to, daily, month) : null
+  // One period for the whole page: whole months, or days out of the daily numbers.
+  const dayFrom = range ? range.from : month === running && daily ? `${month}-01` : ''
+  const dayTo = range ? range.to : month === running && daily ? daily.through : ''
+  const byDays = dayFrom !== ''
+  const label = range
+    ? formatRange(range.from, range.to)
+    : byDays ? `${monthName(month)} ${yearOfMonth(month)}, data k ${formatDate(dayTo, false)}` : periodLabel(month, span)
+  const months = useMemo(() => (byDays ? [] : monthsOf(month, span)), [byDays, month, span])
+  const cmp = useMemo(
+    () => (byDays ? compareDays(metrics, scope, dayFrom, dayTo, align) : compare(metrics, scope, months)),
+    [metrics, scope, byDays, dayFrom, dayTo, align, months],
+  )
+  // The chart by days: the picked days, otherwise the month the period ends with.
+  const rangeFrom = range?.from ?? ''
+  const rangeTo = range?.to ?? ''
+  const run = useMemo(
+    () => (rangeFrom ? dayRun(metrics, scope, rangeFrom, rangeTo, align) : mtd(metrics, scope, month, align)),
+    [metrics, scope, rangeFrom, rangeTo, month, align],
+  )
   const preliminary = months.filter((m) => m > metrics.closedThrough)
+  const from = byDays ? dayFrom : `${months[0]}-01`
+  const to = byDays ? dayTo : monthEnd(months[months.length - 1])
+  const toLastMonth = () => onDash({ span: 'month', month: last })
 
   return (
     <>
@@ -75,17 +104,36 @@ function Body({ metrics, akce, finance, auto, pending, dash, onDash, onOpenAkce 
             {metrics.asOf && <>Data k {formatDate(metrics.asOf)}</>}
             {metrics.closedThrough && <> · účetně uzavřeno do: {monthName(metrics.closedThrough)} {yearOfMonth(metrics.closedThrough)}</>}
           </p>
+          {range && daily && <p className="mt-0.5 text-xs text-muted">Denní čísla jsou za {formatRange(daily.from, daily.through)}, z nich jde vybírat.</p>}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto sm:justify-end">
           <select aria-label="Trh" className={cx(inputClass, 'w-full sm:w-64')} value={scope.id} onChange={(e) => onDash({ scope: e.target.value })}>
             {scopes.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </select>
-          <div className="flex items-center rounded-lg bg-surface ring-1 ring-line">
-            <button type="button" disabled={month <= first} onClick={() => onDash({ month: shiftMonth(month, -1) })} className="rounded-l-lg p-1.5 text-muted hover:bg-raised hover:text-ink disabled:opacity-40" aria-label="Předchozí měsíc"><ChevronLeft className="size-5" /></button>
-            <span className="min-w-32 border-x border-line px-2.5 py-1 text-center text-[13px] font-bold text-ink">{monthName(month)} {yearOfMonth(month)}</span>
-            <button type="button" disabled={month >= last} onClick={() => onDash({ month: shiftMonth(month, 1) === last ? '' : shiftMonth(month, 1) })} className="rounded-r-lg p-1.5 text-muted hover:bg-raised hover:text-ink disabled:opacity-40" aria-label="Další měsíc"><ChevronRight className="size-5" /></button>
-          </div>
-          <Segmented label="Období" value={dash.span} onChange={(span) => onDash({ span })} options={[['month', 'Měsíc'], ['ytd', 'Od ledna']]} />
+          {range && daily ? (
+            <div className="flex items-center gap-1 rounded-lg bg-surface px-1.5 ring-1 ring-line">
+              <input
+                type="date" aria-label="Od" className={dateClass} value={range.from} min={daily.from} max={range.to}
+                onChange={(e) => { if (isISODate(e.target.value)) onDash({ from: e.target.value }) }}
+              />
+              <span className="text-muted" aria-hidden>–</span>
+              <input
+                type="date" aria-label="Do" className={dateClass} value={range.to} min={range.from} max={daily.through}
+                onChange={(e) => { if (isISODate(e.target.value)) onDash({ to: e.target.value }) }}
+              />
+            </div>
+          ) : (
+            <div className="flex items-center rounded-lg bg-surface ring-1 ring-line">
+              <button type="button" disabled={month <= first} onClick={() => onDash({ month: shiftMonth(month, -1) })} className="rounded-l-lg p-1.5 text-muted hover:bg-raised hover:text-ink disabled:opacity-40" aria-label="Předchozí měsíc"><ChevronLeft className="size-5" /></button>
+              <span className="min-w-32 border-x border-line px-2.5 py-1 text-center text-[13px] font-bold text-ink">{monthName(month)} {yearOfMonth(month)}</span>
+              <button type="button" disabled={month >= newest} onClick={() => onDash({ month: shiftMonth(month, 1) === newest ? '' : shiftMonth(month, 1) })} className="rounded-r-lg p-1.5 text-muted hover:bg-raised hover:text-ink disabled:opacity-40" aria-label="Další měsíc"><ChevronRight className="size-5" /></button>
+            </div>
+          )}
+          <Segmented
+            label="Období" value={range ? 'range' : span}
+            onChange={(v) => onDash(v === 'range' && daily ? { span: v, ...pickDays(dash.from, dash.to, daily, month) } : { span: v })}
+            options={daily ? [['month', 'Měsíc'], ['ytd', 'Od ledna'], ['range', 'Vlastní']] : [['month', 'Měsíc'], ['ytd', 'Od ledna']]}
+          />
         </div>
       </header>
 
@@ -101,23 +149,31 @@ function Body({ metrics, akce, finance, auto, pending, dash, onDash, onOpenAkce 
         </div>
       )}
 
-      <MtdCard metrics={metrics} scope={scope} />
-
-      <section aria-label={`Hlavní čísla za období ${periodLabel(month, dash.span)}`}>
-        <SectionTitle note={`${periodLabel(month, dash.span)} · proti stejnému období loni`}>Hlavní čísla</SectionTitle>
-        <Tiles cmp={cmp} />
+      <section aria-label={`Hlavní čísla za období ${label}`}>
+        <SectionTitle note={`${label} · proti ${!byDays ? 'stejnému období loni' : align === 'date' ? 'stejným datům loni' : 'stejným dnům v týdnu loni'}`}>Hlavní čísla</SectionTitle>
+        <Tiles cmp={cmp} byDays={byDays} month={byDays && !range ? run : null} />
         <Notes>
-          {cmp.missing.length > 0 && <li>Bez trhů, za které za toto období zatím nejsou data: {cmp.missing.join(', ')}.</li>}
+          {cmp.missing.length > 0 && <li>{byDays ? 'Bez trhů, které denní čísla nemají' : 'Bez trhů, za které za toto období zatím nejsou data'}: {cmp.missing.join(', ')}.</li>}
+          {byDays && <li>Čísla jsou z denních dat. Den se započítá až dva dny po svém konci, do té doby k němu dobíhají faktury. I potom se ještě asi o 4 % zvedne.</li>}
+          {byDays && <li>Loňské srovnání mají po dnech jen tržby. Náklady, PNO a cena za návštěvu jsou jen za celé měsíce.</li>}
           {preliminary.length > 0 && <li>{preliminary.map((m) => `${monthName(m)} ${yearOfMonth(m)}`).join(', ')}: před účetní uzávěrkou, čísla se ještě můžou změnit.</li>}
-          {!scope.whole && scope.shared.length === 0 && <li>Náklady jsou jen ty, které má finanční plán přiřazené přímo k tomuto trhu. Společné náklady (rádio, dárky, externisté) jsou vidět ve výběru „Všechny e-shopy“.</li>}
+          {!byDays && !scope.whole && scope.shared.length === 0 && <li>Náklady jsou jen ty, které má finanční plán přiřazené přímo k tomuto trhu. Společné náklady (rádio, dárky, externisté) jsou vidět ve výběru „Všechny e-shopy“.</li>}
           {cmp.mixed && <li>U menších trhů jsou za první půlrok 2025 k dispozici jen tržby za zboží (bez služeb a dopravy), meziroční růst tržeb proto vychází o něco vyšší.</li>}
         </Notes>
       </section>
 
-      <TrendCard metrics={metrics} scope={scope} year={yearOfMonth(month)} metric={dash.metric} onMetric={(metric) => onDash({ metric })} />
-      <ChannelsCard metrics={metrics} scope={scope} months={months} period={periodLabel(month, dash.span)} />
-      <CostCard metrics={metrics} scope={scope} cmp={cmp} months={months} period={periodLabel(month, dash.span)} />
-      <CampaignsCard akce={akce} finance={finance} auto={auto} pending={pending} scope={scope} months={months} period={periodLabel(month, dash.span)} onOpen={onOpenAkce} />
+      <TrendCard
+        metrics={metrics} scope={scope} year={yearOfMonth(range ? range.to.slice(0, 7) : month)} metric={dash.metric} onMetric={(metric) => onDash({ metric })}
+        run={run} days={range ? formatRange(range.from, range.to) : `${monthName(month)} ${yearOfMonth(month)}`} since={daily?.from ?? null} long={span === 'ytd' && !range}
+        align={align} onAlign={setAlign}
+      />
+      {byDays
+        ? <WholeMonthsOnly title="Kanály" text="Rozpad na kanály je z měsíčního exportu Power BI. Za jednotlivé dny ani za měsíc, který ještě běží, ho zdroj nemá." last={last} onMonth={toLastMonth} />
+        : <ChannelsCard metrics={metrics} scope={scope} months={months} period={label} />}
+      {byDays
+        ? <WholeMonthsOnly title="Brand a Performance" text="Náklady vede finanční plán po měsících. Za jednotlivé dny ani za měsíc, který ještě běží, je ukázat nejde." last={last} onMonth={toLastMonth} />
+        : <CostCard metrics={metrics} scope={scope} cmp={cmp} months={months} period={label} />}
+      <CampaignsCard akce={akce} finance={finance} auto={auto} pending={pending} scope={scope} from={from} to={to} period={label} onOpen={onOpenAkce} />
       <SourcesCard metrics={metrics} />
     </>
   )
@@ -138,6 +194,23 @@ function SectionTitle({ children, note, action }: { children: ReactNode; note?: 
       </div>
       {action}
     </div>
+  )
+}
+
+const dateClass = 'rounded-md border-0 bg-transparent px-1 py-1.5 text-[13px] font-bold text-ink focus:ring-2 focus:ring-accent focus:outline-none'
+
+const titled = (text: string) => `${text[0].toUpperCase()}${text.slice(1)}`
+
+/** Stands in for a card whose numbers the sources keep by whole months, when the page shows days. */
+function WholeMonthsOnly({ title, text, last, onMonth }: { title: string; text: string; last: string; onMonth: () => void }) {
+  return (
+    <Card label={title}>
+      <SectionTitle>{title}</SectionTitle>
+      <p className="text-sm text-muted">{text}</p>
+      <button type="button" onClick={onMonth} className="mt-3 rounded-lg px-3 py-1.5 text-[13px] font-semibold text-ink ring-1 ring-line-strong hover:bg-raised">
+        Ukázat {monthName(last)} {yearOfMonth(last)}
+      </button>
+    </Card>
   )
 }
 
@@ -168,8 +241,9 @@ interface TileProps {
   value: string
   /** Full value for the title attribute, when the tile shows a shortened one. */
   exact?: string
-  delta: ReactNode
-  before: string
+  /** Change against last year and last year's value; left out where the sources have no last year. */
+  delta?: ReactNode
+  before?: string
   extra?: ReactNode
 }
 
@@ -178,15 +252,41 @@ function Tile({ label, help, value, exact, delta, before, extra }: TileProps) {
     <div className="rounded-xl bg-surface p-3.5 ring-1 ring-line">
       <p className="flex items-center gap-1 text-xs font-semibold text-muted">{label}{help && <HelpDot text={help} label={`${label}: jak se počítá`} />}</p>
       <p className="mt-1 font-display text-2xl leading-tight font-semibold text-ink tabular-nums" title={exact}>{value}</p>
-      <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted">{delta}<span>loni {before}</span></p>
+      {before !== undefined && <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted">{delta}<span>loni {before}</span></p>}
       {extra && <p className="mt-0.5 text-xs text-muted">{extra}</p>}
     </div>
   )
 }
 
-function Tiles({ cmp }: { cmp: Comparison }) {
+/** `byDays`: the numbers come from the daily rows, which have no costs and of last year only the revenue. `month`: the running month, for its outlook. */
+function Tiles({ cmp, byDays, month }: { cmp: Comparison; byDays: boolean; month: Mtd | null }) {
   const { now, before } = cmp
   const fulfilment = now.target && now.targetRevenue !== null ? now.targetRevenue / now.target : null
+  if (byDays) {
+    return (
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Tile
+          label="Tržby bez DPH" value={formatShortMoney(now.revenue)} exact={formatMoney(now.revenue)}
+          delta={<Delta diff={change(now.revenue, before.revenue)} />} before={formatShortMoney(before.revenue)}
+          extra={(
+            <>
+              {fulfilment !== null && <span className="block">plán na ty dny {formatShortMoney(now.target)} · plnění <strong className="text-ink">{formatPercent(fulfilment, 1)}</strong></span>}
+              {month && month.monthPlan !== null && (
+                <span className="block">
+                  plán měsíce {formatShortMoney(month.monthPlan)}
+                  {month.outlook !== null && <> · výhled <strong className="text-ink">{formatShortMoney(month.outlook)}</strong> <HelpDot text="Plán měsíce násobený tím, jak se zatím plní denní plán. Počítá se od třetího dne měsíce." label="Výhled měsíce: jak se počítá" /></>}
+                </span>
+              )}
+            </>
+          )}
+        />
+        <Tile label="Objednávky" value={formatCount(now.orders)} />
+        <Tile label="Návštěvy" help="Sessions z GA4 se souhlasem." value={formatShortCount(now.sessions)} exact={formatCount(now.sessions)} />
+        <Tile label="Konverze" help="Objednávky děleno návštěvami." value={formatPercent(now.conversion, 2)} />
+        <Tile label="Průměrná objednávka" help="Tržby děleno objednávkami." value={formatMoney(now.aov === null ? null : Math.round(now.aov))} />
+      </div>
+    )
+  }
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Tile
@@ -219,149 +319,134 @@ function Tiles({ cmp }: { cmp: Comparison }) {
   )
 }
 
-// ---------- month to date ----------
+// ---------- trend: the days of the period, or its year month by month ----------
 
-function MtdCard({ metrics, scope }: { metrics: Metrics; scope: Scope }) {
-  const months = useMemo(() => dailyMonths(metrics), [metrics])
-  const [picked, setPicked] = useState<string | null>(null)
+const axisMoney = (v: number) => (v >= 1e6 ? `${(v / 1e6).toLocaleString('cs-CZ')} mil.` : v >= 1e3 ? `${(v / 1e3).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} tis.` : v.toLocaleString('cs-CZ'))
+const axisCount = axisMoney
+const axisPercent = (v: number) => `${(v * 100).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} %`
+
+type Grain = 'day' | 'month'
+
+interface TrendProps {
+  metrics: Metrics
+  scope: Scope
+  /** Year of the chart by months. */
+  year: number
+  metric: string
+  onMetric: (m: string) => void
+  /** The days to draw; null when the daily numbers do not cover them. */
+  run: Mtd | null
+  /** What those days are called: "listopad 2026", "10. 11. – 20. 11. 2026". */
+  days: string
+  /** First day the daily numbers have; null when there are none at all. */
+  since: ISODate | null
+  /** The period is longer than a month, so months are the first look. */
+  long: boolean
+  align: YearAlign
+  onAlign: (a: YearAlign) => void
+}
+
+function TrendCard({ metrics, scope, year, metric, onMetric, run, days, since, long, align, onAlign }: TrendProps) {
+  const [picked, setPicked] = useState<{ grain: Grain; period: string } | null>(null)
   const [view, setView] = useState<'total' | 'day'>('total')
-  const [align, setAlign] = useState<YearAlign>('weekday')
-  const month = picked && months.includes(picked) ? picked : months.at(-1)
-  const data = useMemo(() => (month ? mtd(metrics, scope, month, align) : null), [metrics, scope, month, align])
-  if (!month) return null
-  const title = `${monthName(month)[0].toUpperCase()}${monthName(month).slice(1)} ${yearOfMonth(month)} po dnech`
-  const picker = months.length > 1 && (
-    <Segmented label="Měsíc po dnech" value={month} onChange={setPicked} options={months.map((m): [string, string] => [m, monthName(m)])} />
+  const period = `${long ? 'ytd ' : ''}${days}`
+  // Months can always be shown; days asked for elsewhere do not carry over to a period that may not have them.
+  const kept = picked && (picked.grain === 'month' || picked.period === period) ? picked.grain : null
+  const grain: Grain = !since ? 'month' : kept ?? (run && !long ? 'day' : 'month')
+  const wanted: MetricKey = metric in METRICS ? (metric as MetricKey) : 'revenue'
+  // Costs are kept by months, so the days fall back to revenue for a metric that needs them.
+  const key: MetricKey = grain === 'day' && !DAILY_METRICS.includes(wanted) ? 'revenue' : wanted
+  const def = METRICS[key]
+  const yearly = useMemo(() => yearSeries(metrics, scope, year, key), [metrics, scope, year, key])
+  const format = (v: number | null) => (def.kind === 'percent' ? formatPercent(v, def.digits ?? 1) : def.kind === 'count' ? formatCount(v) : def.digits ? formatMoney(v) : formatShortMoney(v))
+  const axisFormat = def.kind === 'percent' ? axisPercent : def.kind === 'count' ? axisCount : axisMoney
+  const controls = (
+    <div className="flex flex-wrap items-center gap-2">
+      {since && <Segmented label="Po dnech nebo po měsících" value={grain} onChange={(g) => setPicked({ grain: g, period })} options={[['day', 'Dny'], ['month', 'Měsíce']]} />}
+      <div className="w-52 max-w-full">
+        <select aria-label="Metrika" className={inputClass} value={key} onChange={(e) => onMetric(e.target.value === 'revenue' ? '' : e.target.value)}>
+          {(Object.keys(METRICS) as MetricKey[]).filter((k) => grain === 'month' || DAILY_METRICS.includes(k)).map((k) => <option key={k} value={k}>{METRICS[k].label}</option>)}
+        </select>
+      </div>
+    </div>
   )
-  if (!data) {
+
+  if (grain === 'month') {
+    const series: LineSeries[] = [
+      { key: 'now', label: String(year), color: THIS_YEAR, primary: true, values: yearly.now },
+      { key: 'before', label: String(year - 1), color: LAST_YEAR, values: yearly.before },
+    ]
     return (
-      <Card label={title}>
-        <SectionTitle action={picker}>{title}</SectionTitle>
-        <p className="text-sm text-muted">Denní čísla jsou jen za e-shopy Růžový Slon a Kondomshop. Pro tento výběr nejsou.</p>
+      <Card label="Vývoj po měsících">
+        <SectionTitle note={`${def.label}, ${year} proti ${year - 1}`} action={controls}>Vývoj po měsících</SectionTitle>
+        <Legend series={series} />
+        <div className="mt-2">
+          <LineChart series={series} labels={MONTHS} ticks={MONTHS.map((_, i) => String(i + 1))} format={format} axisFormat={axisFormat} label={`${def.label} po měsících, ${year} a ${year - 1}`} />
+        </div>
       </Card>
     )
   }
-  const complete = data.through === data.points.at(-1)?.d
-  const daily = view === 'day'
-  const labels = data.points.map((p) => `${WEEKDAYS[weekday(p.d)]} ${formatDate(p.d, false)}`)
+
+  const title = `${titled(days)} po dnech`
+  if (!run) {
+    return (
+      <Card label={title}>
+        <SectionTitle action={controls}>{title}</SectionTitle>
+        <p className="text-sm text-muted">Denní čísla za toto období nejsou{since ? `, začínají ${formatDate(since)}` : ''}. Vývoj po měsících ukáže přepínač „Měsíce“.</p>
+      </Card>
+    )
+  }
+  const complete = run.through === run.points.at(-1)?.d
+  const byDay = view === 'day'
+  const revenue = key === 'revenue'
+  const few = run.points.length <= 10
   const series: LineSeries[] = [
-    { key: 'now', label: 'Letos', color: THIS_YEAR, primary: true, values: data.points.map((p) => (daily ? p.revenue : p.cumRevenue)) },
-    { key: 'plan', label: 'Plán', color: PLAN, dashed: true, values: data.points.map((p) => (daily ? p.plan : p.cumPlan)) },
-    { key: 'before', label: 'Loni', color: LAST_YEAR, values: data.points.map((p) => (daily ? p.lastYear : p.cumLastYear)) },
+    { key: 'now', label: 'Letos', color: THIS_YEAR, primary: true, values: daySeries(run, key, !byDay) },
+    ...(revenue ? [
+      { key: 'plan', label: 'Plán', color: PLAN, dashed: true, values: run.points.map((p) => (byDay ? p.plan : p.cumPlan)) },
+      { key: 'before', label: 'Loni', color: LAST_YEAR, values: run.points.map((p) => (byDay ? p.lastYear : p.cumLastYear)) },
+    ] : []),
   ]
-  const sameDays = align === 'date' ? 'stejným datům' : 'stejným dnům'
-  const stat = 'rounded-xl bg-raised px-3 py-2.5'
+  const how = byDay ? 'jednotlivé dny' : 'nasčítaně od prvního dne'
   return (
     <Card label={title}>
-      <SectionTitle
-        note={`Tržby bez DPH ${daily ? 'za jednotlivé dny' : complete ? 'nasčítané den po dni' : 'od začátku měsíce (MTD)'}, ${complete ? 'celý měsíc' : `data k ${formatDate(data.through, false)}`}`}
-        action={picker}
-      >
+      <SectionTitle note={`${revenue ? 'Tržby bez DPH' : def.label}: ${how}, ${complete ? 'všechny dny' : `data k ${formatDate(run.through, false)}`}`} action={controls}>
         {title}
       </SectionTitle>
-      <div className="space-y-4">
-        <dl className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-5">
-          <div className={stat}>
-            <dt className="text-xs font-semibold text-muted">{complete ? 'Tržby za měsíc' : 'Tržby od začátku měsíce'}</dt>
-              <dd className="font-display text-2xl leading-tight font-semibold text-ink tabular-nums" title={formatMoney(data.revenue)}>{formatShortMoney(data.revenue)}</dd>
-            {data.orders && <dd className="text-xs text-muted">{formatCount(data.orders.value)} objednávek</dd>}
-          </div>
-          <div className={stat}>
-            <dt className="text-xs font-semibold text-muted">{complete ? 'Proti plánu' : 'Proti plánu k datu'}</dt>
-            <dd className="text-lg"><Delta diff={change(data.revenue, data.planToDate)} /></dd>
-            <dd className="text-xs text-muted">plán {formatShortMoney(data.planToDate)}</dd>
-          </div>
-          <div className={stat}>
-            <dt className="text-xs font-semibold text-muted">{complete ? 'Proti loňsku' : `Proti ${sameDays} loni`}</dt>
-            <dd className="text-lg"><Delta diff={change(data.revenue, data.lastYearToDate)} /></dd>
-            <dd className="text-xs text-muted">loni {formatShortMoney(data.lastYearToDate)}</dd>
-          </div>
-          {!complete && (
-            <div className={stat}>
-              <dt className="flex items-center gap-1 text-xs font-semibold text-muted">Výhled měsíce <HelpDot text="Plán měsíce násobený tím, jak se zatím plní denní plán. Počítá se od třetího dne měsíce." label="Výhled měsíce: jak se počítá" /></dt>
-              <dd className="text-lg font-semibold text-ink tabular-nums">{data.outlook === null ? '–' : formatShortMoney(data.outlook)}</dd>
-              <dd className="text-xs text-muted">plán měsíce {formatShortMoney(data.monthPlan)}{data.lastYearMonth !== null && <> · loni {formatShortMoney(data.lastYearMonth)}</>}</dd>
-            </div>
-          )}
-          {data.sessions && (
-            <div className={stat}>
-              <dt className="text-xs font-semibold text-muted">Návštěvy</dt>
-              <dd className="text-lg font-semibold text-ink tabular-nums">{formatShortCount(data.sessions.value)}</dd>
-              {data.sessions.through !== data.through && <dd className="text-xs text-muted">k {formatDate(data.sessions.through, false)}</dd>}
-            </div>
-          )}
-        </dl>
-        <div className="min-w-0">
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <Segmented label="Zobrazení tržeb" value={view} onChange={setView} options={[['total', 'Nasčítaně'], ['day', 'Po dnech']]} />
-            <Segmented label="Srovnání s loňskem" value={align} onChange={setAlign} options={[['weekday', 'Pondělí na pondělí'], ['date', 'Datum na datum']]} />
-          </div>
-          <Legend series={series} />
-          <div className="mt-2">
-            <LineChart
-              series={series} labels={labels}
-              ticks={data.points.map((_, i) => (i === 0 || (i + 1) % 5 === 0 ? String(i + 1) : ''))}
-              format={formatShortMoney} axisFormat={axisMoney} height={260}
-              label={`${title}: tržby ${daily ? 'za jednotlivé dny' : 'nasčítané po dnech'}, letos, plán a loni`}
-            />
-          </div>
-        </div>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Segmented label="Součet nebo jednotlivé dny" value={view} onChange={setView} options={[['total', 'Nasčítaně'], ['day', 'Po dnech']]} />
+        {revenue && <Segmented label="Srovnání s loňskem" value={align} onChange={onAlign} options={[['weekday', 'Pondělí na pondělí'], ['date', 'Datum na datum']]} />}
+      </div>
+      {series.length > 1 && <Legend series={series} />}
+      <div className="mt-2">
+        <LineChart
+          series={series} labels={run.points.map((p) => `${WEEKDAYS[weekday(p.d)]} ${formatDate(p.d, false)}`)}
+          ticks={run.points.map((p, i) => {
+            const n = Number(p.d.slice(8, 10))
+            // A run over more months marks where the next one starts; the day before gives up its label to make room.
+            if (n === 1 && i > 0) return formatDate(p.d, false)
+            if (!few && run.points[i + 1]?.d.endsWith('-01')) return ''
+            return few || n % 5 === 0 || (i === 0 && n % 5 < 4) ? String(n) : ''
+          })}
+          format={format} axisFormat={axisFormat} height={260}
+          label={`${title}: ${def.label.toLowerCase()}, ${how}${revenue ? ', letos, plán a loni' : ''}`}
+        />
       </div>
       <Notes>
-        {data.missing.length > 0 && <li>Denní čísla nejsou pro: {data.missing.join(', ')}.</li>}
-        {align === 'weekday'
+        {run.missing.length > 0 && <li>Denní čísla nejsou pro: {run.missing.join(', ')}.</li>}
+        {!revenue && <li>Plán a loňské dny mají v denních datech jen tržby, {def.label.toLowerCase()} proto ukazuje jen letošek.</li>}
+        {revenue && (align === 'weekday'
           ? <li>Loni = stejné dny v týdnu před rokem (o 364 dní dřív), aby se víkendy srovnávaly s víkendy.</li>
-          : <li>Loni = stejné datum před rokem. Dny v týdnu se nekryjí, víkend letos může vycházet proti všednímu dni loni.</li>}
-        {align === 'date' && data.lastYearMonth === null && (
+          : <li>Loni = stejné datum před rokem. Dny v týdnu se nekryjí, víkend letos může vycházet proti všednímu dni loni.</li>)}
+        {revenue && align === 'date' && run.lastYearMonth === null && (
           <li>
-            {data.points.every((p) => p.lastYear === null)
+            {run.points.every((p) => p.lastYear === null)
               ? 'Loňská čísla podle data zatím v datech nejsou. Doplní je příští obnova dat.'
               : 'Pro srovnání podle data chybí loňská čísla některého dne, proto není součet za loňsko.'}
           </li>
         )}
         <li>Den se započítá až dva dny po svém konci, do té doby k němu dobíhají faktury. I potom se ještě asi o 4 % zvedne.</li>
       </Notes>
-    </Card>
-  )
-}
-
-const axisMoney = (v: number) => (v >= 1e6 ? `${(v / 1e6).toLocaleString('cs-CZ')} mil.` : v >= 1e3 ? `${Math.round(v / 1e3).toLocaleString('cs-CZ')} tis.` : v.toLocaleString('cs-CZ'))
-const axisCount = axisMoney
-const axisPercent = (v: number) => `${(v * 100).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} %`
-
-// ---------- trend ----------
-
-function TrendCard({ metrics, scope, year, metric, onMetric }: { metrics: Metrics; scope: Scope; year: number; metric: string; onMetric: (m: string) => void }) {
-  const key: MetricKey = metric in METRICS ? (metric as MetricKey) : 'revenue'
-  const def = METRICS[key]
-  const data = useMemo(() => yearSeries(metrics, scope, year, key), [metrics, scope, year, key])
-  const format = (v: number | null) => (def.kind === 'percent' ? formatPercent(v, def.digits ?? 1) : def.kind === 'count' ? formatCount(v) : def.digits ? formatMoney(v) : formatShortMoney(v))
-  const series: LineSeries[] = [
-    { key: 'now', label: String(year), color: THIS_YEAR, primary: true, values: data.now },
-    { key: 'before', label: String(year - 1), color: LAST_YEAR, values: data.before },
-  ]
-  return (
-    <Card label="Vývoj po měsících">
-      <SectionTitle
-        note={`${def.label}, ${year} proti ${year - 1}`}
-        action={(
-          <div className="w-56 max-w-full">
-            <select aria-label="Metrika" className={inputClass} value={key} onChange={(e) => onMetric(e.target.value === 'revenue' ? '' : e.target.value)}>
-              {(Object.keys(METRICS) as MetricKey[]).map((k) => <option key={k} value={k}>{METRICS[k].label}</option>)}
-            </select>
-          </div>
-        )}
-      >
-        Vývoj po měsících
-      </SectionTitle>
-      <Legend series={series} />
-      <div className="mt-2">
-        <LineChart
-          series={series} labels={MONTHS} ticks={MONTHS.map((_, i) => String(i + 1))}
-          format={format} axisFormat={def.kind === 'percent' ? axisPercent : def.kind === 'count' ? axisCount : axisMoney}
-          label={`${def.label} po měsících, ${year} a ${year - 1}`}
-        />
-      </div>
     </Card>
   )
 }
@@ -497,8 +582,9 @@ function ChannelRowView({ c, max }: { c: ChannelStat; max: number }) {
 function CostCard({ metrics, scope, cmp, months, period }: { metrics: Metrics; scope: Scope; cmp: Comparison; months: string[]; period: string }) {
   const lines = useMemo(() => costLines(metrics, cmp.markets, scope.shared, months, scope.whole), [metrics, cmp.markets, scope, months])
   const withPlan = lines.some((l) => (l.plan ?? 0) > 0)
+  const withForecast = lines.some((l) => l.forecast > 0)
   const of = (tag: string) => lines.filter((l) => l.tag === tag)
-  const total = (tag: string, key: 'actual' | 'before' | 'plan') => of(tag).reduce((a, l) => a + (l[key] ?? 0), 0)
+  const total = (tag: string, key: 'actual' | 'before' | 'plan' | 'forecast') => of(tag).reduce((a, l) => a + (l[key] ?? 0), 0)
   if (lines.length === 0) {
     return (
       <Card label="Brand a Performance">
@@ -508,12 +594,14 @@ function CostCard({ metrics, scope, cmp, months, period }: { metrics: Metrics; s
     )
   }
   const cell = 'px-2.5 py-1.5 text-right tabular-nums'
-  const row = (label: ReactNode, actual: number, plan: number | null, before: number, strong = false) => (
+  const row = (label: ReactNode, actual: number, plan: number | null, forecast: number, before: number, strong = false) => (
     <>
       <th scope="row" className={cx('py-1.5 pr-3 text-left', strong ? 'font-bold text-ink' : 'pl-5 font-medium text-ink')}>{label}</th>
       <td className={cx(cell, 'text-ink', strong && 'font-bold')}>{formatMoney(actual)}</td>
       {withPlan && <td className={cx(cell, 'text-muted')}>{plan ? formatMoney(plan) : '–'}</td>}
       {withPlan && <td className={cx(cell, 'text-muted')}>{plan ? formatPercent(actual / plan, 0) : '–'}</td>}
+      {withForecast && <td className={cx(cell, 'text-muted')}>{forecast ? formatMoney(forecast) : '–'}</td>}
+      {withForecast && <td className={cx(cell, 'text-muted')}>{forecast ? formatPercent(actual / forecast, 0) : '–'}</td>}
       <td className={cx(cell, 'text-muted')}>{before ? formatMoney(before) : '–'}</td>
       <td className="px-2.5 py-1.5 text-right"><Delta diff={change(actual, before || null)} good="none" /></td>
     </>
@@ -529,13 +617,15 @@ function CostCard({ metrics, scope, cmp, months, period }: { metrics: Metrics; s
         ]}
       />
       <div className="-mx-4 mt-4 overflow-x-auto px-4 sm:-mx-5 sm:px-5">
-        <table className="w-full min-w-[560px] text-[13px]">
+        <table className={cx('w-full text-[13px]', withPlan && withForecast ? 'min-w-[760px]' : 'min-w-[560px]')}>
           <thead className="text-xs text-muted">
             <tr className="border-b border-line">
               <th scope="col" className="py-2 pr-3 text-left font-semibold">Položka</th>
               <th scope="col" className="px-2.5 py-2 text-right font-semibold">Skutečnost</th>
-              {withPlan && <th scope="col" className="px-2.5 py-2 text-right font-semibold">Plán</th>}
-              {withPlan && <th scope="col" className="px-2.5 py-2 text-right font-semibold">Čerpání</th>}
+              {withPlan && <th scope="col" className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">Plán FP</th>}
+              {withPlan && <th scope="col" className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">Čerpání FP</th>}
+              {withForecast && <th scope="col" className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">Plán MKT</th>}
+              {withForecast && <th scope="col" className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">Čerpání MKT</th>}
               <th scope="col" className="px-2.5 py-2 text-right font-semibold">Loni</th>
               <th scope="col" className="px-2.5 py-2 text-right font-semibold">Meziročně</th>
             </tr>
@@ -543,15 +633,15 @@ function CostCard({ metrics, scope, cmp, months, period }: { metrics: Metrics; s
           {(['Brand', 'Performance'] as const).map((tag) => of(tag).length > 0 && (
             <tbody key={tag}>
               <tr className="border-b border-line bg-raised/60">
-                {row(<span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[3px]" style={{ background: tag === 'Brand' ? BRAND : PERFORMANCE }} aria-hidden />{tag}</span>, total(tag, 'actual'), withPlan ? total(tag, 'plan') : null, total(tag, 'before'), true)}
+                {row(<span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[3px]" style={{ background: tag === 'Brand' ? BRAND : PERFORMANCE }} aria-hidden />{tag}</span>, total(tag, 'actual'), withPlan ? total(tag, 'plan') : null, total(tag, 'forecast'), total(tag, 'before'), true)}
               </tr>
-              {of(tag).map((l) => <tr key={l.line} className="border-b border-line">{row(l.line, l.actual, l.plan, l.before)}</tr>)}
+              {of(tag).map((l) => <tr key={l.line} className="border-b border-line">{row(l.line, l.actual, l.plan, l.forecast, l.before)}</tr>)}
             </tbody>
           ))}
           {of('Ostatní').length > 0 && (
             <tbody>
               <tr className="text-muted">
-                {row(<span className="font-medium text-muted">Mimo reklamu</span>, total('Ostatní', 'actual'), withPlan ? total('Ostatní', 'plan') : null, total('Ostatní', 'before'))}
+                {row(<span className="font-medium text-muted">Mimo reklamu</span>, total('Ostatní', 'actual'), withPlan ? total('Ostatní', 'plan') : null, total('Ostatní', 'forecast'), total('Ostatní', 'before'))}
               </tr>
             </tbody>
           )}
@@ -560,7 +650,8 @@ function CostCard({ metrics, scope, cmp, months, period }: { metrics: Metrics; s
       <Notes>
         <li>Štítky Brand a Performance jsou převzaté z finančního plánu marketingu. PNO se počítá jen z Brand + Performance.</li>
         {of('Ostatní').length > 0 && <li>Mimo reklamu: {of('Ostatní').map((l) => l.line).join(', ')}. Do PNO se nepočítá.</li>}
-        {withPlan && <li>Plán = finanční plán na ten rok. Je vedený po účtech, ne po zemích, proto se ukazuje jen u výběru za všechny e-shopy nebo celou firmu.</li>}
+        {withPlan && <li>Plán FP = finanční plán na ten rok. Je vedený po účtech, ne po zemích, proto se ukazuje jen u výběru za všechny e-shopy nebo celou firmu.</li>}
+        {withForecast && <li>Plán MKT = marketingový plán ze stejné tabulky (sloupec „MKT plán“), vedený po řádcích. Položka, kterou finanční plán nemá, má aspoň ten.</li>}
       </Notes>
     </Card>
   )
@@ -574,15 +665,14 @@ interface CampaignsProps {
   auto: Map<string, AutoResults>
   pending: Set<string>
   scope: Scope
-  months: string[]
+  /** First and last day of the period. */
+  from: ISODate
+  to: ISODate
   period: string
   onOpen: (id: string) => void
 }
 
-function CampaignsCard({ akce, finance, auto, pending, scope, months, period, onOpen }: CampaignsProps) {
-  const from = iso(yearOfMonth(months[0]), month0Of(months[0]), 1)
-  const lastMonth = months[months.length - 1]
-  const to = iso(yearOfMonth(lastMonth), month0Of(lastMonth), daysInMonth(yearOfMonth(lastMonth), month0Of(lastMonth)))
+function CampaignsCard({ akce, finance, auto, pending, scope, from, to, period, onOpen }: CampaignsProps) {
   const inPeriod = akce.filter(isCampaign)
     .filter((a) => overlaps(a.dateFrom, a.dateTo, from, to))
     .filter((a) => scope.whole || a.domains.length === 0 || a.domains.some((d) => scope.markets.includes(d)))

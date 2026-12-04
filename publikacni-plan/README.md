@@ -28,12 +28,16 @@ rs-publikacni-plan.netlify.app.
   když žádná navázaná není, ty, které během kampaně běžely ve stejných zemích), pole pro výsledky
   (tržby, objednávky, návštěvy, zhlédnutí) a z nich spočítané PNO, cena za návštěvu, cena za
   zhlédnutí, průměrná objednávka a konverze. Logika je v `src/lib/finance.ts`.
-- **Dashboard**: tržby po dnech proti plánu a loňsku (MTD; přepínače „Nasčítaně / Po dnech“
-  a „Pondělí na pondělí / Datum na datum“ pro srovnání s loňskem), hlavní čísla za měsíc nebo od ledna
-  s meziročním srovnáním (tržby, objednávky, návštěvy, konverze, průměrná objednávka, náklady na
-  reklamu, PNO, cena za návštěvu), vývoj po měsících, kanály, náklady Brand / Performance proti
-  plánu a kampaně z plánu. Výběr trhu, měsíce a období je v adrese stránky. Výpočty jsou
-  v `src/lib/metrics.ts`, grafy v `src/components/charts.tsx`.
+- **Dashboard**: období nahoře platí pro celou stránku. Jde vybrat měsíc (šipkami až do měsíce,
+  který právě běží; ten se počítá z denních čísel do posledního započteného dne), „Od ledna“ nebo
+  „Vlastní“ období od–do ze dnů, které mají denní čísla. Pod ním hlavní čísla s meziročním
+  srovnáním (tržby, objednávky, návštěvy, konverze, průměrná objednávka; za celé měsíce i náklady
+  na reklamu, PNO a cena za návštěvu), jeden graf s přepínačem „Dny / Měsíce“ a výběrem metriky
+  (po dnech „Nasčítaně / Po dnech“ a u tržeb plán a loňsko „Pondělí na pondělí / Datum na datum“),
+  kanály, náklady Brand / Performance proti plánu (finanční plán „Plán FP“ i marketingový
+  „Plán MKT“) a kampaně z plánu. Kanály a náklady jsou jen za celé měsíce; u vlastního období
+  a u běžícího měsíce to stránka napíše a nabídne poslední celý měsíc. Výběr trhu, období a metriky
+  je v adrese stránky. Výpočty jsou v `src/lib/metrics.ts`, grafy v `src/components/charts.tsx`.
 - **Kdo vidí peníze**: náklady, výsledky a dashboard vidí jen lidé ze seznamu v Nastavení
   (`plan_access/finance`), ne celá firma. Hlídají to pravidla ve Firestore.
 - **Nastavení**: seznamy domén, kanálů, prodejen a typů akcí, šablony publikací, významné dny na
@@ -155,6 +159,9 @@ v Google Cloud console (IAM) potřebuje ještě role *Firebase Rules Admin* a *S
   (29. únor se srovnává s 28.), dashboard mezi nimi přepíná.
 - **Náklady**: list `Náklady_MKT_<rok>` finančního plánu, každý rok ze svého listu, řádky nad
   `MKT TOTAL` se štítkem Brand / Performance / Ostatní. Projekty pod `MKT TOTAL` se nepočítají.
+  Ke každému měsíci se bere skutečnost, plán z finančního plánu (v dashboardu „Plán FP“, vedený po
+  účtech za celou firmu) a marketingový plán (sloupec „MKT plán“, v dashboardu „Plán MKT“, vedený
+  po řádcích). Položka, kterou finanční plán nevyplňuje, tak má aspoň plán marketingový.
 
 Nový měsíc ani nový rok nepotřebují zásah: listy `RRRR_MM Přehled trhů`, `RRRR_MM Křivky targetu`
 a `Náklady_MKT_<rok>` si úloha najde podle názvu. Kopie se slovem ZÁLOHA přeskočí.

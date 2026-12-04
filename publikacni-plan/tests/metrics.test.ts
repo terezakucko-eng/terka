@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { niceScale } from '../src/components/charts'
 import {
-  channelGaps, channelStats, compare, costLines, coverage, dailyMonths, emptyMetrics, formatDelta, formatPoints, formatShortCount, formatShortMoney,
-  type Metrics, monthsOf, mtd, normalizeMetrics, refreshState, scopesOf, shiftMonth, totals, yearBefore, yearSeries,
+  channelGaps, channelStats, compare, compareDays, costLines, coverage, dailyMonths, dailySpan, dayRun, daySeries, emptyMetrics, formatDelta, formatPoints,
+  formatShortCount, formatShortMoney, type Metrics, monthsOf, mtd, normalizeMetrics, pickDays, refreshState, scopesOf, shiftMonth, totals, yearBefore, yearSeries,
 } from '../src/lib/metrics'
 
 const CZ = 'Růžový Slon CZ'
@@ -180,6 +180,61 @@ describe('month to date', () => {
     expect(stored.days.map((d) => [d.lastYear, d.lastYearDate])).toEqual([[11, null], [null, 8]])
   })
 
+  it('keeps orders and visits of each day, and gives every daily metric by day or running', () => {
+    const m = data()
+    const r = mtd(m, scope(m, CZ), '2026-12')
+    if (!r) throw new Error('no days')
+    expect(r.points.map((p) => p.orders)).toEqual([1, 2, 3, null, null])
+    expect(r.points.map((p) => p.cumSessions)).toEqual([100, 220, 360, null, null])
+    expect(daySeries(r, 'revenue', false)).toEqual([10, 12, 14, null, null])
+    expect(daySeries(r, 'orders', true)).toEqual([1, 3, 6, null, null])
+    expect(daySeries(r, 'conversion', false)).toEqual([1 / 100, 2 / 120, 3 / 140, null, null])
+    expect(daySeries(r, 'aov', true)).toEqual([10, 22 / 3, 36 / 6, null, null])
+    expect(daySeries(r, 'pno', false)).toEqual([null, null, null, null, null])              // costs are kept by months
+  })
+
+  it('stops a running total at the first day without the number', () => {
+    const m = data({ days: data().days.map((d) => (d.d === '2026-12-02' ? { ...d, sessions: null } : d)) })
+    const r = mtd(m, scope(m, CZ), '2026-12')
+    expect(r?.points.map((p) => p.cumSessions)).toEqual([100, null, null, null, null])
+    expect(r?.points.map((p) => p.sessions)).toEqual([100, null, 140, null, null])
+  })
+
+  it('runs over any days picked by date', () => {
+    const m = data()
+    const r = dayRun(m, scope(m, CZ), '2026-12-02', '2026-12-04')
+    expect(r).toMatchObject({ from: '2026-12-02', to: '2026-12-04', through: '2026-12-03', dayCount: 2, revenue: 26, planToDate: 24, lastYearToDate: 22, monthPlan: 36, outlook: null })
+    expect(r?.points.map((p) => p.d)).toEqual(['2026-12-02', '2026-12-03', '2026-12-04'])
+    expect(dayRun(m, scope(m, CZ), '2026-11-01', '2026-11-30')).toBeNull()
+  })
+
+  it('knows which days the daily numbers cover and keeps a pick inside them', () => {
+    expect(dailySpan(data())).toEqual({ from: '2026-12-01', to: '2026-12-05', through: '2026-12-03' })
+    expect(dailySpan(emptyMetrics())).toBeNull()
+    expect(dailySpan(data(), [CZ])).toMatchObject({ through: '2026-12-03' })
+    expect(dailySpan(data(), [SK])).toBeNull()    // a market without daily numbers is not offered days
+    const daily = { from: '2026-11-01', through: '2026-12-03' }
+    expect(pickDays('2026-11-10', '2026-11-20', daily, '2026-12')).toEqual({ from: '2026-11-10', to: '2026-11-20' })
+    expect(pickDays('2026-10-10', '2027-01-20', daily, '2026-12')).toEqual({ from: '2026-11-01', to: '2026-12-03' })
+    expect(pickDays('2026-11-20', '2026-11-10', daily, '2026-12')).toEqual({ from: '2026-11-20', to: '2026-11-20' })
+    expect(pickDays('', '', daily, '2026-11')).toEqual({ from: '2026-11-01', to: '2026-11-30' })       // nothing picked: the month on screen
+    expect(pickDays('', 'zítra', daily, '2026-09')).toEqual({ from: '2026-12-01', to: '2026-12-03' })  // no days there: the newest month
+  })
+
+  it('gives the main numbers of days: no costs, and of last year only the revenue', () => {
+    const m = data()
+    const c = compareDays(m, scope(m, 'Růžový Slon'), '2026-12-01', '2026-12-05')
+    expect(c.now).toMatchObject({ revenue: 36, orders: 6, sessions: 360, target: 36, targetRevenue: 36, ads: null, pno: null, costPerSession: null })
+    expect(c.now.conversion).toBeCloseTo(6 / 360)
+    expect(c.now.aov).toBeCloseTo(6)
+    expect(c.before).toMatchObject({ revenue: 33, orders: null, sessions: null, conversion: null })
+    expect(c).toMatchObject({ markets: [CZ], missing: [SK], mixed: false })
+    expect(compareDays(m, scope(m, CZ), '2026-12-02', '2026-12-03').now.revenue).toBe(26)
+    expect(compareDays(m, scope(m, CZ), '2026-12-01', '2026-12-05', 'date').before.revenue).toBe(30)
+    const gap = data({ days: data().days.map((d) => (d.d === '2026-12-02' ? { ...d, lastYearDate: null } : d)) })
+    expect(compareDays(gap, scope(gap, CZ), '2026-12-01', '2026-12-05', 'date').before.revenue).toBeNull()
+  })
+
   it('gives no outlook from the first two days', () => {
     const m = data({ days: data().days.map((d) => (d.d === '2026-12-03' ? { ...d, revenue: null } : d)) })
     const r = mtd(m, scope(m, CZ), '2026-12')
@@ -221,11 +276,19 @@ describe('cost lines', () => {
     const m = data()
     const s = scope(m, 'eshopy')
     expect(costLines(m, s.markets, s.shared, ['2026-11'], true)).toEqual([
-      { tag: 'Brand', line: 'TV', actual: 20, plan: 25, before: 10 },
-      { tag: 'Performance', line: 'Google Ads', actual: 30, plan: 28, before: 20 },
-      { tag: 'Ostatní', line: 'Mzdy', actual: 99, plan: 0, before: 0 },
+      { tag: 'Brand', line: 'TV', actual: 20, plan: 25, forecast: 0, before: 10 },
+      { tag: 'Performance', line: 'Google Ads', actual: 30, plan: 28, forecast: 0, before: 20 },
+      { tag: 'Ostatní', line: 'Mzdy', actual: 99, plan: 0, forecast: 0, before: 0 },
     ])
-    expect(costLines(m, [CZ], [], ['2026-11'], false)).toEqual([{ tag: 'Performance', line: 'Google Ads', actual: 30, plan: null, before: 20 }])
+    expect(costLines(m, [CZ], [], ['2026-11'], false)).toEqual([{ tag: 'Performance', line: 'Google Ads', actual: 30, plan: null, forecast: 0, before: 20 }])
+  })
+
+  it('carries the marketing plan, which a single market has too', () => {
+    const line = { m: '2026-11', market: CZ, tag: 'Performance' as const, line: 'Sklik', plan: null }
+    const m = data({ costs: [{ ...line, actual: 8, forecast: 10 }] })
+    expect(costLines(m, [CZ], [], ['2026-11'], false)).toEqual([{ tag: 'Performance', line: 'Sklik', actual: 8, plan: null, forecast: 10, before: 0 }])
+    const ahead = data({ costs: [{ ...line, actual: 0, forecast: 10 }] })                    // planned, nothing spent yet
+    expect(costLines(ahead, [CZ], [], ['2026-11'], true).map((l) => [l.line, l.plan, l.forecast])).toEqual([['Sklik', 0, 10]])
   })
 })
 
