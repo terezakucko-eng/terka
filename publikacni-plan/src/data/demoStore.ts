@@ -6,11 +6,15 @@
 import type { User } from 'firebase/auth'
 import { useMemo, useSyncExternalStore } from 'react'
 import { significantDayId, significantDays } from '../lib/holidays'
+import type { ExportState } from '../lib/exportState'
+import { type AutoResults, cleanFinance, type Finance, type FinanceAccess, normalizeAutoResults } from '../lib/finance'
+import { emptyMetrics, type Metrics, normalizeMetrics } from '../lib/metrics'
 import { type Migrated, migrateCampaign, migrateYearly, type OldCampaign, type OldYearDoc } from '../lib/migrate'
-import { type Akce, type AkceInput, DEFAULT_LISTS, type Lists, type Person, type Publikace, type PublikaceInput } from '../lib/model'
+import { type Akce, type AkceInput, DEFAULT_LISTS, DEFAULT_TEMPLATES, type Lists, type Person, type Publikace, type PublikaceInput, type Template } from '../lib/model'
+import { normalizeTemplates } from '../lib/templates'
 import type { AuthState, Live } from './store'
 
-export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
+export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', finance: 'plan_finance', access: 'plan_access', metrics: 'plan_metrics', export: 'plan_export', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
 
 const KEY = 'publikacni-plan-ukazka-v1'
 const DEMO_PERSON: Person = { uid: 'ukazka', name: 'Ukázkový uživatel', email: 'ukazka@ruzovyslon.cz' }
@@ -24,6 +28,9 @@ interface DB {
   akce: Akce[]
   publikace: Publikace[]
   lists: Lists | null
+  templates: Template[] | null
+  finance: Record<string, Finance>
+  access: FinanceAccess
 }
 
 function readOld(): Old {
@@ -46,6 +53,10 @@ function seed(): DB {
     akce: [...migrateYearly(old.yearly).map((m) => ({ id: m.id, ...m.data, ...tracked(DEMO_PERSON, at) })), ...days],
     publikace: old.campaigns.map(migrateCampaign).filter((m) => m !== null).map((m) => ({ id: m.id, ...m.data, ...tracked(DEMO_PERSON, at) })),
     lists: null,
+    templates: null,
+    finance: {},
+    // In the preview everybody sees the money side, so it can be tried out.
+    access: { admins: [DEMO_PERSON.email], viewers: [] },
   }
 }
 
@@ -54,11 +65,14 @@ function load(): DB | null {
     const raw = localStorage.getItem(KEY)
     if (!raw) return null
     const saved = JSON.parse(raw) as DB
-    // Saved before stores existed: fill in the field, keep the viewer's edits.
+    // Saved by an older version: fill in what it lacked, keep the viewer's edits.
     return {
       ...saved,
       akce: saved.akce.map((a) => ({ ...a, stores: a.stores ?? [] })),
       publikace: saved.publikace.map((p) => ({ ...p, stores: p.stores ?? [] })),
+      templates: saved.templates ? normalizeTemplates(saved.templates) : null,
+      finance: saved.finance ?? {},
+      access: saved.access ?? { admins: [DEMO_PERSON.email], viewers: [] },
     }
   } catch {
     return null
@@ -127,6 +141,55 @@ export function useLists(enabled: boolean): Lists {
   return enabled && lists ? { ...DEFAULT_LISTS, ...lists } : DEFAULT_LISTS
 }
 
+export function useTemplates(enabled: boolean): Template[] {
+  const { templates } = useDb()
+  return enabled && templates ? templates : DEFAULT_TEMPLATES
+}
+
+export function useFinanceAccess(enabled: boolean): FinanceAccess | null {
+  const { access } = useDb()
+  return enabled ? access : null
+}
+
+/** The preview has no server, so nothing is exported from it. */
+export function useExportState(): ExportState | null {
+  return null
+}
+
+interface DemoNumbers {
+  metrics: Metrics
+  auto: Map<string, AutoResults>
+}
+
+let demoNumbers: DemoNumbers | null = null
+/** Dashboard numbers embedded in the preview page (#demo-metrics); without them the dashboard shows its empty state. */
+function readNumbers(): DemoNumbers {
+  if (demoNumbers) return demoNumbers
+  try {
+    const text = typeof document === 'undefined' ? null : document.getElementById('demo-metrics')?.textContent
+    const raw: unknown = text ? JSON.parse(text) : null
+    demoNumbers = { metrics: raw ? normalizeMetrics(raw) : emptyMetrics(), auto: normalizeAutoResults((raw as { campaigns?: unknown } | null)?.campaigns) }
+  } catch {
+    demoNumbers = { metrics: emptyMetrics(), auto: new Map() }
+  }
+  return demoNumbers
+}
+
+const NO_AUTO = new Map<string, AutoResults>()
+
+export function useMetrics(enabled: boolean): Live<Metrics> {
+  return useMemo(() => ({ data: enabled ? readNumbers().metrics : null, error: null }), [enabled])
+}
+
+export function useAutoResults(enabled: boolean): Map<string, AutoResults> {
+  return enabled ? readNumbers().auto : NO_AUTO
+}
+
+export function useFinance(enabled: boolean): Live<Map<string, Finance>> {
+  const { finance } = useDb()
+  return useMemo(() => ({ data: enabled ? new Map(Object.entries(finance)) : null, error: null }), [finance, enabled])
+}
+
 // ---------- zápis ----------
 
 const stamp = (by: Person) => ({ updatedAt: Date.now(), updatedBy: by })
@@ -163,16 +226,29 @@ export async function moveAkce(id: string, dateFrom: string, dateTo: string, by:
   commit({ ...db, akce: db.akce.map((a) => (a.id === id ? { ...a, dateFrom, dateTo, ...stamp(by) } : a)) })
 }
 
-export async function deleteAkce(id: string, by: Person) {
+export async function deleteAkce(id: string, by: Person, withFinance = false) {
   commit({
     ...db,
     akce: db.akce.filter((a) => a.id !== id),
     publikace: db.publikace.map((p) => (p.akceId === id ? { ...p, akceId: null, ...stamp(by) } : p)),
+    finance: withFinance ? Object.fromEntries(Object.entries(db.finance).filter(([k]) => k !== id)) : db.finance,
   })
+}
+
+export async function saveFinance(akceId: string, finance: Finance, by: Person) {
+  commit({ ...db, finance: { ...db.finance, [akceId]: { ...cleanFinance(finance), ...stamp(by) } } })
+}
+
+export async function saveFinanceAccess(access: FinanceAccess) {
+  commit({ ...db, access })
 }
 
 export async function saveLists(lists: Lists) {
   commit({ ...db, lists })
+}
+
+export async function saveTemplates(items: Template[]) {
+  commit({ ...db, templates: items })
 }
 
 export async function createMissing<T extends object>(col: 'akce' | 'publikace', items: Migrated<T>[], by: Person): Promise<number> {
@@ -187,6 +263,8 @@ export async function readOldApp() {
   return { campaigns: old.campaigns as { id: string }[], yearly: old.yearly as Record<string, Record<string, unknown>> }
 }
 
-export async function readEverything() {
-  return { exportedAt: new Date().toISOString(), akce: db.akce, publikace: db.publikace, settings: db.lists ? [{ id: 'lists', ...db.lists }] : [] }
+export async function readEverything(withFinance = false) {
+  const settings = [...(db.lists ? [{ id: 'lists', ...db.lists }] : []), ...(db.templates ? [{ id: 'templates', items: db.templates }] : [])]
+  const finance = Object.entries(db.finance).map(([id, f]) => ({ id, ...f }))
+  return { exportedAt: new Date().toISOString(), akce: db.akce, publikace: db.publikace, settings, ...(withFinance ? { finance } : {}) }
 }

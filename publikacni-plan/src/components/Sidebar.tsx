@@ -1,18 +1,20 @@
-import { CalendarDays, CalendarHeart, GanttChart, List, LogOut, Monitor, Moon, Plus, Settings, Store, Sun, X } from 'lucide-react'
+import { CalendarDays, CalendarHeart, ChartNoAxesCombined, GanttChart, List, LogOut, Monitor, Moon, Plus, Settings, Store, Sun, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { isDemo } from '../config'
 import { logOut } from '../data/store'
 import { hue } from '../lib/colors'
 import { EMPTY_FILTERS, type Filters, isFiltered } from '../lib/filters'
+import { HELP } from '../lib/help'
 import { brandsOf, countriesOf, type Lists, type Person } from '../lib/model'
 import { useTheme, type ThemePref } from '../lib/theme'
 import { type View } from '../lib/urlState'
-import { Button, cx, toggle } from './ui'
+import { Button, cx, Hint, toggle } from './ui'
 
 const NAV: [View, string, typeof CalendarDays][] = [
   ['kalendar', 'Kalendář', CalendarDays],
   ['rok', 'Rok', GanttChart],
   ['seznam', 'Seznam', List],
+  ['dashboard', 'Dashboard', ChartNoAxesCombined],
   ['nastaveni', 'Nastavení', Settings],
 ]
 
@@ -25,6 +27,8 @@ interface Props {
   filters: Filters
   onFilters: (f: Filters) => void
   showChannels: boolean
+  /** The dashboard holds money data: offered only to people with the finance access. */
+  showDashboard: boolean
   brandCounts: Map<string, number>
   person: Person
   photo: string | null
@@ -50,7 +54,7 @@ function SectionTitle({ children, action }: { children: string; action?: ReactNo
   )
 }
 
-export function Sidebar({ view, onView, lists, filters, onFilters, showChannels, brandCounts, person, photo, onNewPublikace, onNewAkce, onClose }: Props) {
+export function Sidebar({ view, onView, lists, filters, onFilters, showChannels, showDashboard, brandCounts, person, photo, onNewPublikace, onNewAkce, onClose }: Props) {
   const [allChannels, setAllChannels] = useState(false)
   const brands = brandsOf(lists.domains)
   const countries = countriesOf(lists.domains)
@@ -76,12 +80,12 @@ export function Sidebar({ view, onView, lists, filters, onFilters, showChannels,
       </div>
 
       <div className="grid grid-cols-[1fr_auto] gap-2 px-1">
-        <Button variant="primary" onClick={onNewPublikace}><Plus className="size-4" /> Publikace</Button>
-        <Button onClick={onNewAkce} title="Nová akce do ročního plánu"><Plus className="size-4" /> Akce</Button>
+        <Hint text={HELP.publikace}><Button variant="primary" className="flex-1" onClick={onNewPublikace}><Plus className="size-4" /> Publikace</Button></Hint>
+        <Hint text={HELP.akce}><Button onClick={onNewAkce}><Plus className="size-4" /> Akce</Button></Hint>
       </div>
 
       <nav aria-label="Pohledy" className="space-y-0.5">
-        {NAV.map(([v, label, Icon]) => (
+        {NAV.filter(([v]) => v !== 'dashboard' || showDashboard).map(([v, label, Icon]) => (
           <button
             key={v}
             type="button"
@@ -97,7 +101,7 @@ export function Sidebar({ view, onView, lists, filters, onFilters, showChannels,
         ))}
       </nav>
 
-      {view !== 'nastaveni' && (
+      {view !== 'nastaveni' && view !== 'dashboard' && (
         <div className="space-y-5">
           <section>
             <SectionTitle action={isFiltered(filters) && (

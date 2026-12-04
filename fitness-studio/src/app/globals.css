@@ -318,6 +318,28 @@ input[type="datetime-local"] {
   }
 }
 
+/* The last days of an offer (akční lišta, pop-up): a festive red the eye can't miss, a slow gold shine passing over it. */
+@utility bg-festive {
+  background:
+    linear-gradient(105deg, transparent 20%, rgb(247 219 180 / 0.32) 50%, transparent 80%) 0 0 / 40% 100% no-repeat,
+    linear-gradient(90deg, #8c1b2b, #c22a3d 50%, #8c1b2b);
+  animation: festive-shine 5s ease-in-out infinite;
+}
+@keyframes festive-shine {
+  0%,
+  35% {
+    background-position: -70% 0, 0 0;
+  }
+  100% {
+    background-position: 170% 0, 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bg-festive {
+    animation: none;
+  }
+}
+
 /* a gentle nudge on the main call to action (akční lišta, pop-up) */
 @keyframes cta {
   0%,

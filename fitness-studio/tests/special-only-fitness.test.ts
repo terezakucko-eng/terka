@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { announcements, classSessions, content, media } from "@/db/schema";
-import { hours, makeSession, testDb } from "./helpers";
+import { hours, makeSession, replay, testDb } from "./helpers";
 
 let h: Awaited<ReturnType<typeof testDb>>;
 beforeAll(async () => {
@@ -35,7 +35,9 @@ describe("migration 0155: the Zumba SPECIAL evening with the fitness at 18:00 on
   it("nor while the Toning still takes place", async () => {
     await makeSession(h.db, { id: FITNESS, startsAt: hours(60), title: "Zumba fitness SPECIAL", note: NOTE, noFreeEntry: true });
     await makeSession(h.db, { id: TONING, startsAt: hours(59), title: "Zumba Toning SPECIAL", note: NOTE, noFreeEntry: true });
-    // the bar and the pop-up as the studio had them (before 0161 put membership back in the bar)
+    // the bar and the pop-up as the studio had them (before 0161 put membership back in the bar, 0194 the December pop-up)
+    await replay(h.db, "0145_special_no_free_entry.sql", "'popup.title'");
+    await replay(h.db, "0148_bundle_links.sql", "'popup.buttonLabel3'");
     await setText("promoBar.text", "💃 Pondělí 16. 11.2026 - Zumba a Toning SPECIAL s Márou, Marťou a Terkou!");
     await setText("promoBar.linkUrl", `/nastenka#${POST}`);
     await setText("popup.title", "💃 Zumba a Toning SPECIAL s Márou, Marťou a Terkou – pondělí 16. 11.");

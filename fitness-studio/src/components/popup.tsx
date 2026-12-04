@@ -4,12 +4,12 @@ import { getDb } from "@/db";
 import { seatsLeft } from "@/domain/booking";
 import { dateKey } from "@/lib/dates";
 import { popupOver, popupSlot, weekdayIndex } from "@/lib/popup-seen";
-import { nbsp } from "@/lib/typography";
 import { isYes, sessionOf, spotsHint } from "@/lib/spots";
-import { upcomingDeadlines } from "@/lib/countdown";
+import { inFinalStretch, upcomingDeadlines } from "@/lib/countdown";
 import { ContentImage } from "./content-image";
 import { Countdown } from "./countdown";
 import { PopupShell } from "./popup-shell";
+import { Em } from "@/components/em";
 
 
 /**
@@ -19,7 +19,11 @@ import { PopupShell } from "./popup-shell";
 export async function Popup() {
   const c = await getContent();
   const today = dateKey(new Date());
-  const s = popupSlot({ title: c("popupNext.title"), from: c("popupNext.from") }, today);
+  const s = popupSlot(
+    { title: c("popupNext.title"), from: c("popupNext.from"), alternate: c("popupNext.alternate"), until: c("popupNext.until") },
+    today,
+    { title: c("popup.title"), until: c("popup.until") },
+  );
   const title = c(`${s}.title`).trim();
   const until = c(`${s}.until`).trim();
   if (!title || popupOver(until, today)) return null;
@@ -27,10 +31,14 @@ export async function Popup() {
   // a live countdown to the end of the offer (seconds ticking); after one end the next one takes over
   const countdownText = c(`${s}.countdown`).trim();
   const deadlines = upcomingDeadlines(countdownText);
-  const countdown = deadlines.length > 0 && <Countdown deadlines={deadlines} variant="tiles" />;
+  // the offer's last days: the countdown sits on a festive red band – and the pop-up shows once more to those who closed it
+  const final = inFinalStretch(deadlines);
+  const countdown = deadlines.length > 0 && <Countdown deadlines={deadlines} variant="tiles" light={final} />;
   const image = c(`${s}.image`).trim();
   // a poster's text is too small on a phone – a portrait version shows there instead
   const imageMobile = image ? c(`${s}.imageMobile`).trim() : "";
+  // two offers, two pictures side by side – each one leads where its button does
+  const image2 = image ? c(`${s}.image2`).trim() : "";
   const url = c(`${s}.buttonUrl`).trim();
   const buttons = [
     { label: c(`${s}.buttonLabel`).trim(), url },
@@ -51,12 +59,33 @@ export async function Popup() {
     ...(/^https?:\/\//.test(href) ? { target: "_blank", rel: "noreferrer" } : {}),
   });
   const first = left.get(sessionOf(buttons[0]?.url ?? "") ?? "");
-  // two classes to choose from (17:00 / 18:00) are equal choices – same size, both with the arrow
-  const equal = buttons.length > 1 && buttons.every((b) => !!sessionOf(b.url));
+  // two classes to choose from (17:00 / 18:00), or two offers with a picture each, are equal choices – same size, both with the arrow
+  const equal = buttons.length > 1 && (!!image2 || buttons.every((b) => !!sessionOf(b.url)));
   // a finished poster says it all – without text only the (clickable) picture and the buttons show
   const imageOnly = !!image && !text;
   const big =
     "bg-gold inline-flex animate-[cta_2.4s_ease-in-out_infinite] items-center justify-center gap-2 rounded-full px-7 py-4 text-center text-sm font-bold uppercase tracking-[0.14em] text-les shadow-[0_10px_28px_-10px_rgba(103,67,41,.7)]";
+  const pair = image2 && (
+    <div className="grid grid-cols-2 gap-1">
+      {[image, image2].map((src, i) => {
+        const pic = (
+          <div className="relative aspect-square overflow-hidden sm:aspect-[4/3]">
+            <ContentImage src={src} alt={buttons[i]?.label || title} fill sizes="(min-width: 640px) 24rem, 50vw" className="object-cover" />
+          </div>
+        );
+        return buttons[i] ? (
+          <Link key={src + i} {...linkProps(buttons[i].url)} className="block">
+            {pic}
+          </Link>
+        ) : (
+          <div key={src + i}>{pic}</div>
+        );
+      })}
+    </div>
+  );
+  // under two pictures: two equal buttons, each under its picture
+  const pairButton =
+    "bg-gold inline-flex h-full animate-[cta_2.4s_ease-in-out_infinite] items-center justify-center gap-1.5 rounded-full px-3 py-3.5 text-center text-xs font-bold uppercase tracking-[0.1em] text-les shadow-[0_10px_28px_-10px_rgba(103,67,41,.7)] sm:text-sm";
   const buttonRow = (buttons.length > 0 || featured) && (
     <div className={imageOnly ? "flex flex-col gap-2 p-4 sm:p-5" : "mt-6 flex flex-col gap-2"}>
       {featured && (
@@ -65,7 +94,7 @@ export async function Popup() {
           <span aria-hidden>→</span>
         </Link>
       )}
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className={pair ? "grid grid-cols-2 gap-2" : "flex flex-col gap-2 sm:flex-row"}>
       {buttons.map((b, i) => {
         const n = left.get(sessionOf(b.url) ?? "");
         const primary = !featured && (i === 0 || equal);
@@ -74,9 +103,11 @@ export async function Popup() {
             <Link
               {...linkProps(b.url)}
               className={
-                primary
-                  ? big
-                  : "bg-gold inline-flex items-center justify-center rounded-full px-6 py-3 text-center text-xs font-semibold uppercase tracking-[0.15em] text-les"
+                pair
+                  ? pairButton
+                  : primary
+                    ? big
+                    : "bg-gold inline-flex items-center justify-center rounded-full px-6 py-3 text-center text-xs font-semibold uppercase tracking-[0.15em] text-les"
               }
             >
               {b.label}
@@ -114,34 +145,40 @@ export async function Popup() {
   );
   return (
     <PopupShell
-      id={`${title}|${text}|${image}|${until}|${[featured, ...buttons].flatMap((b) => (b ? [b.label] : [])).join("|")}${countdownText ? `|${countdownText}` : ""}`}
+      id={`${title}|${text}|${image}${image2 ? `+${image2}` : ""}|${until}|${[featured, ...buttons].flatMap((b) => (b ? [b.label] : [])).join("|")}${countdownText ? `|${countdownText}` : ""}${final ? "|final" : ""}`}
       wide={imageOnly}
       repeatDay={weekdayIndex(c(`${s}.repeatDay`))}
     >
-      {image &&
-        (url && buttons.length < 2 ? (
-          // the picture is usually the poster itself – a tap on it does what the button does
-          <Link {...linkProps(url)} className="block">
-            {picture}
-          </Link>
-        ) : (
-          picture
-        ))}
+      {pair ||
+        (image &&
+          (url && buttons.length < 2 ? (
+            // the picture is usually the poster itself – a tap on it does what the button does
+            <Link {...linkProps(url)} className="block">
+              {picture}
+            </Link>
+          ) : (
+            picture
+          )))}
       {imageOnly ? (
         <>
           <h2 className="sr-only">{title}</h2>
-          {countdown && <div className="px-4 pt-4 sm:px-5 sm:pt-5">{countdown}</div>}
+          {countdown && <div className={final ? "bg-festive px-4 py-4 sm:px-5 sm:py-5" : "px-4 pt-4 sm:px-5 sm:pt-5"}>{countdown}</div>}
           {buttonRow}
         </>
       ) : (
         <div className="p-7 sm:p-8">
+          {final && countdown && (
+            <div className="bg-festive -mx-7 -mt-7 mb-6 px-7 pb-6 pt-7 sm:-mx-8 sm:-mt-8 sm:px-8 sm:pt-8">
+              <div className="pr-8">{countdown}</div>
+            </div>
+          )}
           {/* the live count up top, so it's the first thing read */}
           {first !== undefined && first <= 4 && (
             <p className="mb-3 inline-flex rounded-full bg-chyba/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-chyba">🔥 {spotsHint(first)}</p>
           )}
-          {countdown && <div className="mb-5 pr-8">{countdown}</div>}
+          {!final && countdown && <div className="mb-5 pr-8">{countdown}</div>}
           <h2 className="pr-8 text-2xl font-semibold tracking-tight">{title}</h2>
-          {text && <p className="mt-3 whitespace-pre-line text-les/75">{nbsp(text)}</p>}
+          {text && <p className="mt-3 whitespace-pre-line text-les/75"><Em text={text} /></p>}
           {buttonRow}
         </div>
       )}

@@ -1,3 +1,5 @@
+import { REMEMBER, isOver, plannedShows } from "./rotation";
+
 /**
  * The pop-up shows once per content version; with a repeat weekday it comes back
  * on that day (once that day) even for visitors who closed it before.
@@ -20,29 +22,52 @@ export function weekdayIndex(text: string): number | null {
 const localDay = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-/** What the browser remembers after closing: the version and the day it was closed. */
-export function seenValue(id: string, now = new Date()) {
-  return JSON.stringify({ id, on: localDay(now) });
-}
+type Seen = { id: string; on: string | null };
 
-/** Should the pop-up show, given what the browser remembers (older visits stored just the version)? */
-export function popupDue(stored: string | null, id: string, repeatDay: number | null, now = new Date()) {
-  let seenId = stored;
-  let on: string | null = null;
+/** The closed versions the browser remembers – older visits stored one version, or just its id. */
+function seenList(stored: string | null): Seen[] {
+  if (!stored) return [];
   try {
-    const v = JSON.parse(stored ?? "");
-    if (v && typeof v === "object") ({ id: seenId, on } = v);
+    const v: unknown = JSON.parse(stored);
+    const list = Array.isArray(v) ? v : [v];
+    const out = list.flatMap((x) =>
+      x && typeof x === "object" && typeof (x as Seen).id === "string" ? [{ id: (x as Seen).id, on: (x as Seen).on ?? null }] : [],
+    );
+    if (out.length > 0 || Array.isArray(v)) return out;
   } catch {}
-  if (seenId !== id) return true;
-  return repeatDay !== null && now.getDay() === repeatDay && on !== localDay(now);
+  return [{ id: stored, on: null }];
 }
 
-const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+/** What the browser remembers after closing: this version and the day, plus the last few closed before. */
+export function seenValue(id: string, now = new Date(), stored: string | null = null) {
+  const rest = seenList(stored).filter((s) => s.id !== id);
+  return JSON.stringify([{ id, on: localDay(now) }, ...rest].slice(0, REMEMBER));
+}
 
-/** Which pop-up shows today: the next one (Další vyskakovací okno) from its date on, else the current one. */
-export function popupSlot(next: { title: string; from: string }, today: string): "popup" | "popupNext" {
-  return next.title.trim() && isDate(next.from.trim()) && today >= next.from.trim() ? "popupNext" : "popup";
+/** Should the pop-up show, given what the browser remembers? Two pop-ups taking turns are each closed once. */
+export function popupDue(stored: string | null, id: string, repeatDay: number | null, now = new Date()) {
+  const seen = seenList(stored).find((s) => s.id === id);
+  if (!seen) return true;
+  return repeatDay !== null && now.getDay() === repeatDay && seen.on !== localDay(now);
+}
+
+/**
+ * Which pop-up shows today: the next one (Další vyskakovací okno) from its date on, else the current one.
+ * With „Střídat po dnech“ the two take turns while both run (see plannedShows).
+ */
+export function popupSlot(
+  next: { title: string; from: string; alternate?: string; until?: string },
+  today: string,
+  current?: { title: string; until: string },
+): "popup" | "popupNext" {
+  return plannedShows(
+    { filled: next.title.trim() !== "", from: next.from, alternate: next.alternate, until: next.until },
+    today,
+    current && { filled: current.title.trim() !== "", until: current.until },
+  )
+    ? "popupNext"
+    : "popup";
 }
 
 /** The pop-up has ended (its "until" day is over). */
-export const popupOver = (until: string, today: string) => isDate(until) && today > until;
+export const popupOver = isOver;

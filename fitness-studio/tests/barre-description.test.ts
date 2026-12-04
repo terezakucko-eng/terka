@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { classTypes } from "@/db/schema";
 import { templateFor } from "@/domain/lesson-templates";
+import { stripEm } from "@/lib/em";
 import { testDb } from "./helpers";
 
 let h: Awaited<ReturnType<typeof testDb>>;
@@ -14,10 +15,11 @@ afterAll(async () => h.close());
 const barre = async () => (await h.db.select().from(classTypes).where(eq(classTypes.slug, "barre")))[0];
 
 describe("migration 0151: Barre isn't ballet", () => {
-  it("describes Barre as strength training with ballet, pilates and DNS – and its props", async () => {
+  it("describes Barre as strength training with ballet, pilates and DNS – and its props (since 0197 in the new words)", async () => {
     const d = (await barre()).description;
-    expect(d).toMatch(/^Barre není balet – je to posilování inspirované baletní technikou, pilates a zdravotním cvičením s prvky DNS\./);
-    expect(d).toContain("u tyče, se zátěžovými míčky, gumičkou i jógovými bločky");
+    // since 0206 with the important words in bold (**…**)
+    expect(stripEm(d)).toMatch(/^Barre není balet\. Je to chytré posilování inspirované baletní technikou, pilates a zdravotním cvičením s prvky DNS/);
+    expect(d).toContain("u tyče se zátěžovými míčky, gumičkou a jógovými bločky");
     // the ready-made template for a new lesson says the same
     expect(templateFor({ slug: "barre", name: "Barre" })?.description).toBe(d);
   });

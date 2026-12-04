@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { sql } from "drizzle-orm";
 import { createDb, runMigrations } from "@/db";
 import {
   classSessions,
@@ -69,4 +71,13 @@ export async function makeProduct(
     .values({ name: "Produkt", price: 100000, ...over })
     .returning();
   return p;
+}
+
+/**
+ * Runs again the statements of an older migration that contain `match` (all of them without it) – to rebuild the
+ * content a later migration has since replaced (e.g. the pop-up as it was in November).
+ */
+export async function replay(db: Awaited<ReturnType<typeof testDb>>["db"], file: string, match = "") {
+  for (const statement of readFileSync(`drizzle/${file}`, "utf8").split("--> statement-breakpoint"))
+    if (statement.includes(match)) await db.execute(sql.raw(statement));
 }

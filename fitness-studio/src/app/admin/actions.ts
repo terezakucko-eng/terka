@@ -38,6 +38,8 @@ import {
 } from "@/domain/booking";
 import { deleteClassType, deleteProduct } from "@/domain/catalog";
 import { LESSON_TEMPLATES, templateFor } from "@/domain/lesson-templates";
+import { benefitList } from "@/lib/benefits";
+import { funFactLines } from "@/lib/fun-facts";
 import { setDraftHidden } from "@/domain/lesson-drafts";
 import { deleteClient, deleteClients, deleteOrder, deleteOrders, purgeSession, seriesFrom } from "@/domain/cleanup";
 import { cancelOrder, fulfillOrder, paidLateOk, sellAtReception } from "@/domain/orders";
@@ -110,6 +112,8 @@ export async function saveClassTypeAction(_: FormState, fd: FormData): Promise<F
       name,
       slug: field.str(fd, "slug") || slugify(name),
       description: field.str(fd, "description"),
+      benefits: benefitList(field.str(fd, "benefits")).join("\n"),
+      funFacts: funFactLines(field.str(fd, "funFacts")).join("\n"),
       keywords: field.str(fd, "keywords").slice(0, 500),
       durationMin: field.int(fd, "durationMin") ?? 60,
       capacity: field.int(fd, "capacity") ?? 12,
@@ -351,6 +355,7 @@ export async function saveSettingsAction(_: FormState, fd: FormData): Promise<Fo
     }
     if (values.pendingPaymentMinutes! < 30)
       throw new UserError("Čekání na platbu musí být alespoň 30 minut (limit Stripe).");
+    if (values.emptyClassSweepHour! > 23) throw new UserError("Mazání prázdných lekcí: hodina 1–23, nebo 0 = vypnuto.");
     await saveSettings(await getDb(), values);
     return done("Nastavení uloženo.");
   });

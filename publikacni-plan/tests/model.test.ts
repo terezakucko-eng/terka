@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_FILTERS, matchAkce, matchPublikace } from '../src/lib/filters'
 import { significantDays } from '../src/lib/holidays'
-import { type Akce, type Publikace, SIGNIFICANT_DAY, brandsOf, emptyLinks, splitDomain, statusOf } from '../src/lib/model'
+import { type Akce, type Publikace, SIGNIFICANT_DAY, brandsOf, emptyLinks, isWebLink, splitDomain, statusOf } from '../src/lib/model'
 
 const pub = (over: Partial<Publikace> = {}): Publikace => ({
   id: 'p', name: 'Newsletter Valentýn', dateFrom: '2027-02-01', dateTo: '2027-02-14', channels: ['Newsletter'],
@@ -70,5 +70,16 @@ describe('significant days', () => {
     expect(days['Black Friday 2027'].dateFrom).toBe('2027-11-26')
     expect(days['Cyber Monday 2027'].dateFrom).toBe('2027-11-29')
     expect(significantDays(2027).every((d) => d.type === SIGNIFICANT_DAY && d.dateFrom <= d.dateTo)).toBe(true)
+  })
+})
+
+describe('links', () => {
+  it('offers only web addresses as clickable links', () => {
+    expect(isWebLink('https://app.basecamp.com/3317373/buckets/45674654/todolists/9467320222')).toBe(true)
+    expect(isWebLink('  http://example.com/a?b=1#c ')).toBe(true)
+    expect(isWebLink('')).toBe(false)
+    expect(isWebLink('mini pomůcky')).toBe(false)
+    expect(isWebLink('javascript:alert(1)')).toBe(false)
+    expect(isWebLink('https://example.com a další text')).toBe(false)
   })
 })

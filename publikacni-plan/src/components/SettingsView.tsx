@@ -1,12 +1,17 @@
-import { Download, Plus, Upload, X } from 'lucide-react'
+import { Download, ExternalLink, Pencil, Plus, Sheet, Trash2, Upload, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { isDemo } from '../config'
-import { createMissing, readEverything, readOldApp, saveLists } from '../data/store'
+import { isAllowedEmail, isDemo } from '../config'
+import { createMissing, readEverything, readOldApp, saveFinanceAccess, saveLists, saveTemplates, useExportState } from '../data/store'
+import { hue } from '../lib/colors'
 import { download } from '../lib/csv'
+import { exportCounts } from '../lib/exportState'
+import { type FinanceAccess, isFinanceAdmin, normalizeAccess } from '../lib/finance'
 import { significantDayId, significantDays } from '../lib/holidays'
 import { type Migrated, migrateCampaign, migrateYearly, type OldCampaign, type OldYearDoc, unknownDomains } from '../lib/migrate'
-import { type Akce, type AkceInput, type Lists, type Person, type PublikaceInput, SIGNIFICANT_DAY } from '../lib/model'
-import { Button, inputClass, useToast } from './ui'
+import { type Akce, type AkceInput, DEFAULT_TEMPLATES, type Lists, type Person, type PublikaceInput, SIGNIFICANT_DAY, type Template, uniq } from '../lib/model'
+import { groupByTeam, newTemplateId, templateSummary } from '../lib/templates'
+import { TemplateModal } from './TemplateModal'
+import { Button, inputClass, useConfirm, useToast } from './ui'
 
 function Card({ title, children, description }: { title: string; description?: ReactNode; children: ReactNode }) {
   return (
@@ -48,6 +53,78 @@ function ListEditor({ label, items, locked = [], onChange }: { label: string; it
   )
 }
 
+/** Who sees costs, results and the dashboard. Only finance admins get this card. */
+function AccessCard({ access, person }: { access: FinanceAccess; person: Person }) {
+  const toast = useToast()
+  const [draft, setDraft] = useState(access)
+  const [saving, setSaving] = useState(false)
+  const next = normalizeAccess(draft)
+  const dirty = JSON.stringify(next) !== JSON.stringify(access)
+  const foreign = [...next.admins, ...next.viewers].filter((e) => !isAllowedEmail(e))
+  const save = async () => {
+    setSaving(true)
+    try {
+      await saveFinanceAccess(next)
+      toast('Přístup uložen')
+    } catch (e) {
+      toast(`Uložení se nepovedlo: ${(e as Error).message}`, 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <Card title="Kdo vidí peníze" description="Náklady a výsledky kampaní i dashboard vidí jen lidé z tohoto seznamu, ostatní z firmy ne. Zapiš firemní e-mail, kterým se člověk do appky přihlašuje.">
+      <div className="space-y-5">
+        <ListEditor label="Vidí a zapisují náklady a výsledky" items={draft.viewers} onChange={(viewers) => setDraft({ ...draft, viewers })} />
+        <ListEditor label="Správci (navíc spravují tento seznam, data dashboardu a export do tabulky)" items={draft.admins} locked={[person.email.toLowerCase()]} onChange={(admins) => setDraft({ ...draft, admins })} />
+      </div>
+      {foreign.length > 0 && <p className="mt-3 text-sm text-warn">Tyhle adresy se do appky nepřihlásí, nejsou firemní: {foreign.join(', ')}</p>}
+      <div className="mt-5 flex gap-2">
+        <Button variant="primary" disabled={!dirty || saving} onClick={save}>Uložit přístup</Button>
+        {dirty && <Button onClick={() => setDraft(access)}>Vrátit změny</Button>}
+      </div>
+    </Card>
+  )
+}
+
+const dateTime = (ms: number) => new Date(ms).toLocaleString('cs-CZ', { dateStyle: 'medium', timeStyle: 'short' })
+
+/** The plan copied into a Google spreadsheet twice a day; admins see how it went and can run it now. */
+/** The job that exports the plan; starting it by hand needs access to the repository on GitHub. */
+const EXPORT_JOB_URL = 'https://github.com/terezakucko-eng/terka/actions/workflows/export-publikacni-plan.yml'
+
+const cardLink = 'inline-flex items-center gap-1 rounded-lg px-2.5 py-2 text-sm font-semibold text-accent hover:bg-accent-soft'
+
+function ExportCard() {
+  const state = useExportState(true)
+  const last = state?.last ?? null
+  return (
+    <Card title="Export do Google tabulky" description="Akce a publikace se každý den kolem 6:00 a 13:00 přepíšou do Google tabulky. Čtou je z ní nástroje, které se do appky přihlásit neumí. Náklady a výsledky se neexportují.">
+      {state === null ? <p className="text-sm text-muted">Načítám…</p> : (
+        <>
+          {!state.sheet && <p className="text-sm text-warn">Tabulka zatím není nastavená, export nemá kam zapisovat.</p>}
+          {last === null
+            ? <p className="text-sm text-muted">Export zatím neproběhl.</p>
+            : last.ok
+              ? <p className="text-sm text-ink">Poslední export {dateTime(last.at)}: {exportCounts(last)} <span className="text-muted">({last.trigger === 'manual' ? `ručně${last.by ? `, ${last.by}` : ''}` : 'automaticky'})</span></p>
+              : <p className="text-sm text-warn">Poslední export {dateTime(last.at)} se nepovedl: {last.error || 'neznámá chyba'}</p>}
+          <div className="mt-3 flex flex-wrap items-center gap-1">
+            {state.sheet && (
+              <a href={state.sheet} target="_blank" rel="noreferrer" className={cardLink}>
+                <Sheet className="size-4" /> Otevřít tabulku <ExternalLink className="size-3.5" />
+              </a>
+            )}
+            <a href={EXPORT_JOB_URL} target="_blank" rel="noreferrer" className={cardLink}>
+              Spustit ručně na GitHubu <ExternalLink className="size-3.5" />
+            </a>
+          </div>
+          <p className="mt-1 text-xs text-muted">Ruční spuštění je tlačítko „Run workflow“ a potřebuje přístup do repozitáře na GitHubu.</p>
+        </>
+      )}
+    </Card>
+  )
+}
+
 interface Preview {
   publikace: Migrated<PublikaceInput>[]
   akce: Migrated<AkceInput>[]
@@ -55,8 +132,22 @@ interface Preview {
   unknown: string[]
 }
 
-export function SettingsView({ lists, akce, person, year }: { lists: Lists; akce: Akce[]; person: Person; year: number }) {
+interface Props {
+  lists: Lists
+  templates: Template[]
+  akce: Akce[]
+  person: Person
+  year: number
+  /** Who may see money; null while it loads. */
+  access: FinanceAccess | null
+  /** This person sees costs and results, so the backup includes them. */
+  money: boolean
+}
+
+export function SettingsView({ lists, templates, akce, person, year, access, money }: Props) {
   const toast = useToast()
+  const ask = useConfirm()
+  const [editing, setEditing] = useState<{ template: Template; isNew: boolean; key: number } | null>(null)
   const [draft, setDraft] = useState<Lists>(lists)
   const [savingLists, setSavingLists] = useState(false)
   const [daysYear, setDaysYear] = useState(Math.max(year, new Date().getFullYear() + 1))
@@ -102,14 +193,33 @@ export function SettingsView({ lists, akce, person, year }: { lists: Lists; akce
     setPreview(null)
   })
 
+  const blankTemplate = (): Template => ({ id: newTemplateId(), name: '', team: '', channels: [], domains: [], stores: [], days: 1, description: '' })
+
+  const storeTemplate = async (t: Template) => {
+    await saveTemplates(templates.some((x) => x.id === t.id) ? templates.map((x) => (x.id === t.id ? t : x)) : [...templates, t])
+    toast(`Šablona „${t.name}“ uložena`)
+  }
+
+  const removeTemplate = (t: Template) => run('Smazání šablony', async () => {
+    if (!(await ask(`Smazat šablonu „${t.name}“? Už vytvořených publikací se to nedotkne.`, { ok: 'Smazat', danger: true }))) return
+    await saveTemplates(templates.filter((x) => x.id !== t.id))
+    toast('Šablona smazána')
+  })
+
+  const restoreTemplates = () => run('Obnovení šablon', async () => {
+    if (templates.length > 0 && !(await ask('Nahradit všechny šablony výchozí sadou? Vlastní šablony a úpravy týmu se smažou.', { ok: 'Nahradit', danger: true }))) return
+    await saveTemplates(DEFAULT_TEMPLATES)
+    toast('Výchozí šablony obnoveny')
+  })
+
   const backup = () => run('Záloha', async () => {
     if (isDemo) return toast('V ukázce se soubory nestahují, v ostré verzi ano.')
-    const data = await readEverything()
+    const data = await readEverything(money)
     download(`publikacni-plan-zaloha-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 1), 'application/json')
   })
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
       <div className="space-y-5 lg:col-span-2">
         <Card title="Seznamy" description="Co se nabízí ve formulářích. Odebraná položka u starších záznamů zůstane, jen ji nepůjde vybrat znovu.">
           <div className="space-y-5">
@@ -137,6 +247,39 @@ export function SettingsView({ lists, akce, person, year }: { lists: Lists; akce
         </Card>
       </div>
 
+      <div className="lg:col-span-2">
+        <Card
+          title="Šablony publikací"
+          description="Co který tým zadává pořád stejně: kanály, domény, prodejny a délka. V nové publikaci se šablona vybere jedním kliknutím a appka si u každého pamatuje tu naposledy použitou. Šablonu jde uložit i přímo z formuláře publikace."
+        >
+          <div className="space-y-4">
+            {groupByTeam(templates).map(([team, ts]) => (
+              <div key={team}>
+                <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">{team || 'Ostatní'}</h3>
+                <ul className="divide-y divide-line rounded-xl ring-1 ring-line">
+                  {ts.map((t) => (
+                    <li key={t.id} className="flex items-center gap-3 px-3 py-2">
+                      <span className="size-2.5 shrink-0 rounded-full" style={{ background: hue(t.channels[0] ?? '') }} aria-hidden />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold text-ink">{t.name}</span>
+                        <span className="block truncate text-xs text-muted">{templateSummary(t, lists)}</span>
+                      </span>
+                      <Button variant="ghost" className="px-2" onClick={() => setEditing({ template: t, isNew: false, key: Date.now() })} aria-label={`Upravit šablonu ${t.name}`}><Pencil className="size-4" /></Button>
+                      <Button variant="ghost" className="px-2" onClick={() => removeTemplate(t)} disabled={!!busy} aria-label={`Smazat šablonu ${t.name}`}><Trash2 className="size-4" /></Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+            {templates.length === 0 && <p className="text-sm text-muted">Žádné šablony. Přidej vlastní, nebo obnov výchozí sadu.</p>}
+            <div className="flex flex-wrap gap-2">
+              <Button variant="primary" onClick={() => setEditing({ template: blankTemplate(), isNew: true, key: Date.now() })}><Plus className="size-4" /> Nová šablona</Button>
+              <Button onClick={restoreTemplates} disabled={!!busy}>Obnovit výchozí šablony</Button>
+            </div>
+          </div>
+        </Card>
+      </div>
+
       <Card title="Významné dny" description="Doplní do ročního plánu svátky a dny, kolem kterých plánujete (Valentýn, Den matek podle zemí, Black Friday…). Data se dopočítají pro zvolený rok; co už v plánu je, se nepřidá znovu.">
         <div className="flex flex-wrap items-center gap-2">
           <select className={inputClass} style={{ width: '7rem' }} value={daysYear} onChange={(e) => setDaysYear(Number(e.target.value))}>
@@ -148,9 +291,22 @@ export function SettingsView({ lists, akce, person, year }: { lists: Lists; akce
         </div>
       </Card>
 
-      <Card title="Záloha" description="Všechny akce, publikace a nastavení v jednom souboru.">
+      <Card title="Záloha" description={money ? 'Všechny akce, publikace, nastavení a náklady s výsledky v jednom souboru.' : 'Všechny akce, publikace a nastavení v jednom souboru.'}>
         <Button onClick={backup} disabled={!!busy}><Download className="size-4" /> Stáhnout zálohu (JSON)</Button>
       </Card>
+
+      {access && isFinanceAdmin(access, person.email) && (
+        <div className="lg:col-span-2">
+          <AccessCard key={JSON.stringify(access)} access={access} person={person} />
+        </div>
+      )}
+
+      {/* the preview build has no server to export from */}
+      {!isDemo && access && isFinanceAdmin(access, person.email) && (
+        <div className="lg:col-span-2">
+          <ExportCard />
+        </div>
+      )}
 
       <div className="lg:col-span-2">
         <Card
@@ -175,6 +331,18 @@ export function SettingsView({ lists, akce, person, year }: { lists: Lists; akce
           )}
         </Card>
       </div>
+
+      {editing && (
+        <TemplateModal
+          key={editing.key}
+          template={editing.template}
+          isNew={editing.isNew}
+          lists={lists}
+          teams={uniq(templates.map((t) => t.team).filter(Boolean))}
+          onSave={storeTemplate}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   )
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "class_types" ADD COLUMN "fun_facts" text DEFAULT '' NOT NULL;

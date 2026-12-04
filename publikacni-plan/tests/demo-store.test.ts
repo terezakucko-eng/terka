@@ -20,6 +20,13 @@ describe('demo store', () => {
     expect(all.publikace.find((p) => p.id === pubId)).toMatchObject({ akceId: null, dateFrom: '2027-02-12', stores: ['Havířov'] })
   })
 
+  it('keeps the team presets and puts them in the backup', async () => {
+    const preset = { id: 't1', name: 'Newsletter CZ', team: 'CRM', channels: ['Newsletter'], domains: ['Růžový Slon CZ'], stores: [], days: 1, description: '' }
+    await api.saveTemplates([preset])
+    const all = await api.readEverything()
+    expect(all.settings.find((s) => s.id === 'templates')).toMatchObject({ items: [preset] })
+  })
+
   it('creates only missing documents', async () => {
     const items = [{ id: 'x-1', data: akce }]
     expect(await api.createMissing('akce', items, by)).toBe(1)

@@ -59,7 +59,7 @@ export default async function AdminMemberGifts() {
         )}
       </section>
       <section className="mt-10 space-y-3">
-        <h2 className="text-lg font-semibold">🎁 Přihlášení v prosinci – jen {EARLY_BIRD.entries}× Reformer bez doplatku</h2>
+        <h2 className="text-lg font-semibold">🎁 Přihlášení v prosinci – {EARLY_BIRD.entries}× Reformer bez doplatku dostali ještě před zrušením akce</h2>
         {rest.length ? <Table head={["Klient", "Členství", "Přihlášeno", "Reformer bez doplatku"]}>{rest.map(row)}</Table> : <Empty>Zatím nikdo.</Empty>}
       </section>
     </>

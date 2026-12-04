@@ -79,7 +79,7 @@ describe("dárek za včasnou rezervaci – 4× Reformer bez doplatku na rok 2027
     expect((await record(november.id)).santaGivenAt).toBeNull();
   });
 
-  it("buying a membership for 2027 in December gives it right away (no Ježíšek then); in January not any more", async () => {
+  it("buying a membership for 2027 by 30 Nov gives it right away; from December (studio's decision 1. 12.) or January not any more", async () => {
     const y2027 = await makeProduct(h.db, { kind: "membership", name: "Členství 2027", price: 140000, commitmentMonths: 12, validityDays: 365, saleFrom: JAN, presaleFrom: NOW });
     const buy = async (at: Date) => {
       const u = await makeUser(h.db);
@@ -88,9 +88,12 @@ describe("dárek za včasnou rezervaci – 4× Reformer bez doplatku na rok 2027
       await fulfillOrder(h.db, { orderId: order.id, provider: "transfer" }, at);
       return u;
     };
-    const december = await buy(pragueLocalToDate("2026-12-10T10:00"));
-    expect(await gifts(december.id)).toHaveLength(1);
-    expect(await record(december.id)).toMatchObject({ signedUpAt: pragueLocalToDate("2026-12-10T10:00") });
+    const november = await buy(pragueLocalToDate("2026-11-30T23:30"));
+    expect(await gifts(november.id)).toHaveLength(1);
+    expect(await record(november.id)).toMatchObject({ signedUpAt: pragueLocalToDate("2026-11-30T23:30") });
+    const december = await buy(pragueLocalToDate("2026-12-01T00:10"));
+    expect(await gifts(december.id)).toEqual([]);
+    expect(await record(december.id)).toBeUndefined();
     const january = await buy(pragueLocalToDate("2027-01-05T10:00"));
     expect(await gifts(january.id)).toEqual([]);
     expect(await record(january.id)).toBeUndefined();
@@ -127,7 +130,7 @@ describe("board post and the next pop-up", () => {
     expect(post.title).toBe("🎁 Členství 2027: dárky za včasné přihlášení a novinka – zmražení členství");
     for (const text of [
       "Fitness Ježíšek s dárkem",
-      "sjedná nové členství se závazkem na rok 2027, dostane 4 lekce Reformer fusion bez doplatku",
+      "Kdo si do 30. 11. 2026 sjednal nové členství se závazkem na rok 2027, dostane 4 lekce Reformer fusion bez doplatku",
       "Platí i pro Členství Reformer – k 8 lekcím měsíčně máš 4 navíc. Klidně na ně pozvi kamarádku.",
       "Dárek dostáváš taky – lekce uvidíš v účtu od 1. 1. 2027.",
       "nejdříve od následujícího dne",
@@ -142,18 +145,20 @@ describe("board post and the next pop-up", () => {
     expect(withButtons('<p>Viz <a href="/x">ceník</a>.</p>')).not.toContain("cta");
   });
 
-  it("the pop-up switches to the planned one and leads to the post – from 16. 11. (0145 set 17. 11., 0161 a day earlier)", async () => {
-    const rows = await h.db.select().from(content).where(sql`${content.key} like 'popupNext.%'`);
-    const next = Object.fromEntries(rows.map((r) => [r.key.slice("popupNext.".length), r.value]));
-    expect(next.buttonUrl).toBe("/nastenka#ec9596c8-12e0-4cf2-97ff-d54610740a2d");
-    expect(next.text).toContain("dvakrát ročně si můžeš zmrazit členství na týden");
-    expect(next.from).toBe("2026-11-16");
-    expect(popupSlot({ title: next.title, from: next.from }, "2026-11-15")).toBe("popup");
-    expect(popupSlot({ title: next.title, from: next.from }, "2026-11-16")).toBe("popupNext");
-    expect(popupSlot({ title: "", from: next.from }, "2026-11-18")).toBe("popup");
-    expect(popupOver(next.until, "2026-12-31")).toBe(false);
-    expect(popupOver(next.until, "2027-01-01")).toBe(true);
+  it("the pop-up switches to the planned one and leads to the post – from 16. 11. (0161); since 1. 12. (0194) in the first window, taking turns with Barre + Brunch", async () => {
+    const rows = await h.db.select().from(content).where(sql`${content.key} like 'popup.%'`);
+    const popup = Object.fromEntries(rows.map((r) => [r.key.slice("popup.".length), r.value]));
+    expect(popup.title).toBe("🎁 Dárky pro členy na rok 2027");
+    expect(popup.buttonUrl).toBe("/nastenka#ec9596c8-12e0-4cf2-97ff-d54610740a2d");
+    expect(popup.text).toContain("dvakrát ročně si můžeš zmrazit členství na týden");
+    expect(popupSlot({ title: popup.title, from: "2026-11-16" }, "2026-11-15")).toBe("popup");
+    expect(popupSlot({ title: popup.title, from: "2026-11-16" }, "2026-11-16")).toBe("popupNext");
+    expect(popupSlot({ title: "", from: "2026-11-16" }, "2026-11-18")).toBe("popup");
+    // 0202: ended on 30 Nov (the studio's decision 1. 12.)
+    expect(popupOver(popup.until, "2026-11-30")).toBe(false);
+    expect(popupOver(popup.until, "2026-12-01")).toBe(true);
   });
+
 });
 
 describe("terms", () => {
@@ -193,10 +198,8 @@ describe("price list cards", () => {
       "🎁 Dárek za včasnou rezervaci: 4× Reformer v roce 2027 bez doplatku",
       freeze,
     ]);
-    expect(memberRewardNotes(m, pragueLocalToDate("2026-12-02T10:00"))).toEqual([
-      "🎁 Dárek za včasnou rezervaci: 4× Reformer v roce 2027 bez doplatku",
-      freeze,
-    ]);
+    // from 1. 12. neither Ježíšek nor the 4× Reformer (only for those signed up by 30. 11.)
+    expect(memberRewardNotes(m, pragueLocalToDate("2026-12-02T10:00"))).toEqual([freeze]);
     expect(memberRewardNotes({ ...m, commitmentMonths: 0 }, NOW)).toEqual([]);
     expect(memberRewardNotes({ ...m, kind: "pass" }, NOW)).toEqual([]);
     expect(memberRewardNotes(m, JAN)).toEqual(["❄️ Zmražení členství: 2× ročně týden zdarma – dovolená, nemoc…"]);

@@ -32,6 +32,15 @@ export const upcomingDeadlines = (text: string, now = new Date()) => parseCountd
 /** The end counted down to now – the first one still ahead; none = the countdown is over. */
 export const nextDeadline = (list: Deadline[], now: number) => list.find((d) => d.at > now) ?? null;
 
+/** The last days before an offer ends: the bar and the pop-up light up (and show once more to those who closed them). */
+export const FINAL_STRETCH_MS = 3 * 86_400_000;
+
+/** Is the end counted down to now at most three days away? */
+export function inFinalStretch(list: Deadline[], now = Date.now()) {
+  const next = nextDeadline(list, now);
+  return !!next && next.at - now <= FINAL_STRETCH_MS;
+}
+
 /** Time left as days, hours, minutes and seconds (never below zero). */
 export function splitTime(ms: number) {
   const t = Math.max(0, Math.floor(ms / 1000));

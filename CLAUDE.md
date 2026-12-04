@@ -1,0 +1,89 @@
+# Růžový slon – paměť pro Claude
+
+Odpovídej Tereze česky. Pravidla značky a texty: `brand-radce/CLAUDE.md`. Kontrola grafiky: skill `kontrola-grafiky`.
+
+## Maskot slon (visualbook, aktualizováno 30. 11. 2026)
+
+Zdroj: https://ruzovyslon.visualbook.pro/graficke-prvky a /strategie-znacky. Platí přednostně před starším textem v `brand-radce/`.
+- Oficiální označení je jen „slon“. Slovo „džin“ je zakázané ve všech materiálech (i v popiscích a názvech souborů pro tým).
+- Používáme jen oficiální SVG z visualbooku: „Slon v základní variantě“ (`spravna_var.svg`) a „Slon s pomůckou“ (`spravna_var_2.svg`), obě s lampou. Pózu, chobot ani tělo neupravujeme a nic mu nepřidáváme (dárek na chobot, kuličky na pás apod.). Rekvizity (dárek, pomůcka) jen jako samostatné prvky vedle něj.
+- **Kouř jen tam, kde je lampa.** Bez lampy kouř nezobrazujeme. Kouř nikdy za hlavu ani uši.
+- Max. jeden slon na výstup. Nikdy není hlavním hrdinou, doplňuje sdělení (dárky, plnění přání). Lampa patří ke sdělením o plnění přání.
+- Brand kódy jsou nově 13 (mj. 3 Maskot: Slon, 7 Metoda: Testování, 8 Důkaz: Recenze).
+
+## Fotky do galerie produktu na ruzovyslon.cz
+
+**Mobile first: 85 % návštěv je z telefonu (Tereza, 30. 11. 2026).** Hlavní sada fotek je proto mobilní.
+
+### Mobil (hlavní formát)
+- Mobilní web má novou galerii (v7, `/assets/frontend/images/product-gallery-fe/<popup|main|mobile>/<id>/<id>M-NNN-<hash>.webp`). U AkuWand jsou v ní fotky série „M“ (`10328M-000` až `-016`), AI fotka má v názvu `-AI-`.
+- **Formát: na výšku 2 : 3, 1066 × 1600 px** (varianty popup 919 × 1380, main 550w, mobile 400w). Platí pro všechny typy: produkt bez pozadí (průhledné, produkt na ~95 % výšky, na střed), infografiky, lifestyle.
+- Okna na telefonu (šířka 390 px): detail produktu 358 × 330 (výška vždy 330, fotka 2 : 3 má 220 × 330), galerie na celou obrazovku 390 × 458 (fotka 2 : 3 má 305 × 458).
+- Písmo v infografice v podkladu 1066 px aspoň ~75 px (v detailu na mobilu ~15 px).
+
+### Počítač (stará galerie, 15 % návštěv)
+Změřeno přímo na webu 30. 11. 2026 (stránka AkuWand Next Gen). Web fotky neořezává, jen je zmenší, aby se vešly do okna.
+
+| Zobrazení | Okno na webu (CSS px) | Varianta na CDN | Max. rozměr souboru |
+|---|---|---|---|
+| Počítač – hlavní fotka v detailu | 650 × 560 (při šířce 1366 px: 727 × 560), fotka ale nejvýš 650 × 464 | `detail` | 1400 × 1000 |
+| Počítač – zvětšená galerie (lupa) | 950 × 690 (menší notebook 950 × 470) | `detail-popup` | **1900 × 1380** |
+
+Varianty: `https://cdn.ruzovyslon.cz/content/images/product/<varianta>/<id>.png|jpg`. V galerii se soubor zobrazuje na polovinu (ostré na retině). V detailu srcset hlásí `1400w` při `sizes 650px`, proto je fotka zmenšená na 46 % a nikdy nevyplní celou výšku 560.
+
+Jak dělat fotky pro počítač (doplňková sada vedle mobilní):
+- **Produkt bez pozadí**: průhledné PNG oříznuté těsně kolem produktu (okraj pár px), výška 1380 px. Tak to má e-shop i u jiných produktů (AkuWand 280 × 1380). Produkt je pak v obou oknech největší.
+- **Infografiky a lifestyle**: **1900 × 1380** (≈ 1,38 : 1). Vyplní obě okna na počítači. Na e-shopu jsou i lifestyle fotky 1900 × 1267 (3 : 2) a 920 × 1380 (2 : 3).
+- **Čtverec nedělat**: na počítači je o čtvrtinu užší (detail 464 × 464, galerie 690 × 690).
+- Nahrávat v plném rozměru, CDN nezvětšuje. Menší soubor je v galerii měkký.
+
+### Obojí
+- AI fotky: vodoznak „AI“ v pusince jen tam, kde je člověk, a **vždy v pravém dolním rohu** ve všech formátech, i v IG story (Tereza, 2. 12. 2026). Bez člověka bez vodoznaku, jen „AI“ v názvu souboru.
+
+## Bannery na HP ruzovyslon.cz – zamčená mřížka (počítač 1350 × 480)
+
+**Text i tlačítko jsou na všech bannerech na stejném místě**, aby v posuvníku nic neskákalo (Tereza, 1. 12. 2026, vzor je adventní banner). Měřeno v hotovém obrázku, všechno od x 48:
+
+| Prvek | Písmo | Poloha |
+|---|---|---|
+| Nadtitulek | Roboto 500, verzálky, 25 px, prostrkání 0,23 em | horní hrana písmen y 53, účaří y 70 |
+| Nadpis (2 řádky) | Inter Tight 800, 62 px, řádkování 67 px | horní hrana y 98, účaří y 145 a 212 |
+| Podnadpis | Roboto 400, 24 px, řádkování ~31 px | účaří 1. řádku y 268 |
+| Tlačítko (CTA) | 24 px, vnitřní okraj 40 px | y 370–432 (výška 62) → 48 px od levého i spodního okraje |
+
+**Mobil (599 × 767), vše na střed (x 299,5), vzor adventní banner:**
+
+| Prvek | Písmo | Poloha |
+|---|---|---|
+| Nadtitulek | Roboto 500, verzálky, 25 px, prostrkání 0,23 em | horní hrana y 53, účaří y 70 |
+| Nadpis | Inter Tight 800, 58 px, řádkování 59 px | účaří y 138, 197 (3. řádek 256) |
+| Podnadpis | Roboto 400, 24 px, řádkování 31 px | účaří 56 px pod posledním řádkem nadpisu (u 2 řádků y 253) |
+| Tlačítko (CTA) | 22 px, vnitřní okraj 42 px, výška 66 | y 650–716, nad tečkami posuvníku (ty jsou na y ~730–756) |
+
+- Ilustrace a produkty končí nejpozději ~14 px nad tlačítkem (dno scény y ≤ 636).
+- Dlouhý nadpis se láme na víc řádků, nezmenšuje se (Vánoce 2026 mají na mobilu 3 řádky). Zmenšit se smí jen jazyk, kterému nestačí ani to (BG).
+- Banner bez nadtitulku nebo podnadpisu nechá místo prázdné, ostatní se neposouvá. Delší jazyk se zmenší (do max. šířky), horní hrana nadpisu zůstává.
+- Kontrola: změřit účaří ve výsledném PNG a porovnat s adventem (odchylka max. 1–2 px).
+- Barva CTA: podle visualbooku primární růžová #DC004E s bílým textem. Výjimka: vánoční kampaň 2026 má bílé CTA (rozhodnutí Terezy).
+
+## Firmy.cz a Google Firmy – ke každé kampani VŽDY (Tereza, 2. 12. 2026)
+
+Ke každé kampani (bannery na HP) rovnou udělat i tyhle dva formáty, bez ptaní. Na Disk do složek „Firmy.cz“ a „Google Firmy“ v kořeni kampaně.
+- **Firmy.cz: 900 × 600 px, jen CZ.** Bez textu a bez loga, jen scéna/produkt a pusinka se slevou nebo cenou. Název `<kampan>-firmy-cz-900x600.png`. Vzor: `povanoce_CZ_900x600` (2025), Vánoce a advent 2026.
+- **Google Firmy (titulní fotka profilu): 1080 × 608 px, úplně bez textu**, jedna verze pro CZ i SK (`google_cover_ruzovyslon_<kampan>.png`). Jen scéna nebo produkt na střed. Žádný nadpis, sleva, cena, pusinka se slevou, datum, www ani logo. Důvod jsou pravidla Google (ověřeno 2. 12. 2026): profil firmy nesmí obsahovat časově omezené akce, ceny ani výzvy k akci, jinak fotku neschválí. Fotka má „represent reality“, nejbezpečnější je skutečná fotka prodejny nebo produktů. Akce s datem patří do příspěvku „Nabídka“, ten ale u erotického zboží nemusí projít („do not include content about the products“).
+
+## Kondomshop (kondomshop.cz, kondomshop.sk)
+
+- AI obrázky s člověkem: jen jemný nápis „AI“ v rohu, **bez pusinky** (pusinka patří Růžovému slonovi). Skutečné fotky z fotobanky štítek „AI“ nemají.
+- Bannery na úvodní stránku: desktop 1350 × 480, mobil 599 × 767, CZ a SK (na SK hranice v eurech).
+- Vizuál: tmavě fialové až modré pozadí (#1F0F36 → #0B1240), magenta #E000B5 / #AE0289 (tlačítko), modrá #4182E3, žlutá #FFCD35. Nadpisy Montserrat 800, text Roboto. Maskot je 3D kondom v brýlích.
+
+## Heureka – boční bannery (branding 330 × 1000)
+
+- Hlavní sdělení (logo, nadpis, sleva, produkty, tlačítko) jen v bezpečné zóně 160 × 800 nahoře u vnitřní hrany, tj. u obsahu stránky: levý banner (1) x 170–330, pravý banner (2) x 0–160. Zbytek je jen pozadí a dekorace, která se smí oříznout (Tereza, 2. 12. 2026: na obrazovce 1910 px je vidět jen ~177 px u obsahu, širší obsah se usekl).
+- Max. 150 kB na kus. Rozložení = layout 160 × 800 posunutý do vnitřního sloupce.
+- Kontakt na Heurece: Jarda (Jaroslav Píbil, Senior Key Account Manager), stahuje si bannery a zadává je do Jiry.
+
+## Basecamp
+
+- Do Basecampu nikdy nedávat přílohy (zabírají místo), jen odkaz na složku nebo soubor na Disku (Tereza, 2. 12. 2026). Před vložením odkazu ověřit, že označení lidé mají ke složce přístup.

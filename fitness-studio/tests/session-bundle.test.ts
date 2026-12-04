@@ -14,7 +14,7 @@ import {
 } from "@/domain/booking";
 import { fulfillOrder } from "@/domain/orders";
 import { grantEntitlement } from "@/domain/users";
-import { NOW, hours, makeSession, makeUser, testDb } from "./helpers";
+import { NOW, hours, makeSession, makeUser, replay, testDb } from "./helpers";
 
 let h: Awaited<ReturnType<typeof testDb>>;
 beforeAll(async () => {
@@ -170,6 +170,10 @@ describe("migrations 0146–0149: the Zumba SPECIAL bundle, members free, the li
   });
 
   it("puts the same link in the pop-up, as the featured button", async () => {
+    // the pop-up as these migrations left it – 0194 (December) has replaced it since
+    await replay(h.db, "0145_special_no_free_entry.sql", "'popup.title'");
+    await replay(h.db, "0148_bundle_links.sql", "'popup.buttonLabel3'");
+    await replay(h.db, "0149_popup_no_spots.sql");
     const c = Object.fromEntries((await h.db.select().from(content)).map((r) => [r.key, r.value]));
     expect(c["popup.buttonLabel3"]).toBe("Rezervovat výhodně obě lekce");
     expect(c["popup.buttonUrl3"]).toBe("/rozvrh/5ea2983c-b146-45ae-b4b6-f86c43acc4c4?balicek=1");

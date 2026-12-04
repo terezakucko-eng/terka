@@ -57,6 +57,47 @@ const value = (n: number, title: string, sub: string) => ({
 });
 
 /** The pop-up's fields – the current one and the next one planned from a date. */
+const PROMO_FIELDS = {
+      text: {
+        label: "Text lišty",
+        type: "text",
+        default: "",
+        optional: true,
+        hint: "Např. „−20 % na první permanentku do neděle“. Prázdné = lišta se nezobrazuje.",
+      },
+      linkLabel: opt("Text odkazu", "Chci to"),
+      linkUrl: t("Kam odkaz vede", "/cenik", "Stránka webu (/cenik, /masaze…) nebo celá adresa https://…"),
+      linkLabel2: {
+        label: "Text druhého odkazu (nepovinné)",
+        type: "text",
+        default: "",
+        optional: true,
+        hint: "Když lišta zve na dvě věci najednou – druhé tlačítko vedle prvního. Prázdné = jen jedno.",
+      },
+      linkUrl2: opt("Kam vede druhý odkaz", ""),
+      until: {
+        label: "Zobrazovat do (včetně)",
+        type: "text",
+        default: "",
+        optional: true,
+        hint: "Datum ve tvaru 2026-10-31. Po něm lišta sama zmizí. Prázdné = pořád.",
+      },
+      showSpots: {
+        label: "Ukázat volná místa v liště",
+        type: "text",
+        default: "",
+        optional: true,
+        hint: "Napiš „ano“ a když odkaz vede na lekci (/rozvrh/…), lišta ukáže, kolik zbývá míst („Zbývají už jen 3 místa!“) – počítá se pokaždé znovu. Prázdné = neukazovat.",
+      },
+      countdown: {
+        label: "Odpočet v liště (nepovinné)",
+        type: "textarea",
+        default: "",
+        optional: true,
+        hint: "Konec akce a za svislou čarou slovo před odpočtem, např. „2026-11-30 | zbývá“ (do konce dne) nebo „2026-11-30 18:00 | zbývá“. Další termín na nový řádek – naskočí po prvním. Po posledním odpočet zmizí. Prázdné = bez odpočtu.",
+      },
+} satisfies Record<string, FieldDef>;
+
 const POPUP_FIELDS = {
   title: {
     label: "Nadpis",
@@ -79,6 +120,13 @@ const POPUP_FIELDS = {
     default: "",
     optional: true,
     hint: "Na výšku 4 : 5 (např. 1080 × 1350) s větším písmem – na telefonu se ukáže místo obrázku na šířku, jehož text je tam moc drobný. Prázdné = i na mobilu ten na šířku.",
+  },
+  image2: {
+    label: "Druhý obrázek (nepovinný)",
+    type: "image",
+    default: "",
+    optional: true,
+    hint: "Když okno zve na dvě věci – dva obrázky vedle sebe (každý vede tam, kam jeho tlačítko) a obě tlačítka stejně velká. Prázdné = jeden obrázek.",
   },
   buttonLabel: opt("Text tlačítka", "Chci to"),
   buttonUrl: t(
@@ -168,37 +216,27 @@ export const SECTIONS = {
   promoBar: {
     title: "Akční lišta (nahoře na webu)",
     page: "/",
+    fields: PROMO_FIELDS,
+  },
+  promoBarNext: {
+    title: "Další akční lišta (naplánovaná)",
+    page: "/",
     fields: {
-      text: {
-        label: "Text lišty",
+      from: {
+        label: "Zobrazovat od",
         type: "text",
         default: "",
         optional: true,
-        hint: "Např. „−20 % na první permanentku do neděle“. Prázdné = lišta se nezobrazuje.",
+        hint: "Datum ve tvaru 2026-12-01. Od toho dne se ukáže místo lišty výše. Prázdné = nezobrazuje se.",
       },
-      linkLabel: opt("Text odkazu", "Chci to"),
-      linkUrl: t("Kam odkaz vede", "/cenik", "Stránka webu (/cenik, /masaze…) nebo celá adresa https://…"),
-      until: {
-        label: "Zobrazovat do (včetně)",
+      alternate: {
+        label: "Střídat po dnech s lištou výše",
         type: "text",
         default: "",
         optional: true,
-        hint: "Datum ve tvaru 2026-10-31. Po něm lišta sama zmizí. Prázdné = pořád.",
+        hint: "Napiš „ano“ a od data výše se obě lišty střídají – první den tahle, druhý den ta výše, a tak dál, dokud obě platí. Prázdné = od data jen tahle.",
       },
-      showSpots: {
-        label: "Ukázat volná místa v liště",
-        type: "text",
-        default: "",
-        optional: true,
-        hint: "Napiš „ano“ a když odkaz vede na lekci (/rozvrh/…), lišta ukáže, kolik zbývá míst („Zbývají už jen 3 místa!“) – počítá se pokaždé znovu. Prázdné = neukazovat.",
-      },
-      countdown: {
-        label: "Odpočet v liště (nepovinné)",
-        type: "textarea",
-        default: "",
-        optional: true,
-        hint: "Konec akce a za svislou čarou slovo před odpočtem, např. „2026-11-30 | zbývá“ (do konce dne) nebo „2026-11-30 18:00 | zbývá“. Další termín na nový řádek – naskočí po prvním. Po posledním odpočet zmizí. Prázdné = bez odpočtu.",
-      },
+      ...PROMO_FIELDS,
     },
   },
   popup: {
@@ -216,6 +254,13 @@ export const SECTIONS = {
         default: "",
         optional: true,
         hint: "Datum ve tvaru 2026-10-31. Od toho dne se ukáže místo okna výše. Prázdné = nezobrazuje se.",
+      },
+      alternate: {
+        label: "Střídat po dnech s oknem výše",
+        type: "text",
+        default: "",
+        optional: true,
+        hint: "Napiš „ano“ a od data výše se obě okna střídají – první den tohle, druhý den to výše, a tak dál, dokud obě platí. Prázdné = od data jen tohle.",
       },
       ...POPUP_FIELDS,
     },
@@ -521,7 +566,7 @@ Napiš sem, jak studio vzniklo a co pro tebe pohyb znamená.
 - Produkty z ceníku na další rok mohou být v předprodeji: koupit je lze dříve, platit začínají až dnem uvedeným v ceníku (např. 1. 1.). U členství je platbou při nákupu uhrazen první měsíc.
 - Členství v účtu klienta spravuje studio – o změnu požádej na recepci.
 - Zmražení členství (od 1. 1. 2027): člen se závazkem si může 2× za kalendářní rok v Můj účet zmrazit členství na týden (7 dní po sobě) – kvůli dovolené, nemoci nebo z jiného důvodu – nejdříve od následujícího dne. Platba za měsíc, do kterého týden spadá, se sníží poměrně podle dní v tom měsíci (měsíční platba ÷ počet dní měsíce × dny zmražení). Je-li platba za ten měsíc už uhrazená, sleva se odečte z nejbližší další platby. Během zmražení se klient na lekce přihlásit nemůže; rezervace na tyto dny se při zmražení zruší a vstupy, kredity i doplatky se vrátí. Zmražení lze zrušit do jeho začátku; byla-li snížená platba už uhrazená, vznikne doplatek. Počet lekcí v ceně členství (např. Členství Reformer) se v měsíci se zmražením nemění.
-- Dárek za včasnou rezervaci: kdo si sjedná nové členství se závazkem s počátkem od 1. 11. 2026 do 1. 1. 2027 (i v předprodeji na rok 2027, včetně Členství Reformer), dostane 4 vstupy na Reformer fusion bez doplatku, platné od 1. 1. do 31. 12. 2027; kdo si ho sjedná do 30. 11. 2026, dostane v prosinci navíc dárek od Fitness Ježíška. Členství sjednaná dříve ani od ledna 2027 se dárku netýkají. Nevyužité vstupy propadají.
+- Dárek za včasnou rezervaci: kdo si do 30. 11. 2026 sjednal nové členství se závazkem s počátkem od 1. 11. 2026 do 1. 1. 2027 (i v předprodeji na rok 2027, včetně Členství Reformer), dostane 4 vstupy na Reformer fusion bez doplatku, platné od 1. 1. do 31. 12. 2027, a v prosinci navíc dárek od Fitness Ježíška. Členství sjednaná od 1. 12. 2026 se dárku netýkají, stejně jako členství s dřívějším počátkem nebo s počátkem až po 1. 1. 2027. Nevyužité vstupy propadají.
 
 ## 5. Platby
 Platby přijímáme pouze bezhotovostně přes rezervační systém na webu – kartou online nebo převodem (QR platbou). Hotovost nepřijímáme. Online platby zpracovává Stripe Payments Europe, Ltd. Ceny jsou uvedeny v Kč včetně DPH (je-li provozovatel plátcem).

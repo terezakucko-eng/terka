@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { EMPTY_FILTERS, type Filters } from './filters'
 
-export type View = 'kalendar' | 'rok' | 'seznam' | 'nastaveni'
+export type View = 'kalendar' | 'rok' | 'seznam' | 'dashboard' | 'nastaveni'
 export type Mode = 'akce' | 'publikace' | 'vse'
 export type ColorBy = 'kanal' | 'akce' | 'znacka'
 
@@ -15,10 +15,16 @@ export interface ViewState {
   filters: Filters
   /** 'p:<id>' or 'a:<id>' – the item open in a dialog, so a link can point straight at it */
   open: string | null
+  /**
+   * Dashboard: month ('' = the newest one with data); a month, the year up to it, or the days `from`–`to`;
+   * markets; metric of the trend chart.
+   */
+  dash: { month: string; span: 'month' | 'ytd' | 'range'; from: string; to: string; scope: string; metric: string }
 }
 
-const VIEWS: View[] = ['kalendar', 'rok', 'seznam', 'nastaveni']
+const VIEWS: View[] = ['kalendar', 'rok', 'seznam', 'dashboard', 'nastaveni']
 const list = (v: string | null) => (v ? v.split(',').filter(Boolean) : [])
+const day = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')
 
 export function parse(search: string, now = new Date()): ViewState {
   const p = new URLSearchParams(search)
@@ -35,6 +41,14 @@ export function parse(search: string, now = new Date()): ViewState {
     colors: ['kanal', 'akce', 'znacka'].includes(colors) ? colors : 'kanal',
     filters: { ...EMPTY_FILTERS, brands: list(p.get('znacka')), countries: list(p.get('zeme')), channels: list(p.get('kanal')), stores: list(p.get('prodejna')), q: p.get('q') ?? '' },
     open: p.get('open'),
+    dash: {
+      month: /^\d{4}-\d{2}$/.test(p.get('dm') ?? '') ? (p.get('dm') as string) : '',
+      span: p.get('obdobi') === 'rok' ? 'ytd' : p.get('obdobi') === 'dny' ? 'range' : 'month',
+      from: day(p.get('od')),
+      to: day(p.get('do')),
+      scope: p.get('trh') ?? '',
+      metric: p.get('metrika') ?? '',
+    },
   }
 }
 
@@ -51,6 +65,17 @@ export function serialize(s: ViewState): string {
   if (s.filters.stores.length) p.set('prodejna', s.filters.stores.join(','))
   if (s.filters.q) p.set('q', s.filters.q)
   if (s.open) p.set('open', s.open)
+  if (s.view === 'dashboard') {
+    if (s.dash.month) p.set('dm', s.dash.month)
+    if (s.dash.span === 'ytd') p.set('obdobi', 'rok')
+    if (s.dash.span === 'range') {
+      p.set('obdobi', 'dny')
+      if (s.dash.from) p.set('od', s.dash.from)
+      if (s.dash.to) p.set('do', s.dash.to)
+    }
+    if (s.dash.scope) p.set('trh', s.dash.scope)
+    if (s.dash.metric) p.set('metrika', s.dash.metric)
+  }
   return `?${p.toString()}`
 }
 

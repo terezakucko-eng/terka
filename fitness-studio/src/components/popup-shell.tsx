@@ -41,7 +41,7 @@ export function PopupShell({
   const close = () => {
     setOpen(false);
     try {
-      localStorage.setItem(KEY, seenValue(id));
+      localStorage.setItem(KEY, seenValue(id, new Date(), localStorage.getItem(KEY)));
     } catch {}
   };
 

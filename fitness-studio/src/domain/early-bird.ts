@@ -4,10 +4,11 @@ import { classTypes, earlyBookings, entitlements, orders, products, users } from
 import { pragueLocalToDate } from "@/lib/dates";
 
 /**
- * Dárek za včasnou rezervaci: a new membership with commitment signed up for 2027 in time – starting
+ * Dárek za včasnou rezervaci: a new membership with commitment signed up by 30. 11. 2026 – starting
  * from 1. 11. 2026 or reserved in presale for 1. 1. 2027 (Členství Reformer too) – brings 4 Reformer
- * fusion lessons without the members' surcharge for the whole of 2027. Signed up by 30. 11., Fitness
- * Ježíšek brings a gift in December. Memberships running from before, or from January on, don't count.
+ * fusion lessons without the members' surcharge for the whole of 2027, and Fitness Ježíšek brings a gift
+ * in December. Signed up from 1. 12. on (the studio's decision 1. 12. 2026), or a membership running from
+ * before or from January on, doesn't count.
  */
 export const EARLY_BIRD = {
   entries: 4,
@@ -19,7 +20,7 @@ export const EARLY_BIRD = {
   from: pragueLocalToDate("2027-01-01T00:00"),
   /** …to the end of the year */
   until: pragueLocalToDate("2028-01-01T00:00"),
-  /** signed up before this, Fitness Ježíšek brings a gift */
+  /** signed up before this, Fitness Ježíšek brings a gift – and only then the 4 lessons are given */
   santaBefore: pragueLocalToDate("2026-12-01T00:00"),
   classSlug: "reformer-fusion",
 };
@@ -53,6 +54,8 @@ export async function grantEarlyBirdGift(tx: Executor, userIds?: string[]) {
         lte(entitlements.validFrom, EARLY_BIRD.from),
         // with commitment (a membership set by the studio counts as one)
         or(isNull(products.id), ne(products.commitmentMonths, 0)),
+        // signed up by 30. 11. – from December on there's no gift
+        sql`${signedUp} < ${EARLY_BIRD.santaBefore.toISOString()}::timestamptz`,
       ),
     )
     .orderBy(asc(signedUp));

@@ -21,12 +21,12 @@ const endSentence = (s: string) => (s.endsWith(".") ? s : `${s}.`);
 import { credits, entriesLabel, formatPrice } from "@/lib/money";
 import { sessionDetail } from "@/lib/queries";
 import { getContent } from "@/content";
-import { nbsp } from "@/lib/typography";
 import { STUDENT_CONFIRM, isStudent } from "@/lib/student";
 import { StudentConfirm } from "@/components/student-confirm";
 import { SurchargePay } from "@/components/surcharge-pay";
 import { googleCalendarLink } from "@/lib/ics";
 import { lessonEvent } from "@/domain/calendar";
+import { Em } from "@/components/em";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -113,8 +113,8 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
                 )}
               </p>
             )}
-            {s.note && <p className="mt-6 rounded-xl border border-zlato/40 bg-zlato/10 p-4 text-zlato-light">{nbsp(s.note)}</p>}
-            <p className="mt-8 max-w-xl leading-relaxed text-papir/70">{nbsp(ct.description)}</p>
+            {s.note && <p className="mt-6 rounded-xl border border-zlato/40 bg-zlato/10 p-4 text-zlato-light"><Em text={s.note} strongClassName="font-semibold" /></p>}
+            <p className="mt-8 max-w-xl leading-relaxed text-papir/70"><Em text={ct.description} strongClassName="font-semibold text-papir" /></p>
             <VideoEmbed url={ct.videoUrl} title={ct.name} className="mt-6 max-w-xl [&_summary]:text-zlato" />
             <p className="eyebrow mt-6 text-papir/50">Úroveň: {ct.level}</p>
             <dl className="mt-8 grid max-w-md grid-cols-3 gap-6 border-t border-zlato/20 pt-6 text-sm">

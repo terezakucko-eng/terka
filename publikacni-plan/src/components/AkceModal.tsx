@@ -1,12 +1,16 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { deleteAkce, saveAkce } from '../data/store'
+import { deleteAkce, saveAkce, saveFinance } from '../data/store'
 import { hue } from '../lib/colors'
-import { formatRange } from '../lib/dates'
+import { formatRange, type ISODate } from '../lib/dates'
+import { autoFits, type AutoResults, campaignPublications, cleanFinance, emptyFinance, evaluationChecklist, type Finance, hasEnded } from '../lib/finance'
 import { personLine } from '../lib/format'
-import { type AkceInput, type Links, LINK_LABELS, type Lists, type Person, type Publikace, SIGNIFICANT_DAY, uniq } from '../lib/model'
+import { HELP } from '../lib/help'
+import { type AkceInput, type Links, type Lists, type Person, type Publikace, SIGNIFICANT_DAY, uniq } from '../lib/model'
+import { CostFields, EvaluationFields } from './FinanceFields'
+import { LinkFields } from './LinkFields'
 import { DomainPicker, StorePicker } from './pickers'
-import { Button, Field, inputClass, Sheet, Tag, useConfirm, useToast } from './ui'
+import { Button, Field, HelpDot, inputClass, Sheet, Tag, useConfirm, useToast } from './ui'
 
 export interface AkceDraft extends AkceInput {
   id: string | null
@@ -29,21 +33,31 @@ interface Props {
   lists: Lists
   publikace: Publikace[]
   person: Person
+  today: ISODate
+  /** Costs and results of this plan item; left out for people without finance access. */
+  finance?: Finance
+  /** What the daily numbers say about this campaign, when the automatic refresh has counted it. */
+  auto?: AutoResults
   onClose: () => void
   onOpenPublikace: (id: string) => void
   onAddPublikace: (akceId: string, d: AkceDraft) => void
 }
 
-export function AkceModal({ draft, lists, publikace, person, onClose, onOpenPublikace, onAddPublikace }: Props) {
+export function AkceModal({ draft, lists, publikace, person, today, finance, auto, onClose, onOpenPublikace, onAddPublikace }: Props) {
   const [d, setD] = useState<AkceDraft>(draft)
+  const [f, setF] = useState<Finance>(finance ?? emptyFinance())
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const toast = useToast()
   const ask = useConfirm()
   const set = <K extends keyof AkceDraft>(k: K, v: AkceDraft[K]) => setD((x) => ({ ...x, [k]: v }))
   const setLink = (k: keyof Links, v: string) => setD((x) => ({ ...x, links: { ...x.links, [k]: v } }))
-  const dirty = JSON.stringify(d) !== JSON.stringify(draft)
+  const akceDirty = JSON.stringify(d) !== JSON.stringify(draft)
+  const financeDirty = finance !== undefined && JSON.stringify(cleanFinance(f)) !== JSON.stringify(cleanFinance(finance))
+  const dirty = akceDirty || financeDirty
   const linked = d.id ? publikace.filter((p) => p.akceId === d.id).sort((a, b) => a.dateFrom.localeCompare(b.dateFrom)) : []
+  // What the campaign went out through: linked publications, else the ones that ran during it.
+  const used = campaignPublications({ id: d.id ?? '', dateFrom: d.dateFrom, dateTo: d.dateTo, domains: d.domains }, publikace)
   const isDay = d.type === SIGNIFICANT_DAY
 
   const close = async () => {
@@ -70,7 +84,9 @@ export function AkceModal({ draft, lists, publikace, person, onClose, onOpenPubl
     setSaving(true)
     setError(null)
     try {
-      return await saveAkce(toInput(d), d.id, person)
+      const id = d.id && !akceDirty ? d.id : await saveAkce(toInput(d), d.id, person)
+      if (financeDirty) await saveFinance(id, f, person)
+      return id
     } catch (e) {
       setError(`Uložení se nepovedlo: ${(e as Error).message}`)
       return null
@@ -96,7 +112,7 @@ export function AkceModal({ draft, lists, publikace, person, onClose, onOpenPubl
     if (!d.id) return
     const msg = linked.length ? `Smazat „${d.name}“? ${linked.length} navázaných publikací zůstane, jen bez akce.` : `Opravdu smazat „${d.name}“?`
     if (!(await ask(msg, { ok: 'Smazat', danger: true }))) return
-    await deleteAkce(d.id, person)
+    await deleteAkce(d.id, person, finance !== undefined)
     toast('Akce smazána')
     onClose()
   }
@@ -105,7 +121,7 @@ export function AkceModal({ draft, lists, publikace, person, onClose, onOpenPubl
 
   return (
     <Sheet
-      title={d.id ? (isDay ? 'Významný den' : 'Akce z ročního plánu') : 'Nová akce do ročního plánu'}
+      title={<span className="inline-flex items-center gap-1.5">{d.id ? (isDay ? 'Významný den' : 'Akce z ročního plánu') : 'Nová akce do ročního plánu'} {!isDay && <HelpDot text={HELP.akce} label="Co je akce" />}</span>}
       subtitle={d.id && d.dateFrom && d.dateTo ? <span className="flex items-center gap-2"><Tag hue={hue(d.type)}>{d.type}</Tag> · {formatRange(d.dateFrom, d.dateTo)}</span> : undefined}
       onClose={close}
       footer={
@@ -153,15 +169,10 @@ export function AkceModal({ draft, lists, publikace, person, onClose, onOpenPubl
           <textarea className={`${inputClass} min-h-20`} value={d.info} onChange={(e) => set('info', e.target.value)} />
         </Field>
         {!isDay && (
-          <fieldset className="space-y-2 rounded-xl bg-raised p-3">
-            <legend className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">Odkazy</legend>
-            {(Object.keys(LINK_LABELS) as (keyof Links)[]).map((k) => (
-              <label key={k} className="grid items-center gap-1 sm:grid-cols-[130px_1fr] sm:gap-2">
-                <span className="text-[13px] text-muted">{LINK_LABELS[k]}</span>
-                <input type="url" className={inputClass} value={d.links[k]} onChange={(e) => setLink(k, e.target.value)} placeholder="https://…" />
-              </label>
-            ))}
-          </fieldset>
+          <LinkFields links={d.links} onChange={setLink} />
+        )}
+        {!isDay && finance !== undefined && (
+          <CostFields costs={f.costs} onChange={(costs) => setF((x) => ({ ...x, costs }))} />
         )}
 
         <section className="rounded-xl ring-1 ring-line">
@@ -187,6 +198,20 @@ export function AkceModal({ draft, lists, publikace, person, onClose, onOpenPubl
             </ul>
           )}
         </section>
+
+        {!isDay && finance !== undefined && d.dateFrom && d.dateTo && (
+          <EvaluationFields
+            finance={f}
+            onChange={(patch) => setF((x) => ({ ...x, ...patch }))}
+            checklist={evaluationChecklist(d, used.pubs)}
+            basis={used.guessed ? 'during' : used.pubs.length ? 'linked' : 'none'}
+            started={today >= d.dateFrom}
+            ended={hasEnded(d, today)}
+            dateTo={d.dateTo}
+            auto={auto && autoFits(auto, d) ? auto : undefined}
+            allDomains={lists.domains}
+          />
+        )}
 
         {error && <p className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">{error}</p>}
         {meta.length > 0 && <p className="text-xs text-faint">{meta.join(' · ')}</p>}

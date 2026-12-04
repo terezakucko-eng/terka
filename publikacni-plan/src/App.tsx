@@ -1,6 +1,8 @@
 import { ChevronLeft, ChevronRight, Download, Menu, Plus, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Agenda } from './components/Agenda'
+import { Dashboard } from './components/Dashboard'
+import { EvaluationAlert } from './components/EvaluationAlert'
 import { AkceModal, type AkceDraft } from './components/AkceModal'
 import { groupByMonth, ListView, type Row } from './components/ListView'
 import { Login } from './components/Login'
@@ -11,13 +13,16 @@ import { Logo, Sidebar } from './components/Sidebar'
 import { Button, cx, inputClass, Segmented, Spinner, toggle, useToast } from './components/ui'
 import { type TimelineItem, YearTimeline } from './components/YearTimeline'
 import { isDemo } from './config'
-import { movePublikace, resetDemo, useAkce, useAuth, useLists, usePublikace } from './data/store'
+import { movePublikace, resetDemo, useAkce, useAuth, useAutoResults, useFinance, useFinanceAccess, useLists, useMetrics, usePublikace, useTemplates } from './data/store'
 import { hue } from './lib/colors'
 import { download, toCsv } from './lib/csv'
 import { addDays, daysInMonth, formatDate, formatRange, iso, monthOf, monthTitle, todayISO, yearOf, type ISODate } from './lib/dates'
 import { isFiltered, matchAkce, matchPublikace } from './lib/filters'
+import { autoResultsFor, canSeeFinance, costTotals, emptyFinance, type Finance, financeWithAuto, kpis, pendingEvaluations } from './lib/finance'
+import { HELP } from './lib/help'
 import { domainSummary, storeSummary } from './lib/format'
 import { type Akce, brandsOf, emptyLinks, type Lists, type Person, type Publikace, SIGNIFICANT_DAY, splitDomain, STATUS, statusOf, uniq } from './lib/model'
+import { applyTemplate, rememberedTemplateId } from './lib/templates'
 import { type Mode, useUrlState } from './lib/urlState'
 
 export default function App() {
@@ -28,7 +33,7 @@ export default function App() {
 }
 
 type Dialog =
-  | { kind: 'p'; draft: PublikaceDraft; key: number }
+  | { kind: 'p'; draft: PublikaceDraft; key: number; templateId?: string | null }
   | { kind: 'a'; draft: AkceDraft; key: number }
 
 const GROUPS: Record<'akce' | 'publikace', [string, string][]> = {
@@ -44,6 +49,8 @@ let dialogKey = 0
 
 const plural = (n: number, one: string, few: string, many: string) => `${n} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`
 
+const NO_FINANCE = new Map<string, Finance>()
+
 function Planner({ person, photo }: { person: Person; photo: string | null }) {
   const [state, update] = useUrlState()
   const toast = useToast()
@@ -52,6 +59,14 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
   const pubs = usePublikace(year, true)
   const akceLive = useAkce(true)
   const lists = useLists(true)
+  const templates = useTemplates(true)
+  // Costs, results and the dashboard are only for people listed in the finance access.
+  const access = useFinanceAccess(true)
+  const money = access !== null && canSeeFinance(access, person.email)
+  const financeLive = useFinance(money)
+  const finance = financeLive.data ?? NO_FINANCE
+  const counted = useAutoResults(money)
+  const metricsLive = useMetrics(money && view === 'dashboard')
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -71,6 +86,12 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
   }, [agendaA.data, agendaB.data, filters])
   const loading = pubs.data === null || akceLive.data === null
   const error = pubs.error || akceLive.error
+  const pending = useMemo(() => (money && financeLive.data ? pendingEvaluations(allAkce, financeLive.data, today) : []), [money, financeLive.data, allAkce, today])
+  const pendingIds = useMemo(() => new Set(pending.map((a) => a.id)), [pending])
+  // Results counted from the daily numbers, for the campaigns that still have the dates they were counted for;
+  // lists and the export show them wherever nobody typed a result.
+  const auto = useMemo(() => autoResultsFor(allAkce, counted), [allAkce, counted])
+  const shownFinance = useMemo(() => financeWithAuto(finance, auto), [finance, auto])
 
   const periodFrom = view === 'kalendar' ? iso(year, month0, 1) : iso(year, 0, 1)
   const periodTo = view === 'kalendar' ? iso(year, month0, daysInMonth(year, month0)) : iso(year, 11, 31)
@@ -118,12 +139,13 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
 
   const defaultDate = (): ISODate => (yearOf(today) === year && monthOf(today) === month0 ? today : iso(year, view === 'kalendar' ? month0 : 0, 1))
 
-  const newPublikace = (date: ISODate = defaultDate(), over: Partial<PublikaceDraft> = {}) =>
-    setDialog({
-      kind: 'p',
-      key: ++dialogKey,
-      draft: { id: null, name: '', dateFrom: date, dateTo: date, channels: [], domains: [], stores: [], akceId: null, description: '', links: emptyLinks(), ready: false, ...over },
-    })
+  /** A new form starts from the preset this person used last; what the caller sets (dates, domains of a plan item) wins. */
+  const newPublikace = (date: ISODate = defaultDate(), over: Partial<PublikaceDraft> = {}) => {
+    const blank: PublikaceDraft = { id: null, name: '', dateFrom: date, dateTo: date, channels: [], domains: [], stores: [], akceId: null, description: '', links: emptyLinks(), ready: false, ...over }
+    const remembered = rememberedTemplateId()
+    const template = templates.find((t) => t.id === remembered)
+    setDialog({ kind: 'p', key: ++dialogKey, draft: template ? applyTemplate(blank, template, 'fill') : blank, templateId: template?.id ?? null })
+  }
 
   const newAkce = () =>
     setDialog({
@@ -167,6 +189,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
       filters={filters}
       onFilters={(f) => update({ filters: f })}
       showChannels={view === 'kalendar' || mode !== 'akce'}
+      showDashboard={money}
       brandCounts={brandCounts}
       person={person}
       photo={photo}
@@ -208,7 +231,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
         <main className="space-y-6 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
           {view === 'nastaveni' ? (
             <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Nastavení</h1>
-          ) : (
+          ) : view === 'dashboard' ? null : (
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
               <div className="min-w-0">
                 <h1 className="font-display text-3xl leading-tight font-semibold tracking-tight text-ink tabular-nums sm:text-4xl">
@@ -232,14 +255,14 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                 )}
                 {view === 'rok' && (
                   <>
-                    <Segmented label="Co zobrazit" value={mode} onChange={(m) => update({ mode: m, group: '' })} options={[['akce', 'Roční plán'], ['publikace', 'Publikace']]} />
+                    <Segmented label="Co zobrazit" value={mode} onChange={(m) => update({ mode: m, group: '' })} options={[['akce', 'Roční plán'], ['publikace', 'Publikace']]} hints={HELP} />
                     <Segmented label="Řádky podle" value={groupKey} onChange={(group) => update({ group })} options={GROUPS[mode as 'akce' | 'publikace']} />
                   </>
                 )}
                 {view === 'seznam' && (
                   <>
-                    <Segmented label="Co zobrazit" value={mode} onChange={(m) => update({ mode: m })} options={[['akce', 'Roční plán'], ['publikace', 'Publikace'], ['vse', 'Vše']]} />
-                    <Button variant="ghost" onClick={() => (isDemo ? toast('V ukázce se soubory nestahují, v ostré verzi ano.') : exportCsv(listRows(mode, fa, fp), year, akceById, lists, today))}>
+                    <Segmented label="Co zobrazit" value={mode} onChange={(m) => update({ mode: m })} options={[['akce', 'Roční plán'], ['publikace', 'Publikace'], ['vse', 'Vše']]} hints={HELP} />
+                    <Button variant="ghost" onClick={() => (isDemo ? toast('V ukázce se soubory nestahují, v ostré verzi ano.') : exportCsv(listRows(mode, fa, fp), year, akceById, lists, today, money ? shownFinance : undefined))}>
                       <Download className="size-4" /> Excel
                     </Button>
                   </>
@@ -259,9 +282,34 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
           )}
 
           {view === 'nastaveni' ? (
-            <SettingsView key={JSON.stringify(lists)} lists={lists} akce={allAkce} person={person} year={year} />
+            <SettingsView key={JSON.stringify(lists)} lists={lists} templates={templates} akce={allAkce} person={person} year={year} access={access} money={money} />
           ) : loading && !error ? (
             <Spinner />
+          ) : view === 'dashboard' ? (
+            <>
+              <EvaluationAlert pending={pending} onOpen={openAkce} />
+              {access === null || (money && metricsLive.data === null && !metricsLive.error) ? (
+                <Spinner />
+              ) : !money ? (
+                <div className="rounded-2xl bg-surface px-5 py-6 text-sm text-muted ring-1 ring-line">
+                  <p className="font-semibold text-ink">Dashboard je jen pro lidi s přístupem k financím.</p>
+                  <p className="mt-1">Přístup přidává správce v Nastavení, v části „Kdo vidí peníze“.</p>
+                </div>
+              ) : metricsLive.error ? (
+                <div className="rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">Data pro dashboard se nepodařilo načíst: {metricsLive.error}</div>
+              ) : metricsLive.data && (
+                <Dashboard
+                  metrics={metricsLive.data}
+                  akce={allAkce}
+                  finance={finance}
+                  auto={auto}
+                  pending={pendingIds}
+                  dash={state.dash}
+                  onDash={(patch) => update({ dash: { ...state.dash, ...patch } })}
+                  onOpenAkce={openAkce}
+                />
+              )}
+            </>
           ) : (
             <>
               {allPubs.length === 0 && allAkce.length === 0 && !error && (
@@ -271,6 +319,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                   <Button variant="primary" onClick={() => update({ view: 'nastaveni' })}>Otevřít nastavení</Button>
                 </div>
               )}
+              <EvaluationAlert pending={pending} onOpen={openAkce} />
               {view === 'kalendar' && (
                 <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_300px]">
                   <MonthCalendar
@@ -313,7 +362,9 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                   onOpen={open}
                 />
               )}
-              {view === 'seznam' && <ListView year={year} today={today} rows={listRows(mode, fa, fp)} akceById={akceById} allDomains={lists.domains} allStores={lists.stores} onOpen={open} />}
+              {view === 'seznam' && (
+                <ListView year={year} today={today} rows={listRows(mode, fa, fp)} akceById={akceById} allDomains={lists.domains} allStores={lists.stores} finance={money ? shownFinance : undefined} pending={pendingIds} onOpen={open} />
+              )}
             </>
           )}
         </main>
@@ -324,6 +375,8 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
           key={dialog.key}
           draft={dialog.draft}
           lists={lists}
+          templates={templates}
+          templateId={dialog.templateId}
           akce={allAkce}
           person={person}
           today={today}
@@ -339,6 +392,9 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
           lists={lists}
           publikace={allPubs}
           person={person}
+          today={today}
+          finance={money ? finance.get(dialog.draft.id ?? '') ?? emptyFinance() : undefined}
+          auto={money ? counted.get(dialog.draft.id ?? '') : undefined}
           onClose={closeDialog}
           onOpenPublikace={openPublikace}
           onAddPublikace={(akceId, a) => newPublikace(a.dateFrom, { dateTo: a.dateTo, domains: a.domains, stores: a.stores, akceId })}
@@ -405,8 +461,19 @@ function groupOrder(kind: 'akce' | 'publikace', group: string, akce: Akce[], pub
   return uniq([...base.filter((g) => used.includes(g)), ...used])
 }
 
-function exportCsv(rows: Row[], year: number, akceById: Map<string, Akce>, lists: Lists, today: ISODate) {
-  const header = ['Záznam', 'Stav', 'Název', 'Od', 'Do', 'Typ / kanály', 'Domény', 'Prodejny', 'Akce', 'Dárek / benefit', 'Popis / info', 'Basecamp', 'Soupis produktů', 'Rodný list', 'Grafika', 'SMS']
+const MONEY_COLUMNS = ['Náklady Brand', 'Náklady Performance', 'Náklady celkem', 'Tržby bez DPH', 'Objednávky', 'Návštěvy', 'Zhlédnutí', 'PNO %', 'Vyhodnoceno']
+
+/** Costs and results of a plan item as export cells; empty for publications and items without any. */
+function moneyCells(f: Finance | undefined): (string | number)[] {
+  if (!f) return MONEY_COLUMNS.map(() => '')
+  const t = costTotals(f.costs)
+  const pno = kpis(f).pno
+  const { revenue, orders, sessions, views } = f.results
+  return [t.Brand || '', t.Performance || '', t.total || '', revenue ?? '', orders ?? '', sessions ?? '', views ?? '', pno === null ? '' : (pno * 100).toFixed(1).replace('.', ','), f.evaluated ? 'ano' : f.skipped ? 'nevyhodnocuje se' : '']
+}
+
+function exportCsv(rows: Row[], year: number, akceById: Map<string, Akce>, lists: Lists, today: ISODate, finance?: Map<string, Finance>) {
+  const header = ['Záznam', 'Stav', 'Název', 'Od', 'Do', 'Typ / kanály', 'Domény', 'Prodejny', 'Akce', 'Dárek / benefit', 'Popis / info', 'Basecamp', 'Soupis produktů', 'Rodný list', 'Grafika', 'SMS', ...(finance ? MONEY_COLUMNS : [])]
   const body = groupByMonth(rows, year).flatMap(([, rs]) => rs).map((r) => {
     const i = r.item
     return [
@@ -422,6 +489,7 @@ function exportCsv(rows: Row[], year: number, akceById: Map<string, Akce>, lists
       r.kind === 'akce' ? r.item.benefit : '',
       r.kind === 'akce' ? r.item.info : r.item.description,
       i.links.basecamp, i.links.products, i.links.birthSheet, i.links.graphics, i.links.sms,
+      ...(finance ? moneyCells(r.kind === 'akce' ? finance.get(i.id) : undefined) : []),
     ]
   })
   download(`publikacni-plan-${year}.csv`, toCsv([header, ...body]))

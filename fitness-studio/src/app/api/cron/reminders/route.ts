@@ -6,7 +6,11 @@ import { sendEmail } from "@/lib/email-templates";
 import { greetName } from "@/lib/vocative";
 import { pushQuietly } from "@/lib/push";
 import { fillReleasedPlaces, releaseUnpaidDropIns, sendTransferChecks, sendGreetings, sendPassCardNotices, sendReferralThanks, sendVoucherReady, sendWinbacks } from "@/lib/notify";
-import { pragueHour } from "@/lib/dates";
+import { formatDateTime, pragueHour } from "@/lib/dates";
+import { getSettings } from "@/lib/settings";
+import { sweepEmptyClasses } from "@/domain/empty-classes";
+import { sendMail } from "@/lib/mail";
+import { getContent } from "@/content";
 
 export const maxDuration = 60;
 
@@ -17,7 +21,8 @@ export const maxDuration = 60;
  * each once, so the first run of the day does it and the later ones find nothing. Places held
  * for non-members go to the waitlist once they're released, and so do places of drop-ins whose
  * transfer didn't arrive in time (the client is told). The studio hears about sign-ups and
- * lessons booked with a Pošli to dál card (not at night).
+ * lessons booked with a Pošli to dál card (not at night). In the morning (Nastavení → Prázdné lekce, 5:00)
+ * today's lessons nobody is booked on leave the schedule – the studio gets an e-mail which ones.
  */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
@@ -68,5 +73,20 @@ export async function GET(req: Request) {
   const unpaidReleased = await releaseUnpaidDropIns(db, now);
   const transferChecks = await sendTransferChecks(db, now);
   const passCards = hour >= 7 && hour < 22 ? await sendPassCardNotices(db, now) : 0;
-  return Response.json({ classes: done.classes.length, massages: done.massages.length, greetings, winbacks, referralThanks, vouchersReady, releasedPlaces, unpaidReleased, transferChecks, passCards });
+  const emptyRemoved = await sweepEmptyClasses(db, (await getSettings(db)).emptyClassSweepHour, now);
+  if (emptyRemoved.length) {
+    const c = await getContent();
+    await sendMail({
+      to: c.raw("site.email"),
+      subject: `🧹 Z rozvrhu zmizely lekce bez přihlášených (${emptyRemoved.length})`,
+      text: [
+        "Na tyhle dnešní lekce nebyl ráno nikdo přihlášený, takže zmizely z rozvrhu:",
+        "",
+        ...emptyRemoved.map((s) => `– ${s.name}, ${formatDateTime(s.startsAt)}`),
+        "",
+        `Hodinu kontroly změníš nebo ji vypneš v Nastavení: ${site.url}/admin/nastaveni`,
+      ].join("\n"),
+    });
+  }
+  return Response.json({ emptyRemoved: emptyRemoved.length, classes: done.classes.length, massages: done.massages.length, greetings, winbacks, referralThanks, vouchersReady, releasedPlaces, unpaidReleased, transferChecks, passCards });
 }

@@ -32,6 +32,7 @@ const fields: { key: keyof Settings; label: string; hint: string; section?: stri
   { key: "transferCutoffHours", label: "…nejpozději do (h před lekcí)", hint: "Kdo se hlásí později, platí už jen kartou." },
   { key: "morningClassBeforeHour", label: "Ranní lekce = začátek před (hodina)", hint: "12 = lekce do poledne. 0 = bez zvláštního pravidla." },
   { key: "morningTransferUntilHour", label: "…převodem jen do (hodina předchozího dne)", hint: "17 = na ranní lekci převodem do 17:00 den předem, potom jen kartou." },
+  { key: "emptyClassSweepHour", label: "Prázdné lekce – smazat ráno v (hodina)", hint: "5 = v 5:00 zmizí z rozvrhu dnešní lekce, na které není nikdo přihlášený (ani pořadník). Zrušené lekce zůstávají. Studio dostane e-mail. 0 = vypnuto." },
   { key: "massageBufferMinutes", label: "Masáže – pauza mezi masážemi (min)", hint: "Čas na úklid a převlečení." },
   { key: "massageStepMinutes", label: "Masáže – začátky po (min)", hint: "30 = 9:00, 9:30, 10:00…" },
   { key: "memberStrikeLimit", label: "Členové – prohřešků do pauzy", hint: "Pozdní odhlášení nebo nepříchod. Varování přijde o jeden dřív. 0 = vypnuto." },

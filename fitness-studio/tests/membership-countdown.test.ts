@@ -15,24 +15,23 @@ afterAll(async () => h.close());
 const migrate = async () => {
   for (const statement of readFileSync("drizzle/0181_membership_countdown.sql", "utf8").split("--> statement-breakpoint")) await h.db.execute(sql.raw(statement));
 };
-const KEYS = ["promoBar.text", "promoBar.linkLabel", "promoBar.linkUrl", "promoBar.until", "promoBar.countdown", "popupNext.countdown"];
+const KEYS = ["promoBar.text", "promoBar.linkLabel", "promoBar.linkUrl", "promoBar.until", "promoBar.countdown", "popupNext.countdown", "popup.countdown"];
 const values = async () => Object.fromEntries((await h.db.select().from(content).where(inArray(content.key, KEYS))).map((r) => [r.key, r.value]));
 const BAR = "🎅 Fitness Ježíšek už balí dárky pro členky 2027 – přihlas se do 30. 11.";
 
 describe("migration 0181: countdown to the end of the Membership 2027 offer", () => {
   it("puts a countdown in the bar and the pop-up – Ježíšek until 30 Nov, then 4× Reformer until the end of the year", async () => {
-    // all migrations ran
+    // all migrations ran – 0194 has since kept the bar on for all of December and moved the pop-up to the first window
     const v = await values();
     expect(v).toMatchObject({
-      "promoBar.text": BAR,
       "promoBar.linkLabel": "Chci členství",
       "promoBar.linkUrl": "/cenik?rok=2027",
+      // 0202: the membership bar ended on 30 Nov after all
       "promoBar.until": "2026-11-30",
-      "promoBar.countdown": "2026-11-30 | zbývá",
     });
     const bar = parseCountdown(v["promoBar.countdown"]);
-    expect(bar).toEqual([{ at: pragueLocalToDate("2026-12-01T00:00").getTime(), label: "zbývá" }]);
-    const popup = parseCountdown(v["popupNext.countdown"]);
+    expect(bar[0]).toEqual({ at: pragueLocalToDate("2026-12-01T00:00").getTime(), label: "🎅 Fitness Ježíšek už jen" });
+    const popup = parseCountdown(v["popup.countdown"]);
     expect(nextDeadline(popup, pragueLocalToDate("2026-11-25T12:00").getTime())?.label).toBe("🎅 Přihlášky pro Fitness Ježíška končí za");
     expect(nextDeadline(popup, pragueLocalToDate("2026-12-01T00:00").getTime())?.label).toBe("🎁 4× Reformer bez doplatku – přihlášky končí za");
     expect(nextDeadline(popup, pragueLocalToDate("2027-01-01T00:00").getTime())).toBeNull();

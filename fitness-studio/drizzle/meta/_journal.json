@@ -1338,6 +1338,125 @@
       "when": 1795693578441,
       "tag": "0190_home_hero_slides",
       "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1795942417905,
+      "tag": "0191_class_benefits",
+      "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1795942421483,
+      "tag": "0192_class_benefits_texts",
+      "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1796070445226,
+      "tag": "0193_reformer_benefits",
+      "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1796071274630,
+      "tag": "0194_december_promo_rotation",
+      "breakpoints": true
+    },
+    {
+      "idx": 195,
+      "version": "7",
+      "when": 1796072734030,
+      "tag": "0195_combo_popup_pairs",
+      "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1796073189949,
+      "tag": "0196_class_fun_facts",
+      "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1796073191576,
+      "tag": "0197_lesson_copy_2027",
+      "breakpoints": true
+    },
+    {
+      "idx": 198,
+      "version": "7",
+      "when": 1796073461696,
+      "tag": "0198_combo_popup_two_pictures",
+      "breakpoints": true
+    },
+    {
+      "idx": 199,
+      "version": "7",
+      "when": 1796074585199,
+      "tag": "0199_lesson_copy_polish",
+      "breakpoints": true
+    },
+    {
+      "idx": 200,
+      "version": "7",
+      "when": 1796075325622,
+      "tag": "0200_zdrave_telo_equipment",
+      "breakpoints": true
+    },
+    {
+      "idx": 201,
+      "version": "7",
+      "when": 1796076594241,
+      "tag": "0201_lesson_copy_fixes",
+      "breakpoints": true
+    },
+    {
+      "idx": 202,
+      "version": "7",
+      "when": 1796107920319,
+      "tag": "0202_membership_promo_off",
+      "breakpoints": true
+    },
+    {
+      "idx": 203,
+      "version": "7",
+      "when": 1796108139379,
+      "tag": "0203_early_bird_november_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 204,
+      "version": "7",
+      "when": 1796110056333,
+      "tag": "0204_fact_balanchine",
+      "breakpoints": true
+    },
+    {
+      "idx": 205,
+      "version": "7",
+      "when": 1796110151426,
+      "tag": "0205_dance_memory_happiness",
+      "breakpoints": true
+    },
+    {
+      "idx": 206,
+      "version": "7",
+      "when": 1796110799647,
+      "tag": "0206_bold_lesson_texts",
+      "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1796110823281,
+      "tag": "0207_bold_site_texts",
+      "breakpoints": true
     }
   ]
 }
