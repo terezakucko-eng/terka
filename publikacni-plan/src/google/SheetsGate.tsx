@@ -1,7 +1,7 @@
 import { type ReactNode, useState, useSyncExternalStore } from 'react'
 import { Button } from '../components/ui'
 import { auth } from '../data/firebase'
-import { connectProblem, connectSheets, hadSheetsToken, onSheetsToken, sheetsToken } from './sheetsAuth'
+import { connectProblem, connectSheets, hadSheetsToken, onSheetsToken, sheetsRedirectProblem, sheetsToken } from './sheetsAuth'
 
 /** Re-renders when the Sheets token appears or runs out. */
 export function useSheetsConnected(): boolean {
@@ -18,6 +18,7 @@ export function SheetsGate({ email, what, children }: { email: string; what: str
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const was = useSyncExternalStore(onSheetsToken, hadSheetsToken)
+  const backFromGoogle = useSyncExternalStore(onSheetsToken, sheetsRedirectProblem)
 
   const connect = async () => {
     setBusy(true)
@@ -36,7 +37,8 @@ export function SheetsGate({ email, what, children }: { email: string; what: str
       {busy ? 'Čekám na Google…' : was ? 'Připojit Tabulky znovu' : 'Připojit Google Tabulky'}
     </Button>
   )
-  const error = problem && <p className="mt-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">{problem}</p>
+  const shown = problem ?? backFromGoogle
+  const error = shown && <p className="mt-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">{shown}</p>
 
   if (!connected && !was) {
     return (

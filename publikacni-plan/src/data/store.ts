@@ -35,9 +35,14 @@ export function useAuth(): AuthState {
   }), [])
   useEffect(() => {
     // Coming back from Google after signIn() left the page: success arrives through the listener above, a failure only here.
-    getRedirectResult(auth).catch((e: Error) => setState((s) => (s.status === 'in' ? s : { status: 'out', error: `Přihlášení se nepovedlo: ${e.message}` })))
-    // The same redirect can be the answer to "allow Google Sheets"; Firebase hands out its result to every caller.
-    finishSheetsRedirect(auth).catch(() => { /* the connect card is simply shown again */ })
+    // Firebase hands the outcome of the redirect to this one caller only, so the Sheets permission is passed on from here.
+    getRedirectResult(auth).then(
+      (result) => finishSheetsRedirect(result),
+      (e: Error) => {
+        finishSheetsRedirect(null, e)
+        setState((s) => (s.status === 'in' ? s : { status: 'out', error: `Přihlášení se nepovedlo: ${e.message}` }))
+      },
+    )
   }, [])
   return state
 }
