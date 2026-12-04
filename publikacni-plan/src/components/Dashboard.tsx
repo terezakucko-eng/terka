@@ -1,15 +1,15 @@
 import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Minus, TriangleAlert } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { formatDate, formatRange, type ISODate, isISODate, MONTHS, overlaps, weekday, WEEKDAYS } from '../lib/dates'
 import { type AutoResults, autoFields, change, costTotals, emptyFinance, type Finance, formatCount, formatMoney, formatPercent, isCampaign, isEmptyFinance, kpis, lastYearOf, withAuto } from '../lib/finance'
 import {
-  channelCoverage, channelGaps, channelMarkets, type ChannelStat, channelStats, compare, compareDays, type Comparison, costLines, DAILY_METRICS, dailySpan, dayRun, daySeries,
+  CHANNEL_SECTIONS, channelCoverage, channelGaps, channelMarkets, type ChannelStat, type ChannelTree, channelTree, compare, compareDays, type Comparison, costLines, DAILY_METRICS, dailySpan, dayRun, daySeries,
   formatDelta, formatPoints, formatShortCount, formatShortMoney, type MetricKey, METRICS, type Metrics, month0Of, monthEnd, monthsOf, type Mtd, mtd, pickDays,
   refreshState, type Scope, scopesOf, shiftMonth, type Span, type YearAlign, yearOfMonth, yearSeries,
 } from '../lib/metrics'
 import { type Akce } from '../lib/model'
 import { type ViewState } from '../lib/urlState'
-import { BarCell, Legend, LineChart, type LineSeries, SplitBar } from './charts'
+import { BarCell, Legend, LineChart, type LineSeries, MixBars, SplitBar } from './charts'
 import { cx, HelpDot, inputClass, Segmented } from './ui'
 
 type Dash = ViewState['dash']
@@ -462,20 +462,43 @@ function TrendCard({ metrics, scope, year, metric, onMetric, run, days, since, l
 
 // ---------- channels ----------
 
-type SortKey = 'sessions' | 'revenue' | 'orders' | 'cost' | 'pno' | 'costPerSession' | 'conversion'
+// Sections of channels keep the colours the page gives to Performance (paid visits) and Brand; the other two take the remaining ones.
+const SECTION_COLORS = [PERFORMANCE, BRAND, THIS_YEAR, 'var(--viz-4)']
+const sectionColor = (section: string): string => SECTION_COLORS[CHANNEL_SECTIONS.indexOf(section)] ?? THIS_YEAR
+const MIX = { sessions: ['Návštěvy', formatCount], revenue: ['Tržby', formatShortMoney] } as const
 
-/** `through`: the period is the running month, counted through this day. */
+/** What the bar of a market is split into: every section of the overview, also the ones the market has nothing in. */
+const mixSegments = (tree: ChannelTree, key: keyof typeof MIX) =>
+  CHANNEL_SECTIONS.map((name) => ({ key: name, label: name, color: sectionColor(name), value: tree.sections.find((s) => s.channel === name)?.[key] ?? 0 }))
+
+/** 'tree': the order of the daily market overview. */
+type SortKey = 'tree' | 'sessions' | 'revenue' | 'orders' | 'cost' | 'pno' | 'costPerSession' | 'conversion'
+
+/**
+ * Channels laid out the way the daily market overview has them: sections with their channels under them, market by market
+ * or for the markets together. `through`: the period is the running month, counted through this day.
+ */
 function ChannelsCard({ metrics, scope, months, period, through = '' }: { metrics: Metrics; scope: Scope; months: string[]; period: string; through?: ISODate | '' }) {
-  const [by, setBy] = useState<'channel' | 'group'>('channel')
-  const [group, setGroup] = useState('')
-  const [sort, setSort] = useState<SortKey>('sessions')
+  const [level, setLevel] = useState<'channel' | 'section'>('channel')
+  const [split, setSplit] = useState<'markets' | 'together'>('markets')
+  const [only, setOnly] = useState('')
+  const [sort, setSort] = useState<SortKey>('tree')
+  const [opened, setOpened] = useState<Record<string, boolean>>({})
+  const [mix, setMix] = useState<keyof typeof MIX>('sessions')
   const whole = through === ''
   const available = useMemo(() => channelMarkets(metrics), [metrics])
   const inScope = useMemo(() => scope.markets.filter((mk) => available.includes(mk)), [scope, available])
-  // Some markets have channels for some months only: the table says which ones it adds up.
+  // Some markets have channels for some months only: the table says which ones it shows.
   const markets = useMemo(() => channelCoverage(metrics, inScope, months), [metrics, inScope, months])
-  const all = useMemo(() => channelStats(metrics, markets, months, by, whole), [metrics, markets, months, by, whole])
-  const groups = useMemo(() => channelStats(metrics, markets, months, 'group', whole).map((g) => g.channel), [metrics, markets, months, whole])
+  const together = useMemo(() => channelTree(metrics, markets, months, whole), [metrics, markets, months, whole])
+  const byMarket = split === 'markets' && markets.length > 1
+  const blocks = useMemo(() => {
+    if (!byMarket) return together ? [{ market: '', tree: together }] : []
+    return markets.flatMap((market) => {
+      const tree = channelTree(metrics, [market], months, whole)
+      return tree ? [{ market, tree }] : []
+    })
+  }, [byMarket, together, metrics, markets, months, whole])
   const gaps = useMemo(() => channelGaps(metrics, markets, months), [metrics, markets, months])
   if (inScope.length === 0) {
     return (
@@ -485,7 +508,7 @@ function ChannelsCard({ metrics, scope, months, period, through = '' }: { metric
       </Card>
     )
   }
-  if (markets.length === 0) {
+  if (!together) {
     const newest = metrics.channels.reduce((a, c) => (inScope.includes(c.market) && c.m > a ? c.m : a), '')
     return (
       <Card label="Kanály">
@@ -496,40 +519,64 @@ function ChannelsCard({ metrics, scope, months, period, through = '' }: { metric
   }
   const left = inScope.filter((mk) => !markets.includes(mk))
   const who = markets.length === scope.markets.length && markets.length > 2 ? scope.label : markets.length > 3 ? `${markets.length} trhů z výběru` : markets.join(' + ')
-  const shown = (by === 'channel' && group ? all.filter((c) => c.group === group) : all)
-    .slice().sort((a, b) => (b[sort] ?? -1) - (a[sort] ?? -1))
-  const max = Math.max(0, ...shown.map((c) => c.sessions))
-  const total = shown.reduce((a, c) => ({ sessions: a.sessions + c.sessions, orders: a.orders + c.orders, revenue: a.revenue + c.revenue, cost: a.cost + c.cost }), { sessions: 0, orders: 0, revenue: 0, cost: 0 })
-  const head = (key: SortKey, label: string) => (
-    <th scope="col" aria-sort={sort === key ? 'descending' : undefined} className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">
-      <button type="button" onClick={() => setSort(key)} className={cx('rounded px-1 hover:text-ink', sort === key && 'text-ink underline decoration-2 underline-offset-4')}>{label}</button>
+  const section = together.sections.some((s) => s.channel === only) ? only : ''
+  const total = together.sections.find((s) => s.channel === section) ?? together.total
+  // Many markets would make a very long table: only the first one starts unfolded, the rest show their totals.
+  const isOpen = (market: string, at: number) => opened[market] ?? (blocks.length <= 2 || at === 0)
+  const allOpen = blocks.every((b, at) => isOpen(b.market, at))
+  const ordered = (channels: ChannelStat[]) => (sort === 'tree' ? channels : channels.slice().sort((a, b) => (b[sort] ?? -1) - (a[sort] ?? -1)))
+  const head = (key: SortKey, label: string, side: 'left' | 'right' = 'right') => (
+    <th
+      scope="col"
+      aria-sort={sort === key ? (key === 'tree' ? 'other' : 'descending') : undefined}
+      className={side === 'left' ? 'sticky left-0 bg-surface py-2 pr-3 text-left font-semibold' : 'px-2.5 py-2 text-right font-semibold whitespace-nowrap'}
+    >
+      <button type="button" onClick={() => setSort(key)} className={cx('rounded hover:text-ink', side === 'right' && 'px-1', sort === key && 'text-ink underline decoration-2 underline-offset-4')}>{label}</button>
     </th>
   )
   return (
     <Card label="Kanály">
       <SectionTitle
-        note={`${who} · ${period} · klik na záhlaví sloupce řadí`}
+        note={`${who} · ${period} · klik na záhlaví sloupce řadí kanály ve skupině`}
         action={(
           <div className="flex flex-wrap items-center gap-2">
-            <Segmented label="Úroveň" value={by} onChange={(v) => { setBy(v); setGroup('') }} options={[['channel', 'Kanály'], ['group', 'Skupiny']]} />
-            {by === 'channel' && (
-              <div className="w-44">
-                <select aria-label="Skupina kanálů" className={inputClass} value={group} onChange={(e) => setGroup(e.target.value)}>
-                  <option value="">Všechny skupiny</option>
-                  {groups.map((g) => <option key={g} value={g}>{g}</option>)}
-                </select>
-              </div>
+            {byMarket && blocks.length > 2 && (
+              <button
+                type="button"
+                onClick={() => setOpened(Object.fromEntries(blocks.map((b) => [b.market, !allOpen])))}
+                className="rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-ink ring-1 ring-line-strong hover:bg-raised"
+              >
+                {allOpen ? 'Sbalit trhy' : 'Rozbalit všechny trhy'}
+              </button>
             )}
+            {markets.length > 1 && <Segmented label="Trhy zvlášť nebo dohromady" value={split} onChange={setSplit} options={[['markets', 'Po zemích'], ['together', 'Dohromady']]} />}
+            <Segmented label="Úroveň" value={level} onChange={setLevel} options={[['channel', 'Kanály'], ['section', 'Jen skupiny']]} />
+            <div className="w-48">
+              <select aria-label="Skupina kanálů" className={inputClass} value={section} onChange={(e) => setOnly(e.target.value)}>
+                <option value="">Všechny skupiny</option>
+                {together.sections.map((s) => <option key={s.channel} value={s.channel}>{s.channel}</option>)}
+              </select>
+            </div>
           </div>
         )}
       >
         Kanály
       </SectionTitle>
+      <div className="mb-4 rounded-xl bg-canvas p-3 sm:p-4">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-[13px] font-semibold text-ink">Z čeho se {byMarket ? 'trhy skládají' : 'výběr skládá'}</h3>
+          <Segmented label="Co pruhy ukazují" value={mix} onChange={setMix} options={[['sessions', MIX.sessions[0]], ['revenue', MIX.revenue[0]]]} />
+        </div>
+        <MixBars
+          label={`${MIX[mix][0]} podle skupin kanálů`} format={MIX[mix][1]}
+          rows={blocks.map(({ market, tree }) => ({ key: market, label: market || who, total: MIX[mix][1](tree.total[mix]), segments: mixSegments(tree, mix) }))}
+        />
+      </div>
       <div className="-mx-4 overflow-x-auto px-4 sm:-mx-5 sm:px-5">
-        <table className="w-full min-w-[860px] text-[13px]">
+        <table className="w-full min-w-[880px] text-[13px]">
           <thead className="text-xs text-muted">
             <tr className="border-b border-line">
-              <th scope="col" className="sticky left-0 bg-surface py-2 pr-3 text-left font-semibold">{by === 'channel' ? 'Kanál' : 'Skupina'}</th>
+              {head('tree', level === 'channel' ? 'Kanál' : 'Skupina', 'left')}
               {head('sessions', 'Návštěvy')}
               <th scope="col" className="px-2.5 py-2 text-right font-semibold">Podíl</th>
               {whole && <th scope="col" className="px-2.5 py-2 text-right font-semibold">Meziročně</th>}
@@ -543,20 +590,56 @@ function ChannelsCard({ metrics, scope, months, period, through = '' }: { metric
             </tr>
           </thead>
           <tbody>
-            {shown.map((c) => <ChannelRowView key={c.channel} c={c} max={max} whole={whole} />)}
+            {blocks.map(({ market, tree }, at) => {
+              const open = !market || isOpen(market, at)
+              const sections = tree.sections.filter((s) => !section || s.channel === section)
+              const max = Math.max(0, ...(level === 'channel' ? sections.flatMap((s) => s.channels) : sections).map((c) => c.sessions))
+              return (
+                <Fragment key={market}>
+                  {market && (
+                    <ChannelRowView
+                      kind="market"
+                      c={{ ...tree.total, share: together.total.sessions > 0 ? tree.total.sessions / together.total.sessions : null }}
+                      whole={whole}
+                      name={(
+                        <button
+                          type="button"
+                          aria-expanded={open}
+                          onClick={() => setOpened((o) => ({ ...o, [market]: !open }))}
+                          className="inline-flex items-center gap-1 rounded text-left hover:text-accent"
+                        >
+                          <ChevronRight className={cx('size-4 shrink-0 transition-transform', open && 'rotate-90')} aria-hidden />
+                          {market}
+                        </button>
+                      )}
+                    />
+                  )}
+                  {open && sections.map((s) => (
+                    <Fragment key={s.channel}>
+                      <ChannelRowView
+                        kind="section" c={s} whole={whole} max={level === 'section' ? max : 0} color={sectionColor(s.channel)}
+                        name={<span className="inline-flex items-center gap-1.5"><span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: sectionColor(s.channel) }} aria-hidden />{s.channel}</span>}
+                      />
+                      {level === 'channel' && ordered(s.channels).map((c) => <ChannelRowView key={c.channel} kind="channel" c={c} whole={whole} max={max} color={sectionColor(s.channel)} name={c.channel} />)}
+                    </Fragment>
+                  ))}
+                </Fragment>
+              )
+            })}
           </tbody>
           <tfoot>
             <tr className="border-t border-line-strong font-semibold text-ink">
-              <th scope="row" className="sticky left-0 bg-surface py-2 pr-3 text-left">Celkem</th>
+              <th scope="row" className="sticky left-0 bg-surface py-2 pr-3 text-left">Celkem{section && ` ${section}`}</th>
               <td className="px-2.5 py-2 text-right tabular-nums">{formatCount(total.sessions)}</td>
-              <td colSpan={whole ? 2 : 1} />
+              <td />
+              {whole && <td className="px-2.5 py-2 text-right"><Delta diff={total.sessionsChange} /></td>}
               <td className="px-2.5 py-2 text-right tabular-nums">{formatCount(total.orders)}</td>
-              <td className="px-2.5 py-2 text-right tabular-nums">{formatPercent(total.sessions > 0 ? total.orders / total.sessions : null, 2)}</td>
+              <td className="px-2.5 py-2 text-right tabular-nums">{formatPercent(total.conversion, 2)}</td>
               <td className="px-2.5 py-2 text-right tabular-nums">{formatShortMoney(total.revenue)}</td>
-              {whole && <td />}
+              {whole && <td className="px-2.5 py-2 text-right"><Delta diff={total.revenueChange} /></td>}
               <td className="px-2.5 py-2 text-right tabular-nums">{formatShortMoney(total.cost)}</td>
-              <td className="px-2.5 py-2 text-right tabular-nums">{formatPercent(total.revenue > 0 ? total.cost / total.revenue : null, 1)}</td>
-              <td className="px-2.5 py-2 text-right tabular-nums">{formatMoney(total.sessions > 0 ? total.cost / total.sessions : null)}</td>
+              <td className="px-2.5 py-2 text-right tabular-nums">{formatPercent(total.pno, 1)}</td>
+              <td className="px-2.5 py-2 text-right tabular-nums">{formatMoney(total.costPerSession)}</td>
             </tr>
           </tfoot>
         </table>
@@ -564,6 +647,8 @@ function ChannelsCard({ metrics, scope, months, period, through = '' }: { metric
       <Notes>
         {gaps.length > 0 && <li className="text-warn">Rozpad na kanály chybí za: {gaps.map((m) => `${monthName(m)} ${yearOfMonth(m)}`).join(', ')}. Tabulka sčítá jen zbylé měsíce období, s hlavními čísly nahoře proto nesedí.</li>}
         {left.length > 0 && <li>Bez trhů, které za toto období rozpad na kanály nemají: {left.join(', ')}.</li>}
+        <li>Skupiny a pořadí kanálů jsou stejné jako v denním přehledu trhů (Avengers). Brand organic = Google a Seznam organic brand dohromady, Google organic a Seznam organic jsou bez brandu.</li>
+        {byMarket && <li>Klik na trh rozbalí nebo sbalí jeho skupiny a kanály. Podíl u kanálu a skupiny je z návštěv svého trhu, u trhu ze všech zobrazených trhů.</li>}
         {whole
           ? <li>Náklady v této tabulce = útrata v reklamních systémech (Google Ads, Sklik, srovnávače). Newsletter, SMS, sociální sítě a affiliate tu náklady nemají, ty jsou níž v části Brand a Performance.</li>
           : (
@@ -578,15 +663,17 @@ function ChannelsCard({ metrics, scope, months, period, through = '' }: { metric
   )
 }
 
-function ChannelRowView({ c, max, whole }: { c: ChannelStat; max: number; whole: boolean }) {
-  const cell = 'px-2.5 py-1.5 text-right text-ink tabular-nums'
+/** One row of the channel table: a market, a section of it, or a channel of the section. `max` above zero draws the bar of visits, in `color`. */
+function ChannelRowView({ kind, c, name, whole, max = 0, color }: { kind: 'market' | 'section' | 'channel'; c: ChannelStat; name: ReactNode; whole: boolean; max?: number; color?: string }) {
+  const strong = kind !== 'channel'
+  const band = kind === 'market' ? 'bg-raised' : 'bg-surface'
+  const cell = cx('px-2.5 py-1.5 text-right text-ink tabular-nums', strong && 'font-semibold')
   return (
-    <tr className="border-b border-line last:border-0">
-      <th scope="row" className="sticky left-0 bg-surface py-1.5 pr-3 text-left font-medium text-ink">
-        {c.channel}
-        {c.group !== c.channel && <span className="block text-[11px] font-normal text-faint">{c.group}</span>}
-      </th>
-      <td className="px-2.5 py-1.5"><BarCell value={c.sessions} max={max}>{formatCount(c.sessions)}</BarCell></td>
+    <tr className={cx('border-b border-line last:border-0', kind === 'market' && 'bg-raised')}>
+      <th scope="row" className={cx('sticky left-0 py-1.5 pr-3 text-left text-ink', band, strong ? 'font-semibold' : 'font-medium', kind === 'market' && 'pl-1', kind === 'channel' && 'pl-[1.125rem]')}>{name}</th>
+      {max > 0
+        ? <td className="px-2.5 py-1.5"><BarCell value={c.sessions} max={max} color={color}>{formatCount(c.sessions)}</BarCell></td>
+        : <td className={cell}>{formatCount(c.sessions)}</td>}
       <td className={cell}>{formatPercent(c.share, 1)}</td>
       {whole && <td className="px-2.5 py-1.5 text-right"><Delta diff={c.sessionsChange} /></td>}
       <td className={cell}>{formatCount(c.orders)}</td>
