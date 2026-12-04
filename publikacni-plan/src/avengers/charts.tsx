@@ -5,9 +5,6 @@ import { type KanalRow, type KrivkaRow, type Metrika } from './model'
 // Charts of the Avengers screens: plain SVG sized from the width they are given, one tooltip each. Bars that
 // go left are money missing, bars that go right are money above plan.
 
-const EFFECT_NAMES = ['Návštěvy', 'Konverze', 'Hodnota objednávky']
-const EFFECT_COLORS = ['var(--viz-1)', 'var(--viz-2)', 'var(--viz-3)']
-
 function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = useRef<T>(null)
   const [width, setWidth] = useState(0)
@@ -93,64 +90,6 @@ function Frame({ children, legend, tip, width, innerRef }: { children: ReactNode
 const POINTER = (host: HTMLElement | null, ev: React.PointerEvent) => {
   const r = host?.getBoundingClientRect()
   return { x: ev.clientX - (r?.left ?? 0), y: ev.clientY - (r?.top ?? 0) }
-}
-
-// ---------- gap to plan, split into the three effects ----------
-
-export interface DriverRow { label: string; effects: [number | null, number | null, number | null]; net: number | null }
-
-export function DriverChart({ rows, rowH, aria }: { rows: DriverRow[]; rowH: number; aria: string }) {
-  const [ref, measured] = useWidth<HTMLDivElement>()
-  const [tip, setTip] = useState<Tip | null>(null)
-  const w = Math.max(300, measured || 640)
-  const labelW = Math.min(100, Math.round(w * 0.24))
-  const rightW = Math.min(112, Math.round(w * 0.3))
-  const top = 6
-  const h = top + rows.length * rowH + 30
-  const parts = rows.map((r) => r.effects.map((e) => e ?? 0))
-  const lo = Math.min(0, ...parts.map((p) => p.reduce((s, v) => s + (v < 0 ? v : 0), 0)))
-  const hi = Math.max(0, ...parts.map((p) => p.reduce((s, v) => s + (v > 0 ? v : 0), 0)))
-  const [d0, d1] = niceDomain(lo, hi === lo ? lo + 1 : hi, 4)
-  const x = linear(d0, d1, labelW + 6, w - rightW)
-  const tk = thinTicks(ticks(d0, d1, 10), w - labelW - rightW, 78)
-  const bottom = top + rows.length * rowH
-  return (
-    <Frame innerRef={ref} tip={tip} width={w} legend={<Legend items={EFFECT_NAMES.map((t, i) => ({ text: t, color: EFFECT_COLORS[i] }))} />}>
-      <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={aria} className="block h-auto w-full overflow-visible">
-        {tk.map((t) => <line key={t} x1={x(t)} x2={x(t)} y1={top} y2={bottom} className="stroke-line" />)}
-        {tk.map((t) => <text key={`l${t}`} x={x(t)} y={bottom + 18} textAnchor="middle" fontSize={12} className="fill-muted">{kcTick(t)}</text>)}
-        <line x1={x(0)} x2={x(0)} y1={top} y2={bottom} className="stroke-line-strong" />
-        {rows.map((r, i) => {
-          const y = top + i * rowH + 5
-          const bh = rowH - 10
-          let pos = 0
-          let neg = 0
-          return (
-            <g key={r.label}>
-              {r.effects.map((v, j) => {
-                if (v == null || v === 0) return null
-                const x0 = v > 0 ? x(pos) : x(neg + v)
-                const x1 = v > 0 ? x(pos + v) : x(neg)
-                if (v > 0) pos += v; else neg += v
-                return (
-                  <rect key={j} x={x0} y={y} width={Math.max(1, x1 - x0)} height={bh} rx={2} fill={EFFECT_COLORS[j]}
-                    onPointerMove={(ev) => setTip({ ...POINTER(ref.current, ev), title: `${r.label}: ${EFFECT_NAMES[j].toLowerCase()}`, lines: [fS(v)] })}
-                    onPointerLeave={() => setTip(null)} />
-                )
-              })}
-              <text x={0} y={y + bh / 2} dy="0.35em" fontSize={12} className="fill-muted">{r.label}</text>
-              {r.net != null && (
-                <>
-                  <circle cx={x(r.net)} cy={y + bh / 2} r={3} className="fill-ink stroke-surface" />
-                  <text x={w - 2} y={y + bh / 2} dy="0.35em" textAnchor="end" fontSize={12} className="fill-ink font-medium">{fS(r.net)}</text>
-                </>
-              )}
-            </g>
-          )
-        })}
-      </svg>
-    </Frame>
-  )
 }
 
 // ---------- channels ----------
