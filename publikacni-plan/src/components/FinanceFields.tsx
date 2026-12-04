@@ -96,7 +96,7 @@ interface EvaluationProps {
 /** After the campaign: what data to supply, the results themselves and the numbers that follow from them. */
 export function EvaluationFields({ finance, onChange, checklist, basis, started, ended, dateTo, auto, allDomains }: EvaluationProps) {
   const id = useId()
-  const waiting = ended && !finance.evaluated
+  const waiting = ended && !finance.evaluated && !finance.skipped
   const [open, setOpen] = useState(waiting)
   const filled = autoFields(finance, auto)
   const k = kpis(withAuto(finance, auto))
@@ -118,7 +118,7 @@ export function EvaluationFields({ finance, onChange, checklist, basis, started,
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2.5">
         <h3 className="text-sm font-bold text-ink">Vyhodnocení</h3>
         <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-semibold', finance.evaluated ? 'bg-ok/15 text-ok' : waiting ? 'bg-accent-soft text-accent' : 'bg-raised text-muted')}>
-          {finance.evaluated ? 'Vyhodnoceno' : waiting ? `Skončila ${formatDate(dateTo, false)}, čeká na vyhodnocení` : `Po skončení ${formatDate(dateTo, false)}`}
+          {finance.evaluated ? 'Vyhodnoceno' : finance.skipped ? 'Bez vyhodnocení' : waiting ? `Skončila ${formatDate(dateTo, false)}, čeká na vyhodnocení` : `Po skončení ${formatDate(dateTo, false)}`}
         </span>
       </header>
       <div className="space-y-4 p-3">
@@ -187,7 +187,7 @@ export function EvaluationFields({ finance, onChange, checklist, basis, started,
               <textarea id={`${id}-summary`} className={`${inputClass} min-h-20`} value={finance.summary} onChange={(e) => onChange({ summary: e.target.value })} placeholder="Co fungovalo, co ne, co příště jinak" />
             </div>
             <label className="flex cursor-pointer items-center gap-3 rounded-xl p-3 ring-1 ring-line hover:bg-raised/60">
-              <input type="checkbox" className="size-4 accent-accent" checked={finance.evaluated} onChange={(e) => onChange({ evaluated: e.target.checked })} />
+              <input type="checkbox" className="size-4 accent-accent" checked={finance.evaluated} onChange={(e) => onChange(e.target.checked ? { evaluated: true, skipped: false } : { evaluated: false })} />
               <span className="flex-1 text-sm">
                 <span className="block font-semibold text-ink">Vyhodnoceno</span>
                 <span className="block text-xs text-muted">Data jsou dodaná. Kampaň přestane být v upozornění „K vyhodnocení“.</span>
@@ -197,6 +197,13 @@ export function EvaluationFields({ finance, onChange, checklist, basis, started,
         ) : (
           <p className="text-[13px] text-muted">Výsledky se vyplňují, až kampaň poběží. Po jejím skončení na ni appka upozorní.</p>
         )}
+        <label className="flex cursor-pointer items-center gap-3 rounded-xl p-3 ring-1 ring-line hover:bg-raised/60">
+          <input type="checkbox" className="size-4 accent-accent" checked={finance.skipped} onChange={(e) => onChange(e.target.checked ? { skipped: true, evaluated: false } : { skipped: false })} />
+          <span className="flex-1 text-sm">
+            <span className="block font-semibold text-ink">Nevyhodnocovat</span>
+            <span className="block text-xs text-muted">Tuhle kampaň vyhodnocovat nebudeme. Po skončení na ni appka neupozorní.</span>
+          </span>
+        </label>
       </div>
     </section>
   )

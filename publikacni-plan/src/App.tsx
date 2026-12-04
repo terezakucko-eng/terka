@@ -469,7 +469,7 @@ function moneyCells(f: Finance | undefined): (string | number)[] {
   const t = costTotals(f.costs)
   const pno = kpis(f).pno
   const { revenue, orders, sessions, views } = f.results
-  return [t.Brand || '', t.Performance || '', t.total || '', revenue ?? '', orders ?? '', sessions ?? '', views ?? '', pno === null ? '' : (pno * 100).toFixed(1).replace('.', ','), f.evaluated ? 'ano' : '']
+  return [t.Brand || '', t.Performance || '', t.total || '', revenue ?? '', orders ?? '', sessions ?? '', views ?? '', pno === null ? '' : (pno * 100).toFixed(1).replace('.', ','), f.evaluated ? 'ano' : f.skipped ? 'nevyhodnocuje se' : '']
 }
 
 function exportCsv(rows: Row[], year: number, akceById: Map<string, Akce>, lists: Lists, today: ISODate, finance?: Map<string, Finance>) {

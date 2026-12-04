@@ -34,13 +34,15 @@ export interface Finance {
   /** Link to the full evaluation (presentation, sheet). */
   link: string
   evaluated: boolean
+  /** Nobody is going to evaluate this campaign: it stops asking for it. Never set together with `evaluated`. */
+  skipped: boolean
   updatedAt?: number
   updatedBy?: Person
 }
 
 export const emptyResults = (): Results => ({ revenue: null, orders: null, sessions: null, views: null })
 
-export const emptyFinance = (): Finance => ({ costs: [], results: emptyResults(), summary: '', link: '', evaluated: false })
+export const emptyFinance = (): Finance => ({ costs: [], results: emptyResults(), summary: '', link: '', evaluated: false, skipped: false })
 
 const count = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : null)
 
@@ -60,6 +62,7 @@ export function normalizeFinance(raw: unknown): Finance {
     summary: typeof r.summary === 'string' ? r.summary : '',
     link: typeof r.link === 'string' ? r.link : '',
     evaluated: r.evaluated === true,
+    skipped: r.skipped === true && r.evaluated !== true,
   }
   if (typeof r.updatedAt === 'number') finance.updatedAt = r.updatedAt
   if (r.updatedBy) finance.updatedBy = r.updatedBy as Person
@@ -68,8 +71,8 @@ export function normalizeFinance(raw: unknown): Finance {
 
 /** What gets saved: rows without an amount are dropped, texts trimmed. */
 export function cleanFinance(f: Finance): Finance {
-  const { costs, results, summary, link, evaluated } = normalizeFinance(f)
-  return { costs: costs.map((c) => ({ ...c, note: c.note.trim() })), results, summary: summary.trim(), link: link.trim(), evaluated }
+  const { costs, results, summary, link, evaluated, skipped } = normalizeFinance(f)
+  return { costs: costs.map((c) => ({ ...c, note: c.note.trim() })), results, summary: summary.trim(), link: link.trim(), evaluated, skipped }
 }
 
 export const isEmptyFinance = (f: Finance): boolean => JSON.stringify(cleanFinance(f)) === JSON.stringify(emptyFinance())
@@ -149,11 +152,11 @@ export const hasEnded = (a: Pick<Akce, 'dateTo'>, today: ISODate): boolean => to
 /** How long after its end a campaign keeps asking for its evaluation on the main screen. */
 export const EVALUATION_WINDOW_DAYS = 60
 
-/** Campaigns that ended recently and have no evaluation yet, the one that ended last first. */
+/** Campaigns that ended recently, have no evaluation yet and are meant to get one; the one that ended last first. */
 export function pendingEvaluations(akce: Akce[], finance: Map<string, Finance>, today: ISODate, windowDays = EVALUATION_WINDOW_DAYS): Akce[] {
   const since = addDays(today, -windowDays)
   return akce
-    .filter((a) => isCampaign(a) && hasEnded(a, today) && a.dateTo >= since && !finance.get(a.id)?.evaluated)
+    .filter((a) => isCampaign(a) && hasEnded(a, today) && a.dateTo >= since && !finance.get(a.id)?.evaluated && !finance.get(a.id)?.skipped)
     .sort((a, b) => b.dateTo.localeCompare(a.dateTo))
 }
 

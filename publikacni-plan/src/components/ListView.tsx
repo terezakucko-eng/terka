@@ -88,6 +88,7 @@ export function ListView({ year, today, rows, akceById, allDomains, allStores, f
               const done = statusOf(r.item, today) === 'ukoncena'
               const money = isAkce ? financeLine(finance?.get(r.item.id)) : ''
               const evaluated = isAkce && finance?.get(r.item.id)?.evaluated
+              const skipped = isAkce && finance?.get(r.item.id)?.skipped
               return (
                 <li key={`${r.kind}-${r.item.id}`}>
                   <div
@@ -119,6 +120,7 @@ export function ListView({ year, today, rows, akceById, allDomains, allStores, f
                       <StatusPill status={statusOf(r.item, today)} />
                       {isAkce && pending?.has(r.item.id) && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-accent">K vyhodnocení</span>}
                       {evaluated && <span className="rounded-full bg-ok/15 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-ok">Vyhodnoceno</span>}
+                      {skipped && <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-muted">Bez vyhodnocení</span>}
                     </span>
                   </div>
                 </li>

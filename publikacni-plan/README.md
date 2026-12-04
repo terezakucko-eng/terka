@@ -21,12 +21,15 @@ rs-publikacni-plan.netlify.app.
 - **Náklady kampaně**: u akce z ročního plánu řádky „částka, štítek Brand / Performance, za co“.
   Součty po štítcích jsou vidět ve formuláři, v seznamu i v dashboardu.
 - **Vyhodnocení kampaně**: jakmile kampaň skončí, nahoře v appce se objeví upozornění „čekají na
-  vyhodnocení“ (60 dní od konce, dokud není zaškrtnuté „Vyhodnoceno“). V detailu akce je seznam
+  vyhodnocení“ (60 dní od konce, dokud není zaškrtnuté „Vyhodnoceno“). Kampaň, která se vyhodnocovat
+  nebude, má v detailu volbu „Nevyhodnocovat“: appka na ni neupozorní a v seznamu i v dashboardu má
+  štítek „Bez vyhodnocení“. V detailu akce je seznam
   „Jaká data dodat“ sestavený podle kanálů publikací, které ke kampani patří (navázané publikace;
   když žádná navázaná není, ty, které během kampaně běžely ve stejných zemích), pole pro výsledky
   (tržby, objednávky, návštěvy, zhlédnutí) a z nich spočítané PNO, cena za návštěvu, cena za
   zhlédnutí, průměrná objednávka a konverze. Logika je v `src/lib/finance.ts`.
-- **Dashboard**: tržby po dnech proti plánu a loňsku (MTD), hlavní čísla za měsíc nebo od ledna
+- **Dashboard**: tržby po dnech proti plánu a loňsku (MTD; přepínače „Nasčítaně / Po dnech“
+  a „Pondělí na pondělí / Datum na datum“ pro srovnání s loňskem), hlavní čísla za měsíc nebo od ledna
   s meziročním srovnáním (tržby, objednávky, návštěvy, konverze, průměrná objednávka, náklady na
   reklamu, PNO, cena za návštěvu), vývoj po měsících, kanály, náklady Brand / Performance proti
   plánu a kampaně z plánu. Výběr trhu, měsíce a období je v adrese stránky. Výpočty jsou
@@ -80,8 +83,9 @@ zase ruční.
 2. **Nasazení appky i pravidel** (`firestore.rules`, firemní doména `ruzovyslon.cz`):
    - ručně z počítače: `npx firebase-tools@14 login` a pak `npm run deploy`,
    - nebo automaticky po každé změně v `main`: v GitHubu nastavit secret
-     `FIREBASE_SERVICE_ACCOUNT` (JSON klíč servisního účtu s rolemi *Firebase Hosting Admin*
-     a *Firebase Rules Admin*); workflow `deploy-publikacni-plan.yml` pak nasazuje sám.
+     `FIREBASE_SERVICE_ACCOUNT` (JSON klíč servisního účtu `firebase-adminsdk…` s přidanými rolemi
+     *Firebase Rules Admin* a *Service Usage Viewer*; jiný servisní účet potřebuje i *Firebase
+     Hosting Admin*); workflow `deploy-publikacni-plan.yml` pak nasazuje sám.
 3. **Data**: přihlásit se → Nastavení → *Import ze staré appky* → Importovat. Pak *Významné dny*
    → 2027 → Přidat. Import jde pustit znovu, nic nezdvojí.
 
@@ -122,14 +126,19 @@ Když se nic nezměnilo, uloží jen čas kontroly. Jde pustit i ručně: GitHub
      ```
      `avengers` je denní přehled trhů, `finplan` finanční plán marketingu, `drivers` rozpočtový
      model s měsíční historií všech trhů a `data` export z Power BI s kanály.
+
+     Odkaz může vést na tabulku Google, na soubor Excel na Disku, nebo na **složku na Disku**
+     (`https://drive.google.com/drive/folders/…`). Ze složky si úloha vezme nejnovější tabulku
+     (podle data vytvoření souboru). Hodí se to pro tabulku, kterou robotovi nasdílet nejde: její
+     kopie se nahrávají do složky nasdílené robotovi a odkaz v `DASHBOARD_SOURCES` se už nemění.
+     Každý zdroj má svoji složku.
 3. **Google Drive API**: Google Cloud console → projekt *publikacni-plan* → APIs & Services →
    Library → Google Drive API → Enable.
-4. **Sdílení**: každou ze čtyř tabulek nasdílet jako *Čtenář* na e-mail robota. Je v souboru JSON
-   jako `client_email` (`…@publikacni-plan.iam.gserviceaccount.com`).
+4. **Sdílení**: každou ze čtyř tabulek (nebo složku s jejími kopiemi) nasdílet jako *Čtenář* na
+   e-mail robota. Je v souboru JSON jako `client_email` (`…@publikacni-plan.iam.gserviceaccount.com`).
 
-Stejný klíč použije i úloha, která appku po každé změně v `main` sama nasazuje. Kdyby nasazení
-spadlo na oprávněních, potřebuje účet robota v Google Cloud console (IAM) ještě role *Firebase
-Hosting Admin* a *Firebase Rules Admin*.
+Stejný klíč použije i úloha, která appku po každé změně v `main` sama nasazuje. Účet robota k tomu
+v Google Cloud console (IAM) potřebuje ještě role *Firebase Rules Admin* a *Service Usage Viewer*.
 
 ### Co se odkud bere
 
@@ -142,6 +151,8 @@ Hosting Admin* a *Firebase Rules Admin*.
   se vynechá a dashboard u kanálů napíše, za které měsíce rozpad chybí.
 - **Denní čísla**: den se počítá, až když je jeho snímek aspoň dva dny starý (do té doby dobíhají
   faktury). Zobrazuje se měsíc posledního takového dne a dva měsíce před ním, pokud je log má od 1. dne.
+  Ke každému dni se ukládají loňské tržby stejného dne v týdnu (o 364 dní dřív) i stejného data
+  (29. únor se srovnává s 28.), dashboard mezi nimi přepíná.
 - **Náklady**: list `Náklady_MKT_<rok>` finančního plánu, každý rok ze svého listu, řádky nad
   `MKT TOTAL` se štítkem Brand / Performance / Ostatní. Projekty pod `MKT TOTAL` se nepočítají.
 
@@ -177,7 +188,7 @@ Tabulky jsou cizí pracovní soubory, proto úloha všechno hledá podle popisk�
 skončí, než aby hádala. Data v dashboardu pak zůstanou, jak byla, a dashboard nahoře ukáže, co se
 nepovedlo. Stane se to, když:
 
-- některá tabulka není robotovi nasdílená nebo se nedá stáhnout,
+- některá tabulka není robotovi nasdílená nebo se nedá stáhnout, nebo je složka se zdrojem prázdná,
 - chybí list nebo sloupec, který úloha čte, nebo řádky nákladů nesedí na součet v tabulce,
 - nová data vypadají podezřele proti uloženým: datum by se vrátilo zpět, zmizela by část historie,
   tržby uzavřených měsíců by se změnily o víc než 3 %, náklady minulých let o víc než 5 % nebo by

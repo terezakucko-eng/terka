@@ -51,6 +51,8 @@ export interface DayRow {
   plan: number | null
   /** Revenue of the same weekday a year earlier (364 days back). */
   lastYear: number | null
+  /** Revenue of the same date a year earlier; null in data stored before the robot wrote it. */
+  lastYearDate: number | null
   sessions: number | null
   orders: number | null
 }
@@ -123,7 +125,8 @@ export function normalizeMetrics(raw: unknown): Metrics {
       actual: num(x.actual) ?? 0, plan: num(x.plan), forecast: num(x.forecast),
     })),
     days: rows(r.days).filter((x) => isDay(str(x.d))).map((x) => ({
-      d: str(x.d), market: str(x.market), revenue: num(x.revenue), plan: num(x.plan), lastYear: num(x.lastYear), sessions: num(x.sessions), orders: num(x.orders),
+      d: str(x.d), market: str(x.market), revenue: num(x.revenue), plan: num(x.plan), lastYear: num(x.lastYear), lastYearDate: num(x.lastYearDate),
+      sessions: num(x.sessions), orders: num(x.orders),
     })),
     sources: rows(r.sources).map((x) => ({ name: str(x.name), what: str(x.what), range: str(x.range), updated: isDay(str(x.updated)) ? str(x.updated) : '' })).filter((x) => x.name),
     updatedAt: num(r.updatedAt),
@@ -329,9 +332,14 @@ export function yearSeries(metrics: Metrics, scope: Scope, year: number, key: Me
 
 // ---------- month to date, day by day ----------
 
+/** What a day is compared with a year earlier: the same weekday (364 days back) or the same date. */
+export type YearAlign = 'weekday' | 'date'
+
 export interface DayPoint {
   d: ISODate
   revenue: number | null
+  plan: number | null
+  lastYear: number | null
   /** Running totals; revenue stops at the last day with data, plan and last year run to the month end. */
   cumRevenue: number | null
   cumPlan: number | null
@@ -348,7 +356,7 @@ export interface Mtd {
   planToDate: number | null
   lastYearToDate: number | null
   monthPlan: number | null
-  /** Last year's same days over the whole month. */
+  /** Last year's days over the whole month, aligned the way the points are. */
   lastYearMonth: number | null
   /** Month plan scaled by how the month runs against the plan so far. */
   outlook: number | null
@@ -360,7 +368,7 @@ export interface Mtd {
 
 export const dailyMonths = (metrics: Metrics): string[] => uniq(metrics.days.filter((d) => d.revenue !== null).map((d) => d.d.slice(0, 7))).sort()
 
-export function mtd(metrics: Metrics, scope: Scope, month: string): Mtd | null {
+export function mtd(metrics: Metrics, scope: Scope, month: string, align: YearAlign = 'weekday'): Mtd | null {
   const all = metrics.days.filter((d) => d.d.startsWith(month))
   const covered = new Set(all.map((d) => d.market))
   const markets = new Set(scope.markets.filter((mk) => covered.has(mk)))
@@ -379,11 +387,11 @@ export function mtd(metrics: Metrics, scope: Scope, month: string): Mtd | null {
     const list = byDay.get(d) ?? []
     const revenue = d <= through ? sum(list.map((x) => x.revenue)) : null
     const plan = sum(list.map((x) => x.plan))
-    const lastYear = sum(list.map((x) => x.lastYear))
+    const lastYear = sum(list.map((x) => (align === 'date' ? x.lastYearDate : x.lastYear)))
     cumRevenue += revenue ?? 0
     cumPlan = cumPlan === null || plan === null ? null : cumPlan + plan
     cumLastYear = cumLastYear === null || lastYear === null ? null : cumLastYear + lastYear
-    points.push({ d, revenue, cumRevenue: d <= through ? cumRevenue : null, cumPlan, cumLastYear })
+    points.push({ d, revenue, plan, lastYear, cumRevenue: d <= through ? cumRevenue : null, cumPlan, cumLastYear })
     if (d === through) {
       planToDate = cumPlan
       lastYearToDate = cumLastYear

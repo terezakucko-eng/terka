@@ -22,6 +22,7 @@ ROBOT = 'robot@demo.iam.gserviceaccount.com'
 CZ, SK = 'Růžový Slon CZ', 'Růžový Slon SK'
 IDS = {'avengers': 'A' * 44, 'finplan': 'F' * 44, 'drivers': 'D' * 44, 'data': 'P' * 44}
 TITLES = {'avengers': 'Tajná denní tabulka', 'finplan': 'Tajný plán', 'drivers': 'Tajný model', 'data': 'Tajný export'}
+FOLDER, FOLDER_TITLE = 'S' * 33, 'Tajná složka'
 
 
 class Response:
@@ -45,6 +46,9 @@ class Google:
         self.plan_requests = []           # the query of every request for the plan
         self.written = []                 # full name of every document written
         self.drive_status = {}            # file id -> status to answer with
+        self.folders = {}                 # folder id -> its files: {'id', 'name', 'mimeType', 'created'}
+        self.listings = []                # the query of every request for the files of a folder
+        self.list_status = 200
         self.export_link_works = True
         self.calls = []
 
@@ -52,17 +56,35 @@ class Google:
         self.calls.append((method, url))
         if '/documents' in url:
             return self.firestore(method, url, kw)
+        if url.endswith('/files'):
+            return self.listing(kw['params'])
         file_id = re.search(r'/files/([^/?]+)|id=([^&]+)', url)
         file_id = file_id.group(1) or file_id.group(2)
         if file_id in self.drive_status:
             return Response(self.drive_status[file_id], {'error': {'errors': [{'reason': 'notFound'}]}})
-        key = next(k for k, v in IDS.items() if v == file_id)
+        if file_id in self.folders:
+            return Response(body={'name': FOLDER_TITLE, 'mimeType': refresh.FOLDER, 'modifiedTime': '2026-12-01T08:00:00.000Z'})
         if url.endswith(f'/files/{file_id}'):
+            key = next(k for k, v in IDS.items() if v == file_id)
             return Response(body={'name': TITLES[key], 'mimeType': refresh.SHEET, 'modifiedTime': '2026-12-03T23:30:00.000Z',
                                   'exportLinks': {refresh.XLSX: f'https://docs.example/export?id={file_id}&exportFormat=xlsx'}})
         if 'docs.example' in url and not self.export_link_works:
             return Response(content=b'<html>Sign in</html>')
         return Response(content=Path(self.files[file_id]).read_bytes())
+
+    def listing(self, params):
+        """The spreadsheets of a folder in the order asked for, as many as asked for."""
+        self.listings.append(params)
+        if self.list_status != 200:
+            return Response(self.list_status, {'error': {'status': 'UNAVAILABLE'}})
+        folder = re.match(r"'([^']+)' in parents and trashed = false", params['q']).group(1)
+        files = [f for f in self.folders[folder] if f"mimeType = '{f['mimeType']}'" in params['q']]
+        if params.get('orderBy') == 'createdTime desc':
+            files = sorted(files, key=lambda f: f['created'], reverse=True)
+        return Response(body={'files': [
+            {'id': f['id'], 'name': f['name'], 'mimeType': f['mimeType'], 'modifiedTime': f'{f["created"]}T09:00:00.000Z',
+             **({'exportLinks': {refresh.XLSX: f'https://docs.example/export?id={f["id"]}&exportFormat=xlsx'}} if f['mimeType'] == refresh.SHEET else {})}
+            for f in files[:params.get('pageSize', 100)]]})
 
     def firestore(self, method, url, kw):
         if url.endswith('/plan_akce'):
@@ -110,6 +132,12 @@ class Settings(unittest.TestCase):
     def test_plain_lines(self):
         raw = '\n'.join(f'{k} = {v}' for k, v in IDS.items()) + f'\navengers: https://docs.google.com/spreadsheets/d/{IDS["avengers"]}/edit'
         self.assertEqual(refresh.parse_sources(raw), IDS)
+
+    def test_links_to_files_and_folders_on_drive(self):
+        raw = '\n'.join([f'avengers={IDS["avengers"]}', f'finplan=https://docs.google.com/spreadsheets/d/{IDS["finplan"]}',
+                         f'drivers=https://drive.google.com/file/d/{IDS["drivers"]}/view?usp=drivesdk',
+                         f'data=https://drive.google.com/drive/folders/{FOLDER}?usp=sharing'])
+        self.assertEqual(refresh.parse_sources(raw), {**IDS, 'data': FOLDER})
 
     def test_missing_source(self):
         with self.assertRaises(refresh.Problem) as caught:
@@ -201,6 +229,52 @@ class Job(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn(ROBOT, self.google.status()['problems'][0])
         self.assertEqual(sorted(self.google.docs), ['status'])
+
+    def folder_for_drivers(self, *files):
+        """The budget model is read from a folder holding these files: (id, title, type, day it was added, path)."""
+        self.google.folders[FOLDER] = [{'id': i, 'name': name, 'mimeType': kind, 'created': created} for i, name, kind, created, _ in files]
+        self.google.files.update({i: path for i, _, _, _, path in files})
+        sources = mock.patch.dict(os.environ, {'DASHBOARD_SOURCES': json.dumps({**IDS, 'drivers': f'https://drive.google.com/drive/folders/{FOLDER}'})})
+        sources.start()
+        self.addCleanup(sources.stop)
+
+    def test_folder_stands_for_its_newest_spreadsheet(self):
+        self.folder_for_drivers(('old' * 11, 'Tajná stará kopie', refresh.XLSX, '2026-11-02', self.broken['drivers']),
+                                ('new' * 11, 'Tajná nová kopie', refresh.XLSX, '2026-12-02', self.good['drivers']),
+                                ('txt' * 11, 'Tajné poznámky', 'text/plain', '2026-12-03', self.broken['drivers']))
+        code, log = self.run_job()
+        self.assertEqual(code, 0, log)
+        meta = json.loads(self.google.docs['meta']['json'])
+        self.assertEqual({s['name']: s['updated'] for s in meta['sources'] if s['name'].startswith('Tajná n')}, {'Tajná nová kopie': '2026-12-02'})
+        self.assertEqual((self.google.listings[0]['orderBy'], self.google.listings[0]['pageSize']), ('createdTime desc', 1))
+        self.assertTrue(any(f'/files/{"new" * 11}?alt=media' in url for _, url in self.google.calls))
+        for secret in ('Tajná', FOLDER, 'new' * 11):
+            self.assertNotIn(secret, log)
+
+    def test_google_sheet_in_a_folder_is_exported(self):
+        self.folder_for_drivers(('doc' * 11, 'Tajná tabulka ve složce', refresh.SHEET, '2026-12-02', self.good['drivers']))
+        code, log = self.run_job()
+        self.assertEqual(code, 0, log)
+        self.assertTrue(any(f'docs.example/export?id={"doc" * 11}' in url for _, url in self.google.calls))
+
+    def test_folder_without_a_spreadsheet_names_the_robot(self):
+        self.folder_for_drivers(('txt' * 11, 'Tajné poznámky', 'text/plain', '2026-12-03', self.good['drivers']))
+        code, log = self.run_job()
+        self.assertEqual(code, 1)
+        self.assertIn(ROBOT, self.google.status()['problems'][0])
+        self.assertEqual(sorted(self.google.docs), ['status'])
+        for secret in ('Tajn', FOLDER, ROBOT):
+            self.assertNotIn(secret, log)
+
+    def test_folder_that_cannot_be_listed_keeps_the_stored_data(self):
+        self.run_job()
+        first = copy.deepcopy(self.google.docs)
+        self.folder_for_drivers(('new' * 11, 'Tajná nová kopie', refresh.XLSX, '2026-12-02', self.good['drivers']))
+        self.google.list_status = 503
+        code, _ = self.run_job()
+        self.assertEqual(code, 1)
+        self.assertEqual({k: v for k, v in self.google.docs.items() if k != 'status'}, {k: v for k, v in first.items() if k != 'status'})
+        self.assertIn('Složku', self.google.status()['problems'][0])
 
     def test_drive_api_switched_off(self):
         with mock.patch.object(Google, 'request', lambda s, method, url, **kw: s.firestore(method, url, kw) if '/documents' in url else Response(
