@@ -47,7 +47,8 @@ TAGS = ('Brand', 'Performance', 'Ostatní')
 DOMAIN = {'RS': 'Růžový Slon', 'KS': 'Kondomshop'}
 LINE_RULES = [
     (r'ppc google', 'Google Ads'), (r'seznam peněženka', 'Sklik'), (r'heureka|arukereso|compari|smind|ceneje|srovname', 'Srovnávače'),
-    (r'^sms', 'SMS'), (r'emailing', 'E-mailing'), (r'affiliate', 'Affiliate'), (r'^tv ', 'TV'), (r'^rádio', 'Rádio'), (r'billboard', 'Billboardy'),
+    (r'^sms', 'SMS'), (r'emailing', 'E-mailing'), (r'affiliate', 'Affiliate'), (r'^tv ', 'TV'), (r'^rádio', 'Rádio'),
+    (r'\bkin(o|a|ě|ech)?\b|cinestar', 'Kino'), (r'billboard', 'Billboardy'),
     (r'influ', 'Influenceři'), (r'meta$', 'Meta'), (r'display|bannery', 'Display'), (r'dárky|dary', 'Dárky'), (r'konference, eventy', 'Eventy'),
     (r'ostatní reklama', 'Ostatní reklama'), (r'ppc - ostatní|ostatní mkg', 'Ostatní performance'),
 ]
