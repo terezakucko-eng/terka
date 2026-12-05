@@ -12,7 +12,7 @@ export function Login({ error }: { error?: string }) {
   const [way, setWay] = useState<SignInWay>(signInWay)
   // Google's window may close without the page learning about it (browsers hide that from the page), so the button
   // stays usable while it is open: another tap simply opens it again.
-  // Phones and tablets sign in in Google's own window; the redirect stays as a way out (and back).
+  // Phones and tablets sign in in Google's own window; on Android the redirect stays as a way out (and back).
   const other = otherWay(way)
   // Google's script is loaded before the tap, so its window opens right on the tap.
   useEffect(() => { if (way === 'google') loadGis().catch(() => { /* the tap then explains it */ }) }, [way])

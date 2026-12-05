@@ -6,12 +6,18 @@ const fakeStorage = () => {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }
 }
 
+const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'
+const IPHONE_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1'
+// an iPad asks for desktop pages by default and then says it is a Mac
+const IPAD_DESKTOP = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15'
+const MAC = IPAD_DESKTOP
+
 /** The module reads the address when it loads, so each case loads it afresh. */
-async function load({ host, touch }: { host: string; touch: boolean }) {
+async function load({ host, touch, ua = ANDROID }: { host: string; touch: boolean; ua?: string }) {
   vi.resetModules()
   vi.stubGlobal('location', { hostname: host })
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: touch && q === '(pointer: coarse)' }))
-  vi.stubGlobal('navigator', { maxTouchPoints: touch ? 5 : 0 })
+  vi.stubGlobal('navigator', { maxTouchPoints: touch ? 5 : 0, userAgent: ua })
   vi.stubGlobal('sessionStorage', fakeStorage())
   vi.stubGlobal('localStorage', fakeStorage())
   return import('../src/google/signInWay')
@@ -68,12 +74,26 @@ describe('how this browser signs in', () => {
     expect(m.signInWay()).toBe('google')
   })
 
-  it("counts an iPad with a trackpad as a touch screen (it reports a fine pointer)", async () => {
+  it("counts a touch screen with a fine pointer (an iPad with a trackpad) as a touch screen", async () => {
     const m = await load({ host: 'publikacni-plan.web.app', touch: false })
-    expect(m.canChooseWay()).toBe(false)
-    vi.stubGlobal('navigator', { maxTouchPoints: 5 })
-    expect(m.canChooseWay()).toBe(true)
+    expect(m.signInWay()).toBe('window')
+    vi.stubGlobal('navigator', { maxTouchPoints: 5, userAgent: ANDROID })
     expect(m.signInWay()).toBe('google')
+  })
+
+  it('never offers the redirect on an iPhone or iPad, not even one chosen before', async () => {
+    for (const ua of [IPHONE_CHROME, IPAD_DESKTOP]) {
+      const m = await load({ host: 'publikacni-plan.web.app', touch: true, ua })
+      expect(m.isIos()).toBe(true)
+      expect(m.signInWay()).toBe('google')
+      expect(m.canChooseWay()).toBe(false)
+      m.rememberWay('redirect')
+      expect(m.signInWay()).toBe('google')
+    }
+    // a Mac has no touch screen and keeps Firebase's window
+    const mac = await load({ host: 'publikacni-plan.web.app', touch: false, ua: MAC })
+    expect(mac.isIos()).toBe(false)
+    expect(mac.signInWay()).toBe('window')
   })
 
   it('recognises a return from Google only once and only within 15 minutes, from either storage', async () => {
