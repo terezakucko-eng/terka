@@ -23,7 +23,14 @@ on:
     paths:
       - 'publikacni-plan/scripts/export/**'
       - '.github/workflows/export-publikacni-plan.yml'
+  # By hand, or from the Apps Script trigger (publikacni-plan/scripts/apps-script), which starts the job on time
+  # because GitHub delays its own schedule by hours or skips it. That one sends planovane=true, so the run counts as planned.
   workflow_dispatch:
+    inputs:
+      planovane:
+        description: 'Plánovaný běh (spouští ho Apps Script); v appce a v tabulce se ukáže jako automatický'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -74,5 +81,5 @@ jobs:
         run: node lib/main.js
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          EXPORT_TRIGGER: ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
-          EXPORT_BY: ${{ github.event_name != 'schedule' && github.actor || '' }}
+          EXPORT_TRIGGER: ${{ (github.event_name == 'schedule' || inputs.planovane) && 'schedule' || 'manual' }}
+          EXPORT_BY: ${{ github.event_name != 'schedule' && !inputs.planovane && github.actor || '' }}
