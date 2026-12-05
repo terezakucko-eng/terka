@@ -6,6 +6,12 @@ rs-publikacni-plan.netlify.app.
 - **Kalendář**: měsíc s publikacemi a akcemi z ročního plánu. Klik na den přidá publikaci,
   publikace jde přetáhnout na jiný den (a hned vrátit tlačítkem „Vrátit“).
 - **Rok**: roční timeline. Roční plán po typech akcí, značkách nebo doménách, publikace po kanálech.
+- **Vrstvy** (v Kalendáři a v Roce): tlačítkem „Vrstvy“ se k plánu a významným dnům dají přidat
+  státní svátky v CZ, SK, HU, RO, SI, HR a BG (počítané v `src/lib/publicHolidays.ts`, bez přesunů
+  volna a jednorázových volných dnů), aktivity z Marketingového plánu a akce konkurence. Nové vrstvy
+  jsou jen ke čtení a ve výchozím stavu vypnuté. Volba se pamatuje v prohlížeči a je v adrese
+  (`vrstvy=`). Vrstvy z Marketingového plánu čtou jeho Google Tabulku, až když je někdo zapne, a
+  jen když je tabulka v záložce Marketingový plán připojená.
 - **Seznam**: totéž jako tabulka po měsících, s exportem pro Excel.
 - **Prodejny**: publikaci i akci jde přiřadit ke kamenným prodejnám Růžového slona; filtr v levém
   panelu a v ročním přehledu řádky po prodejnách.

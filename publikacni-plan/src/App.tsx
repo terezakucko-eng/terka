@@ -6,6 +6,7 @@ import { AvengersView } from './avengers/AvengersView'
 import { MarketingView } from './marketing/MarketingView'
 import { EvaluationAlert } from './components/EvaluationAlert'
 import { AkceModal, type AkceDraft } from './components/AkceModal'
+import { LayerNote, LayersControl } from './components/Layers'
 import { groupByMonth, ListView, type Row } from './components/ListView'
 import { Login } from './components/Login'
 import { MonthCalendar, pubHue } from './components/MonthCalendar'
@@ -15,6 +16,7 @@ import { Logo, Sidebar } from './components/Sidebar'
 import { Button, cx, inputClass, Segmented, Spinner, toggle, useToast } from './components/ui'
 import { type TimelineItem, YearTimeline } from './components/YearTimeline'
 import { isDemo } from './config'
+import { useCalendarOverlay } from './data/sheetLayers'
 import { movePublikace, resetDemo, useAkce, useAuth, useAutoResults, useFinance, useFinanceAccess, useInvoices, useLists, useMetrics, usePublikace, useTemplates } from './data/store'
 import { hue } from './lib/colors'
 import { download, toCsv } from './lib/csv'
@@ -23,6 +25,7 @@ import { isFiltered, matchAkce, matchPublikace } from './lib/filters'
 import { autoResultsFor, canSeeFinance, costTotals, emptyFinance, type Finance, financeWithAuto, isFinanceAdmin, kpis, pendingEvaluations } from './lib/finance'
 import { usedInvoices } from './lib/invoices'
 import { HELP } from './lib/help'
+import { type Layers, rememberLayers } from './lib/layers'
 import { domainSummary, storeSummary } from './lib/format'
 import { type Akce, brandsOf, emptyLinks, type Lists, type Person, type Publikace, SIGNIFICANT_DAY, splitDomain, STATUS, statusOf, uniq } from './lib/model'
 import { applyTemplate, rememberedTemplateId } from './lib/templates'
@@ -75,6 +78,13 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
   const invoiceAdmin = access !== null && isFinanceAdmin(access, person.email)
   const invoices = useInvoices(invoiceAdmin && dialog?.kind === 'a')
   const [menuOpen, setMenuOpen] = useState(false)
+  // Read-only layers of the calendar and the timeline (public holidays, marketing plan, competition).
+  const { overlay, sheet } = useCalendarOverlay(state.layers, view === 'kalendar' || view === 'rok', filters, lists.domains, money, today)
+  const setLayers = (layers: Layers) => {
+    rememberLayers(layers)
+    update({ layers })
+  }
+  const openMarketing = () => update({ view: 'marketing' })
 
   // "What goes out next" always looks at today, whatever month is on screen.
   const agendaYears = [yearOf(today), yearOf(addDays(today, 13))]
@@ -275,7 +285,9 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                     </Button>
                   </>
                 )}
-                <label className="relative w-full sm:w-56">
+                {(view === 'kalendar' || view === 'rok') && <LayersControl layers={state.layers} onChange={setLayers} />}
+                {/* The timeline has the most controls; a shorter search keeps them on one line on a laptop. */}
+                <label className={cx('relative min-w-36 flex-1 sm:flex-none', view === 'rok' ? 'sm:w-36' : 'sm:w-56')}>
                   <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-faint" />
                   <input className={cx(inputClass, 'pl-8')} type="search" value={filters.q} onChange={(e) => update({ filters: { ...filters, q: e.target.value } })} placeholder="Hledat…" aria-label="Hledat" />
                 </label>
@@ -341,6 +353,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                 </div>
               )}
               <EvaluationAlert pending={pending} onOpen={openAkce} />
+              <LayerNote sheet={sheet} onOpenMarketing={openMarketing} />
               {view === 'kalendar' && (
                 <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_300px]">
                   <MonthCalendar
@@ -358,6 +371,9 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                     onMove={move}
                     onLegend={legendClick}
                     activeLegend={state.colors === 'kanal' ? filters.channels : state.colors === 'znacka' ? filters.brands : []}
+                    layers={state.layers}
+                    overlay={overlay}
+                    onOpenMarketing={openMarketing}
                   />
                   <Agenda
                     className="max-md:order-first 2xl:sticky 2xl:top-6 2xl:max-h-[calc(100vh-3rem)] 2xl:overflow-y-auto 2xl:pr-1"
@@ -381,6 +397,9 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                   compact={mode === 'publikace'}
                   emptyText={groupKey === 'prodejna' ? 'V tomto roce zatím nic není přiřazené ke konkrétní prodejně. Prodejny vybereš ve formuláři publikace nebo akce.' : undefined}
                   onOpen={open}
+                  layers={state.layers}
+                  overlay={overlay}
+                  onOpenMarketing={openMarketing}
                 />
               )}
               {view === 'seznam' && (

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { EMPTY_FILTERS, type Filters } from './filters'
+import { DEFAULT_LAYERS, type Layers, LAYERS_PARAM, layersFor, parseLayers, serializeLayers } from './layers'
 
 export type View = 'kalendar' | 'rok' | 'seznam' | 'dashboard' | 'avengers' | 'marketing' | 'nastaveni'
 export type Mode = 'akce' | 'publikace' | 'vse'
@@ -20,6 +21,8 @@ export interface ViewState {
    * markets; metric of the trend chart.
    */
   dash: { month: string; span: 'month' | 'ytd' | 'range'; from: string; to: string; scope: string; metric: string }
+  /** Layers of the month calendar and the year timeline. */
+  layers: Layers
 }
 
 const VIEWS: View[] = ['kalendar', 'rok', 'seznam', 'dashboard', 'avengers', 'marketing', 'nastaveni']
@@ -49,6 +52,7 @@ export function parse(search: string, now = new Date()): ViewState {
       scope: p.get('trh') ?? '',
       metric: p.get('metrika') ?? '',
     },
+    layers: parseLayers(p.get(LAYERS_PARAM)) ?? DEFAULT_LAYERS,
   }
 }
 
@@ -76,12 +80,18 @@ export function serialize(s: ViewState): string {
     if (s.dash.scope) p.set('trh', s.dash.scope)
     if (s.dash.metric) p.set('metrika', s.dash.metric)
   }
+  const layers = s.view === 'kalendar' || s.view === 'rok' ? serializeLayers(s.layers) : null
+  if (layers) p.set(LAYERS_PARAM, layers)
   return `?${p.toString()}`
 }
 
 /** View, month, filters and the open item live in the address, so any screen can be shared as a link. */
 export function useUrlState(): [ViewState, (patch: Partial<ViewState>) => void] {
-  const [state, setState] = useState(() => parse(location.search))
+  const [state, setState] = useState(() => {
+    const s = parse(location.search)
+    // An address without layers leaves them to what this browser showed last.
+    return { ...s, layers: layersFor(location.search, s.layers) }
+  })
   useEffect(() => {
     const next = serialize(state)
     try {
