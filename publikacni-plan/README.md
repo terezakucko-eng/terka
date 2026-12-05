@@ -65,6 +65,15 @@ rs-publikacni-plan.netlify.app.
   změny tržeb, výběr plánu nákladů), je v `src/lib/report.ts`, grafy v
   `src/components/reportCharts.tsx`, tisk v `src/components/report.css`. Vidí ho jen lidé
   s přístupem k penězům.
+- **Marketingový plán**: klik na aktivitu (v kalendáři, v týdenním přehledu na telefonu i
+  v seznamu) otevře přehled jen ke čtení: termín, kanál, značky a země, odpovědný, sleva, kód
+  ke zkopírování, popis a odkazy (Basecamp, Disk, grafika, rodný list, Targito), které se
+  otevírají v novém panelu. Klikací je jen to, co začíná `http://` nebo `https://`. Do úpravy
+  vede tužka: na řádku v týdenním přehledu a v seznamu, nebo tlačítko „Upravit“ v přehledu.
+  Přehled je v `src/marketing/ui/Detail.tsx`, texty a odkazy v `src/marketing/lib/detail.ts`.
+- **Konkurence**: samostatná položka v hlavním menu (`?v=konkurence`), dřív záložka uvnitř
+  Marketingového plánu. Čte stejnou Google Tabulku, takže se při přepnutí nenačítá znovu.
+  Staré odkazy `?v=marketing#konkurence` vedou na novou stránku.
 - **Kdo vidí peníze**: náklady, výsledky a dashboard vidí jen lidé ze seznamu v Nastavení
   (`plan_access/finance`), ne celá firma. Hlídají to pravidla ve Firestore.
 - **Nastavení**: seznamy domén, kanálů, prodejen a typů akcí, šablony publikací, významné dny na

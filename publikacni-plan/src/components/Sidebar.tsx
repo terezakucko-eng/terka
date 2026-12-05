@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarHeart, ChartNoAxesCombined, ClipboardList, FileChartColumn, GanttChart, List, LogOut, Monitor, Moon, Plus, Radar, Settings, Store, Sun, X } from 'lucide-react'
+import { Binoculars, CalendarDays, CalendarHeart, ChartNoAxesCombined, ClipboardList, FileChartColumn, GanttChart, List, LogOut, Monitor, Moon, Plus, Radar, Settings, Store, Sun, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { isDemo } from '../config'
 import { logOut } from '../data/store'
@@ -18,6 +18,7 @@ const NAV: [View, string, typeof CalendarDays][] = [
   ['report', 'Report', FileChartColumn],
   ['avengers', 'Avengers', Radar],
   ['marketing', 'Marketingový plán', ClipboardList],
+  ['konkurence', 'Konkurence', Binoculars],
   ['nastaveni', 'Nastavení', Settings],
 ]
 
@@ -104,7 +105,7 @@ export function Sidebar({ view, onView, lists, filters, onFilters, showChannels,
         ))}
       </nav>
 
-      {view !== 'nastaveni' && view !== 'dashboard' && view !== 'report' && view !== 'avengers' && view !== 'marketing' && (
+      {view !== 'nastaveni' && view !== 'dashboard' && view !== 'report' && view !== 'avengers' && view !== 'marketing' && view !== 'konkurence' && (
         <div className="space-y-5">
           <section>
             <SectionTitle action={isFiltered(filters) && (

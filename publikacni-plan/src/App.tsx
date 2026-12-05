@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Download, Menu, Plus, Search } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Agenda } from './components/Agenda'
 import { Dashboard } from './components/Dashboard'
 import { AvengersView } from './avengers/AvengersView'
@@ -86,6 +86,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
     update({ layers })
   }
   const openMarketing = () => update({ view: 'marketing' })
+  const openCompetitors = useCallback(() => update({ view: 'konkurence' }), [update])
 
   // "What goes out next" always looks at today, whatever month is on screen.
   const agendaYears = [yearOf(today), yearOf(addDays(today, 13))]
@@ -250,7 +251,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
         <main className="space-y-6 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
           {view === 'nastaveni' ? (
             <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Nastavení</h1>
-          ) : view === 'dashboard' || view === 'report' || view === 'avengers' || view === 'marketing' ? null : (
+          ) : view === 'dashboard' || view === 'report' || view === 'avengers' || view === 'marketing' || view === 'konkurence' ? null : (
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
               <div className="min-w-0">
                 <h1 className="font-display text-3xl leading-tight font-semibold tracking-tight text-ink tabular-nums sm:text-4xl">
@@ -304,8 +305,9 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
 
           {view === 'nastaveni' ? (
             <SettingsView key={JSON.stringify(lists)} lists={lists} templates={templates} akce={allAkce} person={person} year={year} access={access} money={money} />
-          ) : view === 'marketing' ? (
-            <MarketingView person={person} />
+          ) : view === 'marketing' || view === 'konkurence' ? (
+            // One instance for both pages, so going between the plan and the competition does not read the spreadsheet again.
+            <MarketingView person={person} only={view === 'konkurence' ? 'konkurence' : undefined} onCompetitors={openCompetitors} />
           ) : view === 'avengers' ? (
             access === null ? (
               <Spinner />

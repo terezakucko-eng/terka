@@ -14,6 +14,7 @@ import { effectiveStatus } from '../lib/status'
 import { CalendarView, initialCalendar, type CalendarState } from './Calendar'
 import { CompetitorsView } from './Competitors'
 import { Confirm, GroupDot, remember, Toasts, useToasts, vivid } from './common'
+import { ActivityDetail } from './Detail'
 import { type Ctx, type View, VIEWS } from './ctx'
 import { EvaluationView } from './Evaluation'
 import { ActivityDrawer, BulkEvaluate, CompetitorForm, ResultDialog } from './Forms'
@@ -31,9 +32,14 @@ export interface AppProps {
   saveFile?: (filename: string, content: string) => Promise<void>
   /** Read-only access to the older competitor spreadsheets. */
   history?: HistoryReader
+  /** Shows one page on its own, without the plan's tabs and filters. */
+  only?: 'konkurence'
+  /** The page around offers the competition as a page of its own; without it the competition opens inside the plan. */
+  onCompetitors?: () => void
 }
 
 type Dialog =
+  | { kind: 'detail'; id: string }
   | { kind: 'activity'; id: string }
   | { kind: 'new'; prefill: Partial<ActivityInput>; suggestionKey?: string }
   | { kind: 'result'; id: string }
@@ -43,20 +49,21 @@ type Dialog =
 
 const viewFromHash = (): View => {
   const h = (typeof location !== 'undefined' ? location.hash : '').replace(/^#/, '')
-  return VIEWS.some(([v]) => v === h) ? (h as View) : 'kalendar'
+  return h === 'konkurence' || VIEWS.some(([v]) => v === h) ? (h as View) : 'kalendar'
 }
 
 const errorText = (e: unknown): string => (e instanceof SheetError ? e.message : 'Něco se nepovedlo. Zkus to znovu.')
 
 const plural = (n: number, one: string, few: string, many: string): string => (n === 1 ? one : n >= 2 && n <= 4 ? few : many)
 
-export function App({ api, who, demo, readOnly: connectionReadOnly, saveFile, history }: AppProps) {
+export function App({ api, who, demo, readOnly: connectionReadOnly, saveFile, history, only, onCompetitors }: AppProps) {
   const store = useMemo(() => new Store(api, () => who || 'Neznámý'), [api, who])
   const [data, setData] = useState<Data | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [view, setView] = useState<View>(viewFromHash)
+  const [planView, setView] = useState<View>(viewFromHash)
+  const view: View = only ?? planView
   const [filters, setFilters] = useState<Filters>(noFilters)
   const [brandsOff, setBrandsOff] = useState<string[]>([])
   const [cal, setCal] = useState<CalendarState>(() => initialCalendar(todayISO()))
@@ -95,6 +102,14 @@ export function App({ api, who, demo, readOnly: connectionReadOnly, saveFile, hi
     return () => { window.removeEventListener('hashchange', onHash); document.removeEventListener('visibilitychange', onVisible) }
   }, [load, busy])
 
+  // An older link to the competition inside the plan leads to its own page.
+  useEffect(() => {
+    if (only || planView !== 'konkurence' || !onCompetitors) return
+    setView('kalendar')
+    try { location.hash = '#kalendar' } catch { /* the hash is a convenience */ }
+    onCompetitors()
+  }, [only, planView, onCompetitors])
+
   const byId = useMemo(() => resultsById(data?.results ?? []), [data])
   const brands = useMemo(() => (data ? allBrands(data.lists) : []), [data])
   const effectiveFilters = useMemo<Filters>(() => {
@@ -128,6 +143,7 @@ export function App({ api, who, demo, readOnly: connectionReadOnly, saveFile, hi
   }
 
   const go: Ctx['go'] = (next, opts) => {
+    if (next === 'konkurence' && !only && onCompetitors) { onCompetitors(); return }
     if (opts?.year != null) {
       if (next === 'kalendar') setCal((c) => ({ ...c, year: opts.year!, month: opts.month ?? c.month }))
       if (next === 'rocni-prehled') setYearlyYear(opts.year)
@@ -198,7 +214,8 @@ export function App({ api, who, demo, readOnly: connectionReadOnly, saveFile, hi
 
   const ctx: Ctx | null = data && {
     data, today, byId, visible, filters: effectiveFilters, statusOf, readOnly, busy, competitors: data.competitors, history,
-    openActivity: (id) => setDialog({ kind: 'activity', id }),
+    openActivity: (id) => setDialog({ kind: 'detail', id }),
+    editActivity: (id) => setDialog({ kind: 'activity', id }),
     newActivity: (prefill, suggestionKey) => { if (!readOnly) setDialog({ kind: 'new', prefill: prefill ?? {}, suggestionKey }) },
     evaluate: (ids) => {
       const acts = data.activities.filter((a) => ids.includes(a.id))
@@ -220,22 +237,26 @@ export function App({ api, who, demo, readOnly: connectionReadOnly, saveFile, hi
 
   const active = filtersActive(effectiveFilters)
   const filterCount = brandsOff.length + filters.groups.length + filters.statuses.length
-  const activityDialog = dialog && ctx && data && (dialog.kind === 'activity' || dialog.kind === 'result') ? data.activities.find((a) => a.id === dialog.id) : undefined
+  const activityDialog = dialog && ctx && data && (dialog.kind === 'detail' || dialog.kind === 'activity' || dialog.kind === 'result') ? data.activities.find((a) => a.id === dialog.id) : undefined
 
   return (
     <div id="shell">
       <header className="top">
-        <h1>Marketingový plán</h1>
-        <nav className="tabs" aria-label="Pohledy">
-          {VIEWS.map(([v, label]) => (
-            <button key={v} type="button" className="tab" aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}>
-              {label}{v === 'doporuceni' && suggestionList.length > 0 && <span className="badge" aria-label={`${suggestionList.length} nových`}>{suggestionList.length}</span>}
-            </button>
-          ))}
-        </nav>
+        <h1>{only === 'konkurence' ? 'Konkurence' : 'Marketingový plán'}</h1>
+        {only ? <span className="tabs" /> : (
+          <nav className="tabs" aria-label="Pohledy">
+            {VIEWS.map(([v, label]) => (
+              <button key={v} type="button" className="tab" aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}>
+                {label}{v === 'doporuceni' && suggestionList.length > 0 && <span className="badge" aria-label={`${suggestionList.length} nových`}>{suggestionList.length}</span>}
+              </button>
+            ))}
+          </nav>
+        )}
         <div className="top-actions">
           <button type="button" className="btn quiet" disabled={loading || busy} onClick={() => void load(true)} title="Načíst znovu z tabulky">{loading ? 'Načítám…' : '↻ Obnovit'}</button>
-          <button type="button" className="btn primary" disabled={!ctx || readOnly} onClick={() => ctx?.newActivity({ from: today, to: today })}>+ Nová aktivita</button>
+          {only === 'konkurence'
+            ? <button type="button" className="btn primary" disabled={!ctx || readOnly} onClick={() => ctx?.newCompetitor()}>+ Zapsat akci konkurence</button>
+            : <button type="button" className="btn primary" disabled={!ctx || readOnly} onClick={() => ctx?.newActivity({ from: today, to: today })}>+ Nová aktivita</button>}
         </div>
       </header>
 
@@ -253,7 +274,7 @@ export function App({ api, who, demo, readOnly: connectionReadOnly, saveFile, hi
 
       {ctx && data && (
         <>
-          <div className={`filters${filtersOpen ? ' open' : ''}`} role="search">
+          {!only && <div className={`filters${filtersOpen ? ' open' : ''}`} role="search">
             <button type="button" className="btn filters-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((o) => !o)}>
               Filtry{filterCount > 0 ? ` (${filterCount})` : ''} {filtersOpen ? '▴' : '▾'}
             </button>
@@ -276,20 +297,25 @@ export function App({ api, who, demo, readOnly: connectionReadOnly, saveFile, hi
             </div>
             <input className="search" type="search" aria-label="Hledat" placeholder="Hledat v názvu, tématu, kódu…" value={filters.search} onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))} />
             {(active || brandsOff.length > 0) && <button type="button" className="btn quiet small" onClick={() => { setFilters(noFilters()); setBrandsOff([]) }}>Zrušit filtry</button>}
-          </div>
+          </div>}
 
           {view === 'kalendar' && <CalendarView ctx={ctx} state={cal} setState={setCal} />}
           {view === 'seznam' && <ListView ctx={ctx} />}
           {view === 'vyhodnoceni' && <EvaluationView ctx={ctx} year={evalYear} setYear={setEvalYear} />}
           {view === 'rocni-prehled' && <YearlyView ctx={ctx} year={yearlyYear} setYear={setYearlyYear} />}
           {view === 'doporuceni' && <RecommendView ctx={ctx} items={suggestionList} />}
-          {view === 'konkurence' && <CompetitorsView ctx={ctx} />}
+          {view === 'konkurence' && <CompetitorsView ctx={ctx} standalone={only === 'konkurence'} />}
         </>
       )}
 
       {ctx && data && dialog?.kind === 'new' && (
         <ActivityDrawer key="new" lists={data.lists} mode="create" initial={dialog.prefill} owner={owner()} results={[]} busy={busy} readOnly={readOnly}
           onClose={() => setDialog(null)} onSave={(inputs) => saveActivities(inputs, null, dialog.suggestionKey)} />
+      )}
+      {ctx && data && dialog?.kind === 'detail' && activityDialog && (
+        <ActivityDetail key={activityDialog.id} activity={activityDialog} lists={data.lists} results={byId.get(activityDialog.id) ?? []} status={statusOf(activityDialog)} today={today}
+          readOnly={readOnly} onClose={() => setDialog(null)} onEdit={() => setDialog({ kind: 'activity', id: activityDialog.id })}
+          onEvaluate={() => setDialog({ kind: 'result', id: activityDialog.id })} />
       )}
       {ctx && data && dialog?.kind === 'activity' && activityDialog && (
         <ActivityDrawer key={activityDialog.id} lists={data.lists} mode="edit" initial={activityDialog} activity={activityDialog} owner={owner()} results={byId.get(activityDialog.id) ?? []}

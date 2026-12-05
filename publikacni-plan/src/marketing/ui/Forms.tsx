@@ -3,9 +3,10 @@ import { formatDate, isISODate, type ISODate } from '../lib/dates'
 import {
   channelByName, emptyLinks, LINK_LABELS, STATUS, type Activity, type ActivityInput, type CompetitorInput, type Lists, type Links, type Result, type ResultField, type ResultInput,
 } from '../lib/model'
-import { count, money, norm, parseNumber, percent, signedMoney } from '../lib/parse'
-import { activityMargin, mktProfit, suggestGrossProfit, totals } from '../lib/stats'
+import { norm, parseNumber, percent, signedMoney } from '../lib/parse'
+import { activityMargin, mktProfit, suggestGrossProfit } from '../lib/stats'
 import { ChannelPicker, MarketPicker, Stars, StatusPill, useEscape } from './common'
+import { ResultSummary } from './Detail'
 
 const field = (v: number | null | undefined): string => (v == null ? '' : String(v).replace('.', ','))
 
@@ -77,7 +78,6 @@ export function ActivityDrawer(p: DrawerProps) {
     p.onSave(inputsFromDraft(d))
   }
   const show = (k: string) => (touched ? errors[k] : undefined)
-  const t = totals(p.results)
 
   return (
     <div className="scrim" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) p.onClose() }}>
@@ -163,18 +163,7 @@ export function ActivityDrawer(p: DrawerProps) {
           {editing && p.activity && (
             <div className="panel">
               <div className="head"><h2>Výsledek</h2><span className="grow" />{!p.readOnly && <button type="button" className="btn small" onClick={p.onEvaluate}>{p.results.length ? 'Upravit výsledek' : 'Vyplnit výsledek'}</button>}</div>
-              {p.results.length ? (
-                <div className="stack num">
-                  <div className="row" style={{ gap: 18 }}>
-                    {t.cost != null && <span>Náklad <b>{money(t.cost)}</b></span>}
-                    {t.revenue != null && <span>Tržby <b>{money(t.revenue)}</b></span>}
-                    {t.orders != null && <span>Objednávky <b>{count(t.orders)}</b></span>}
-                    {t.profit != null && <span>MKT profit 1 <b className={t.profit < 0 ? 'loss' : 'gain'}>{signedMoney(t.profit)}</b></span>}
-                    <Stars value={t.rating} />
-                  </div>
-                  {t.lesson && <span className="muted">Co příště jinak: {t.lesson}</span>}
-                </div>
-              ) : <span className="muted">Zatím bez výsledku.</span>}
+              <ResultSummary results={p.results} />
             </div>
           )}
         </div>

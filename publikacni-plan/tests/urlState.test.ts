@@ -63,3 +63,14 @@ describe('report in the address', () => {
     expect(serialize(parse('?v=report'))).not.toMatch(/dm=|trh=/)
   })
 })
+
+describe('pages in the address', () => {
+  it('opens the competition as a page of its own', () => {
+    expect(parse('?v=konkurence&m=2026-12').view).toBe('konkurence')
+    expect(serialize(parse('?v=konkurence&m=2026-12'))).toBe('?v=konkurence&m=2026-12')
+  })
+
+  it('falls back to the calendar for a page it does not know', () => {
+    expect(parse('?v=neco').view).toBe('kalendar')
+  })
+})

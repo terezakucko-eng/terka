@@ -7,6 +7,7 @@ import { totals } from '../lib/stats'
 import { awaitsResult } from '../lib/status'
 import { BrandDots, Empty, GroupDot, StatusPill, Stars } from './common'
 import { type Ctx } from './ctx'
+import { EditButton } from './Detail'
 
 type SortKey = 'from' | 'name' | 'status' | 'channel' | 'profit'
 
@@ -78,6 +79,7 @@ export function ListView({ ctx }: { ctx: Ctx }) {
               <th className="r">Náklad</th>
               {header('profit', 'MKT profit 1', true)}
               <th>Hodnocení</th>
+              {!ctx.readOnly && <th className="edit-cell"><span className="sr">Upravit</span></th>}
             </tr>
           </thead>
           <tbody>
@@ -94,6 +96,7 @@ export function ListView({ ctx }: { ctx: Ctx }) {
                 <td className="r num">{money(t.cost, false)}</td>
                 <td className={`r num ${t.profit != null ? (t.profit < 0 ? 'loss' : 'gain') : ''}`}>{signedMoney(t.profit)}</td>
                 <td><Stars value={t.rating} /></td>
+                {!ctx.readOnly && <td className="edit-cell" onClick={(e) => e.stopPropagation()}><EditButton name={a.name} onClick={() => ctx.editActivity(a.id)} /></td>}
               </tr>
             ))}
           </tbody>

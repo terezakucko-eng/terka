@@ -232,6 +232,41 @@
   .rank { list-style: none; margin: 0; padding: 0; }
   .rank .n { color: var(--faint); font-weight: 700; }
 
+  /* icons (the reset above drops the attributes an svg icon is drawn with) */
+  .icon-btn svg, .btn svg, .link-card svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .icon-btn.edit { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 28px; padding: 4px; }
+  .icon-btn.edit:hover { color: var(--accent); }
+  /* the pencil stays in view when a wide table scrolls sideways */
+  table.t :is(th, td).edit-cell { position: sticky; right: 0; width: 44px; padding: 3px 6px; text-align: right; background: var(--surface); }
+  table.t th.edit-cell { z-index: 1; }
+
+  /* a row of the week list: the activity and its pencil */
+  .bar-row { display: flex; align-items: stretch; gap: 2px; min-width: 0; }
+  .bar-row > .bar { flex: 1; }
+
+  /* summary of an activity */
+  .drawer.detail > header { align-items: flex-start; }
+  .detail-title { flex: 1; min-width: 0; display: grid; gap: 6px; }
+  .detail-title h2 { font-size: 19px; line-height: 1.25; overflow-wrap: anywhere; }
+  .detail-when { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 13px; }
+  .facts { margin: 0; display: grid; grid-template-columns: minmax(104px, auto) minmax(0, 1fr); gap: 10px 14px; align-items: baseline; }
+  .facts dt { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .detail-part { display: grid; gap: 8px; min-width: 0; }
+  .detail-part h3 { font-size: 12px; font-weight: 700; color: var(--muted); font-family: var(--font-text); }
+  .detail-note { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .detail-note a { color: var(--accent); }
+  .detail-links { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+  .link-card { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); text-decoration: none; min-width: 0; }
+  .link-card .grow { flex: 1; min-width: 0; display: grid; }
+  .link-card .grow > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .link-card .muted { font-size: 12px; }
+  .link-card svg { color: var(--muted); }
+  a.link-card:hover { border-color: var(--accent); background: var(--accent-soft); }
+  a.link-card:hover b, a.link-card:hover svg { color: var(--accent); }
+  .link-card.plain { border-style: dashed; }
+  .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; font-weight: 700; background: var(--raised); border-radius: 6px; padding: 2px 8px; overflow-wrap: anywhere; }
+
   @media (max-width: 760px) {
     .filters-toggle { display: inline-flex; }
     .filters:not(.open) .chipset { display: none; }
@@ -245,6 +280,13 @@
     .week { min-height: 92px; }
     .search { max-width: none; margin-left: 0; }
     .drawer { width: 100%; }
+    /* rows of the week list are tapped with a finger */
+    .weekview .col .bar { min-height: 36px; align-items: center; padding-block: 6px; }
+    .bar-row .icon-btn.edit { min-width: 40px; min-height: 36px; }
+    .facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .facts dd { margin-bottom: 10px; }
+    .facts dd:last-child { margin-bottom: 0; }
+    .detail-links { grid-template-columns: minmax(0, 1fr); }
   }
 
   @media (prefers-reduced-motion: no-preference) {

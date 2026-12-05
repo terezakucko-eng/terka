@@ -4,17 +4,19 @@ import { Empty } from './common'
 import { CompetitorReport } from './CompetitorReport'
 import { type Ctx } from './ctx'
 
-export function CompetitorsView({ ctx }: { ctx: Ctx }) {
+export function CompetitorsView({ ctx, standalone = false }: { ctx: Ctx; standalone?: boolean }) {
   const [who, setWho] = useState('')
   const watched = ctx.data.lists.competitors.filter((c) => c.watch)
   const rows = useMemo(() => [...ctx.competitors].filter((r) => !who || r.competitor === who).sort((a, b) => b.from.localeCompare(a.from)), [ctx.competitors, who])
   return (
     <section aria-label="Konkurence" className="stack" style={{ gap: 14 }}>
-      <div className="row">
-        <h2 style={{ fontSize: 20 }}>Konkurence</h2>
-        <span style={{ flex: 1 }} />
-        <button type="button" className="btn primary" disabled={ctx.readOnly} onClick={() => ctx.newCompetitor()}>Zapsat akci konkurence</button>
-      </div>
+      {!standalone && (
+        <div className="row">
+          <h2 style={{ fontSize: 20 }}>Konkurence</h2>
+          <span style={{ flex: 1 }} />
+          <button type="button" className="btn primary" disabled={ctx.readOnly} onClick={() => ctx.newCompetitor()}>Zapsat akci konkurence</button>
+        </div>
+      )}
       <CompetitorReport ctx={ctx} />
       <h3 style={{ fontSize: 16, marginTop: 6 }}>Ruční zápisy v plánu</h3>
       <div className="chipset">

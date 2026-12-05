@@ -15,7 +15,10 @@ export interface Ctx {
   statusOf: (a: Activity) => string
   readOnly: boolean
   busy: boolean
+  /** Opens the read-only summary of an activity. */
   openActivity: (id: string) => void
+  /** Opens the form that changes an activity. */
+  editActivity: (id: string) => void
   /** `suggestionKey` marks the recommendation that is accepted once the activity is created. */
   newActivity: (prefill?: Partial<ActivityInput>, suggestionKey?: string) => void
   evaluate: (ids: string[]) => void
@@ -34,6 +37,7 @@ export interface Ctx {
 
 export type View = 'kalendar' | 'seznam' | 'vyhodnoceni' | 'rocni-prehled' | 'doporuceni' | 'konkurence'
 
+/** Tabs of the plan. The competition has no tab: it is a page of its own in the main menu. */
 export const VIEWS: [View, string][] = [
-  ['kalendar', 'Kalendář'], ['seznam', 'Seznam'], ['vyhodnoceni', 'Vyhodnocení'], ['rocni-prehled', 'Roční přehled'], ['doporuceni', 'Doporučení'], ['konkurence', 'Konkurence'],
+  ['kalendar', 'Kalendář'], ['seznam', 'Seznam'], ['vyhodnoceni', 'Vyhodnocení'], ['rocni-prehled', 'Roční přehled'], ['doporuceni', 'Doporučení'],
 ]
