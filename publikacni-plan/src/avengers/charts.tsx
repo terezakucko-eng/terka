@@ -1,9 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { fKc, fN, fP, fS, kcTick } from './format'
-import { type KanalRow, type KrivkaRow, type Metrika } from './model'
+import { fKc, fN, fP, kcTick } from './format'
+import { type KrivkaRow, type Metrika } from './model'
 
-// Charts of the Avengers screens: plain SVG sized from the width they are given, one tooltip each. Bars that
-// go left are money missing, bars that go right are money above plan.
+// Charts of the Avengers screens: plain SVG sized from the width they are given, one tooltip each.
 
 function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = useRef<T>(null)
@@ -93,55 +92,6 @@ const POINTER = (host: HTMLElement | null, ev: React.PointerEvent) => {
 }
 
 // ---------- channels ----------
-
-export function ChannelChart({ rows: all }: { rows: KanalRow[] }) {
-  const [ref, measured] = useWidth<HTMLDivElement>()
-  const [tip, setTip] = useState<Tip | null>(null)
-  const rows = all.length > 18 ? all.slice(0, 14).concat(all.slice(-4)) : all
-  const w = Math.max(300, measured || 640)
-  const labelW = Math.min(200, Math.round(w * 0.4))
-  const narrow = w < 520
-  const rightW = narrow ? 104 : 150
-  const rowH = 26
-  const top = 6
-  const h = top + rows.length * rowH + 30
-  const lo = Math.min(0, ...rows.map((r) => r.rozdil))
-  const hi = Math.max(0, ...rows.map((r) => r.rozdil))
-  const [d0, d1] = niceDomain(lo, hi === lo ? lo + 1 : hi, 4)
-  const x = linear(d0, d1, labelW + 6, w - rightW)
-  const tk = thinTicks(ticks(d0, d1, 10), w - labelW - rightW, 78)
-  const bottom = top + rows.length * rowH
-  const maxChars = Math.max(10, Math.floor(labelW / 6.6))
-  return (
-    <Frame innerRef={ref} tip={tip} width={w}
-      legend={all.length > rows.length ? <p className="mb-1.5 text-xs text-muted">Zobrazeno 14 nejhorších a 4 nejlepší kanály z {all.length}.</p> : undefined}>
-      <svg viewBox={`0 0 ${w} ${h}`} role="img" className="block h-auto w-full overflow-visible"
-        aria-label={`Rozdíl odhadu tržby od plánu po kanálech: ${rows.slice(0, 5).map((r) => `${r.kanal} ${fS(r.rozdil)}`).join(', ')}`}>
-        {tk.map((t) => <line key={t} x1={x(t)} x2={x(t)} y1={top} y2={bottom} className="stroke-line" />)}
-        {tk.map((t) => <text key={`l${t}`} x={x(t)} y={bottom + 18} textAnchor="middle" fontSize={12} className="fill-muted">{kcTick(t)}</text>)}
-        <line x1={x(0)} x2={x(0)} y1={top} y2={bottom} className="stroke-line-strong" />
-        {rows.map((r, i) => {
-          const y = top + i * rowH + 4
-          const bh = rowH - 8
-          const x0 = r.rozdil < 0 ? x(r.rozdil) : x(0)
-          const x1 = r.rozdil < 0 ? x(0) : x(r.rozdil)
-          return (
-            <g key={r.kanal}>
-              <rect x={x0} y={y} width={Math.max(1, x1 - x0)} height={bh} rx={2} fill={r.rozdil < 0 ? 'var(--danger)' : 'var(--ok)'}
-                onPointerMove={(ev) => setTip({ ...POINTER(ref.current, ev), title: r.kanal, lines: [
-                  `Plán tržby: ${fKc(r.plan)}`, `Odhad tržby: ${fKc(r.rr)}`, `Rozdíl: ${fS(r.rozdil)} (${fP(r.plneni, 0)})`,
-                  r.pricina ? `Hlavní příčina: ${r.pricina}` : 'Příčina: nelze určit',
-                ] })}
-                onPointerLeave={() => setTip(null)} />
-              <text x={0} y={y + bh / 2} dy="0.35em" fontSize={12} className="fill-muted">{r.kanal.length > maxChars ? `${r.kanal.slice(0, maxChars - 1)}…` : r.kanal}</text>
-              <text x={w - 2} y={y + bh / 2} dy="0.35em" textAnchor="end" fontSize={12} className="fill-ink font-medium">{narrow ? fS(r.rozdil) : `${fS(r.rozdil)} · ${fP(r.plneni, 0)}`}</text>
-            </g>
-          )
-        })}
-      </svg>
-    </Frame>
-  )
-}
 
 // ---------- days of the month ----------
 

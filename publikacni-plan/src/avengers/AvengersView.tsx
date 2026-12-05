@@ -6,13 +6,14 @@ import { SheetsGate } from '../google/SheetsGate'
 import { dropSheetsToken, sheetsToken } from '../google/sheetsAuth'
 import { restSheets, SheetsError } from '../google/sheetsRest'
 import { type Person } from '../lib/model'
-import { ChannelChart, DailyChart, METRICS } from './charts'
+import { Channels } from './Channels'
+import { DailyChart, METRICS } from './charts'
 import { CAUSE_KEY, CAUSE_TITLE } from './explain'
 import { dmy, fKc, fMil, fN, fP, fS, spendTone, TONE_BG, tone } from './format'
 import { Why } from './Why'
 import {
   AvengersError, computeKanaly, computeTrhy, MARKETS, monthKey, monthLabel, parseAll, ranges, recentMonths, SPREADSHEET_ID,
-  type KanalRow, type Metrika, type Sheets, type TrhRow,
+  type Metrika, type Sheets, type TrhRow,
 } from './model'
 
 type State =
@@ -118,9 +119,12 @@ function Board({ month, months, onMonth }: { month: string; months: string[]; on
 
 // ---------- the report ----------
 
-function Section({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
+/** Parts of the report, in page order, for the jump links under the headline. */
+const PARTS: [string, string][] = [['mesic', 'Měsíc v číslech'], ['proc', 'Proč'], ['kanaly', 'Kanály'], ['trhy', 'Náklady po trzích'], ['dny', 'Po dnech'], ['historie', 'Po měsících']]
+
+function Section({ id, title, note, children }: { id: string; title: string; note?: ReactNode; children: ReactNode }) {
   return (
-    <section className="min-w-0 space-y-3">
+    <section id={id} className="min-w-0 scroll-mt-20 space-y-3">
       <h2 className="font-display text-xl font-semibold text-ink">{title}</h2>
       {note && <p className="max-w-[76ch] text-sm text-muted">{note}</p>}
       {children}
@@ -154,7 +158,6 @@ export function Report({ sheets, at }: { sheets: Sheets; at: Date }) {
   const kanaly = useMemo(() => computeKanaly(sheets.kanalyRaw, sheets.vstupy), [sheets])
   const total = trhy.find((t) => t.trh === 'TOTAL')
   const stav = sheets.stav
-  const [trhK, setTrhK] = useState('VŠE')
   const [trhD, setTrhD] = useState('TOTAL')
   const [metrika, setMetrika] = useState<Metrika>('trzba')
 
@@ -164,12 +167,6 @@ export function Report({ sheets, at }: { sheets: Sheets; at: Date }) {
   const efKey = ({ 'návštěvy': 'ef_vis', konverze: 'ef_cr', 'hodnota objednávky': 'ef_aov' } as Record<string, keyof TrhRow>)[total?.pricina ?? '']
   const causeWords = CAUSE_KEY[total?.pricina ?? ''] ? CAUSE_TITLE[CAUSE_KEY[total?.pricina ?? '']].bad : total?.pricina
 
-  const channelRows = (trh: string, order: (a: KanalRow, b: KanalRow) => number) => {
-    const sel = kanaly.filter((r) => r.trh === trh && (r.druh !== 'kanal' || r.plan !== 0 || r.rr !== 0 || r.sp_plan !== 0 || r.sp_rr !== 0))
-    return sel.filter((r) => r.druh === 'kanal').sort(order).concat(sel.filter((r) => r.druh === 'skupina'), sel.filter((r) => r.druh === 'celkem'))
-  }
-  const chart = kanaly.filter((r) => r.trh === trhK && r.druh === 'kanal' && Math.abs(r.rozdil) >= 1).sort((a, b) => a.rozdil - b.rozdil)
-  const rowCls = (r: KanalRow) => (r.druh === 'celkem' ? 'font-semibold [&>td]:border-t-2 [&>td]:border-line-strong' : r.druh === 'skupina' ? 'font-semibold' : '')
 
   return (
     <div className="space-y-10">
@@ -182,7 +179,7 @@ export function Report({ sheets, at }: { sheets: Sheets; at: Date }) {
                 K <b>{dmy(stav.datum)}</b> je tržba od 1. dne na <b>{fP(total.plneni_mtd, 0)}</b> plánu (<b>{fS(total.rozdil_mtd)}</b>).
                 {total.pricina && efKey && <> Nejvíc ji táhne dolů <b>{causeWords}</b> (<b>{fS(total[efKey] as number)}</b>).</>}
                 {worstT && <> Nejvíc plánu chybí na trhu <b>{worstT.trh}</b> (<b>{fS(worstT.rozdil_mtd)}</b> od 1. dne)</>}
-                {worstK && <> a v kanálu <b>{worstK.kanal}</b> (<b>{fS(worstK.rozdil)}</b> v odhadu celého měsíce)</>}
+                {worstK && <> a v kanálu <b>{worstK.kanal}</b> (<b>{fS(worstK.rozdil)}</b> v runrate celého měsíce)</>}
                 {(worstT || worstK) && '.'}
               </>}
           </p>
@@ -190,20 +187,26 @@ export function Report({ sheets, at }: { sheets: Sheets; at: Date }) {
         <p className="text-sm text-muted">
           Data k {dmy(stav.datum)} · den {stav.den ?? '–'} z {stav.dnu ?? '–'}{stav.shrnuti ? ` · ${stav.shrnuti}` : ''} · načteno {at.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}
         </p>
+        <nav aria-label="Části přehledu" className="flex flex-wrap gap-1.5 pt-1">
+          {PARTS.map(([id, name]) => (
+            <button key={id} type="button" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="rounded-full bg-raised px-3 py-1 text-[13px] font-semibold text-muted hover:text-ink">{name}</button>
+          ))}
+        </nav>
       </div>
 
-      <Section title="Měsíc v číslech" note="Zelená znamená splněno, oranžová 90 až 100 % plánu, červená pod 90 %. U spendu je zelená čerpání 90 až 110 % plánu.">
+      <Section id="mesic" title="Měsíc v číslech" note="Runrate je odhad, kam měsíc dojde. Zelená znamená splněno, oranžová 90 až 100 % targetu, červená pod 90 %. U spendu je zelená čerpání 90 až 110 % targetu.">
         {total && (
           <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
-            <Kpi label="Tržba, celý měsíc (odhad)" value={fMil(total.rr_trzba)} sub={[`plán ${fMil(total.rr_trzba_t)}`, fP(total.rr_plneni, 0)]} tone={tone(total.rr_plneni)} />
-            <Kpi label="Tržba od 1. dne" value={fMil(total.rev)} sub={[`plán ${fMil(total.rev_t)}`, fP(total.plneni_mtd, 0)]} tone={tone(total.plneni_mtd)} />
-            <Kpi label="Návštěvy od 1. dne" value={fN(total.vis)} sub={[`plán ${fN(total.vis_t)}`, fP(total.vis_pct, 0)]} tone={tone(total.vis_pct)} />
-            <Kpi label="Konverzní poměr od 1. dne" value={fP(total.cr, 2)} sub={[`plán ${fP(total.cr_t, 2)}`, fP(total.cr_pct, 0)]} tone={tone(total.cr_pct)} />
-            <Kpi label="Objednávky od 1. dne" value={fN(total.ord)} sub={[`plán ${fN(total.ord_t)}`, fP(total.ord_pct, 0)]} tone={tone(total.ord_pct)} />
-            <Kpi label="Hodnota objednávky od 1. dne" value={fKc(total.aov)} sub={[`plán ${fKc(total.aov_t)}`, fP(total.aov_pct, 0)]} tone={tone(total.aov_pct)} />
-            <Kpi label="PPC spend, celý měsíc (odhad)" value={fMil(total.ppc_rr)} sub={[`plán ${fMil(total.ppc_target)}`, `čerpání ${fP(total.ppc_cerp, 0)}`]}
+            <Kpi label="Tržba, runrate celého měsíce" value={fMil(total.rr_trzba)} sub={[`target ${fMil(total.rr_trzba_t)}`, fP(total.rr_plneni, 0)]} tone={tone(total.rr_plneni)} />
+            <Kpi label="Tržba od 1. dne" value={fMil(total.rev)} sub={[`target ${fMil(total.rev_t)}`, fP(total.plneni_mtd, 0)]} tone={tone(total.plneni_mtd)} />
+            <Kpi label="Návštěvy od 1. dne" value={fN(total.vis)} sub={[`target ${fN(total.vis_t)}`, fP(total.vis_pct, 0)]} tone={tone(total.vis_pct)} />
+            <Kpi label="Konverzní poměr od 1. dne" value={fP(total.cr, 2)} sub={[`target ${fP(total.cr_t, 2)}`, fP(total.cr_pct, 0)]} tone={tone(total.cr_pct)} />
+            <Kpi label="Objednávky od 1. dne" value={fN(total.ord)} sub={[`target ${fN(total.ord_t)}`, fP(total.ord_pct, 0)]} tone={tone(total.ord_pct)} />
+            <Kpi label="Hodnota objednávky od 1. dne" value={fKc(total.aov)} sub={[`target ${fKc(total.aov_t)}`, fP(total.aov_pct, 0)]} tone={tone(total.aov_pct)} />
+            <Kpi label="PPC spend, runrate celého měsíce" value={fMil(total.ppc_rr)} sub={[`target ${fMil(total.ppc_target)}`, `čerpání ${fP(total.ppc_cerp, 0)}`]}
               tone={({ ok: 'ok', over: 'warn', under: '', '': '' } as Record<string, 'ok' | 'warn' | ''>)[spendTone(total.ppc_cerp)]} />
-            <Kpi label="Marketing profit 1, celý měsíc (odhad)" value={fMil(total.mp1_rr)} sub={[`plán ${fMil(total.mp1_target)}`, fP(total.mp1_plneni, 0)]} tone={tone(total.mp1_plneni)} />
+            <Kpi label="Marketing profit 1, runrate celého měsíce" value={fMil(total.mp1_rr)} sub={[`target ${fMil(total.mp1_target)}`, fP(total.mp1_plneni, 0)]} tone={tone(total.mp1_plneni)} />
           </div>
         )}
         {sheets.scenare.length > 0 && (
@@ -220,13 +223,13 @@ export function Report({ sheets, at }: { sheets: Sheets; at: Date }) {
         )}
       </Section>
 
-      <Section title="Proč se plán neplní">
+      <Section id="proc" title="Proč se plán neplní">
         <Why total={total} trhy={trhy} />
         <details className="max-w-[80ch] pt-2 text-sm text-muted">
           <summary className="cursor-pointer text-ink">Podrobná čísla v procentech (pro ty, kdo chtějí víc)</summary>
           <div className="space-y-2 pt-2">
             <p>Procenta jsou skutečnost děleno plánem za stejné dny. Hlavní příčina je ta, která ubírá nejvíc tržby. Na začátku měsíce stojí čísla od 1. dne na málo dnech a hodně kolísají, proto je vedle nich odhad celého měsíce z modelu tabulky.</p>
-            <Table head={[{ label: 'Trh', left: true }, { label: 'Tržba od 1. dne' }, { label: 'Tržba, odhad měsíce' }, { label: 'Návštěvy' }, { label: 'Konverze' }, { label: 'Hodnota objednávky' }, { label: 'Objednávky' }, { label: 'Hrubá marže' }, { label: 'Rozdíl tržby' }, { label: 'Hlavní příčina', left: true }]}>
+            <Table head={[{ label: 'Trh', left: true }, { label: 'Tržba od 1. dne' }, { label: 'Tržba, runrate' }, { label: 'Návštěvy' }, { label: 'Konverze' }, { label: 'Hodnota objednávky' }, { label: 'Objednávky' }, { label: 'Hrubá marže' }, { label: 'Rozdíl tržby' }, { label: 'Hlavní příčina', left: true }]}>
               {[...trhy.filter((t) => t.trh !== 'TOTAL').sort((a, b) => (a.rozdil_mtd ?? 0) - (b.rozdil_mtd ?? 0)), ...(total ? [total] : [])].map((t) => (
                 <tr key={t.trh} className={t.trh === 'TOTAL' ? 'font-semibold [&>td]:border-t-2 [&>td]:border-line-strong' : ''}>
                   <Td left>{t.trh}</Td>{pctCell(t.plneni_mtd)}{pctCell(t.rr_plneni)}{pctCell(t.vis_pct)}{pctCell(t.cr_pct)}{pctCell(t.aov_pct)}{pctCell(t.ord_pct)}{pctCell(t.gm_pct)}
@@ -238,49 +241,23 @@ export function Report({ sheets, at }: { sheets: Sheets; at: Date }) {
         </details>
       </Section>
 
-      <Section title="Které kanály táhnou plán dolů" note="Odhad tržby na konci měsíce proti plánu po kanálech, nejhorší nahoře. Návštěvy a objednávky po kanálech jsou odhad z Google Analytics.">
-        <label className="flex items-center gap-2 text-sm text-muted">
-          Trh
-          <select className={cx(inputClass, 'w-auto')} value={trhK} onChange={(e) => setTrhK(e.target.value)} aria-label="Trh pro kanály">
-            <option value="VŠE">Všechny trhy</option>
-            {MARKETS.map((m) => <option key={m}>{m}</option>)}
-          </select>
-        </label>
-        {chart.length ? <ChannelChart rows={chart} /> : <p className="text-sm text-muted">Pro tento trh nejsou kanálová data.</p>}
-        <H3>Tržba a příčiny po kanálech</H3>
-        <p className="max-w-[76ch] text-sm text-muted">Příčina je spočítaná stejně jako u trhů, jen z odhadu návštěv a objednávek kanálu, přepočtených na celý měsíc.</p>
-        <Table head={[{ label: 'Kanál', left: true }, { label: 'Plán tržby' }, { label: 'Odhad tržby' }, { label: 'Rozdíl' }, { label: 'Plnění' }, { label: 'Návštěvy' }, { label: 'Konverze' }, { label: 'Hodnota objednávky' }, { label: 'Hlavní příčina', left: true }]}>
-          {channelRows(trhK, (a, b) => a.rozdil - b.rozdil).map((r) => (
-            <tr key={`${r.trh}|${r.kanal}`} className={rowCls(r)}>
-              <Td left>{r.kanal}</Td><Td>{fKc(r.plan)}</Td><Td>{fKc(r.rr)}</Td><Td>{fS(r.rozdil)}</Td>{pctCell(r.plneni)}{pctCell(r.vis_pct)}{pctCell(r.cr_pct)}{pctCell(r.aov_pct)}<Td left>{r.pricina}</Td>
-            </tr>
-          ))}
-        </Table>
-        <H3>Spend, marketing profit a PNO po kanálech</H3>
-        <p className="max-w-[76ch] text-sm text-muted">Celý měsíc (odhad) proti plánu, nejhorší rozdíl marketing profitu nahoře. PNO je spend děleno tržbou.</p>
-        <Table head={[{ label: 'Kanál', left: true }, { label: 'Plán spendu' }, { label: 'Odhad spendu' }, { label: 'Čerpání' }, { label: 'Plán marketing profitu 1' }, { label: 'Odhad marketing profitu 1' }, { label: 'Rozdíl' }, { label: 'PNO plán' }, { label: 'PNO odhad' }]}>
-          {channelRows(trhK, (a, b) => a.mp1_rozdil - b.mp1_rozdil).map((r) => (
-            <tr key={`${r.trh}|${r.kanal}`} className={rowCls(r)}>
-              <Td left>{r.kanal}</Td><Td>{fKc(r.sp_plan)}</Td><Td>{fKc(r.sp_rr)}</Td><Td bg={spendTone(r.sp_cerp)}>{fP(r.sp_cerp, 0)}</Td>
-              <Td>{fKc(r.mp1_plan)}</Td><Td>{fKc(r.mp1_rr)}</Td><Td>{fS(r.mp1_rozdil)}</Td><Td>{fP(r.pno_plan, 1)}</Td><Td>{fP(r.pno_real, 1)}</Td>
-            </tr>
-          ))}
-        </Table>
+      <Section id="kanaly" title="Kanály">
+        <Channels kanaly={kanaly} />
       </Section>
 
-      <Section title="Náklady a marketing profit po trzích" note="Celý měsíc (odhad) proti plánu. Čerpání spendu: zelená 90 až 110 % plánu, oranžová přečerpáno nad 110 %, šedá nedočerpáno pod 90 %.">
-        <Table head={[{ label: 'Trh', left: true }, { label: 'PPC spend, odhad' }, { label: 'PPC spend, plán' }, { label: 'Čerpání' }, { label: 'Ostatní performance, odhad' }, { label: 'Ostatní performance, plán' }, { label: 'Čerpání' }, { label: 'Marketing profit 1, odhad' }, { label: 'Marketing profit 1, plán' }, { label: 'Rozdíl' }]}>
+      <Section id="trhy" title="Náklady a marketing profit po trzích" note="Runrate celého měsíce proti targetu. Čerpání spendu: zelená 90 až 110 % targetu, oranžová přečerpáno nad 110 %, šedá nedočerpáno pod 90 %.">
+        <Table head={[{ label: 'Trh', left: true }, { label: 'PPC spend, target' }, { label: 'PPC spend, runrate' }, { label: 'Čerpání' }, { label: 'Ostatní performance, target' }, { label: 'Ostatní performance, runrate' }, { label: 'Čerpání' }, { label: 'Marketing profit 1, target' }, { label: 'Marketing profit 1, runrate' }, { label: '% targetu' }, { label: 'Rozdíl' }]}>
           {trhy.map((t) => (
             <tr key={t.trh} className={t.trh === 'TOTAL' ? 'font-semibold [&>td]:border-t-2 [&>td]:border-line-strong' : ''}>
-              <Td left>{t.trh}</Td><Td>{fKc(t.ppc_rr)}</Td><Td>{fKc(t.ppc_target)}</Td><Td bg={spendTone(t.ppc_cerp)}>{fP(t.ppc_cerp, 0)}</Td>
-              <Td>{fKc(t.ost_rr)}</Td><Td>{fKc(t.ost_target)}</Td><Td bg={spendTone(t.ost_cerp)}>{fP(t.ost_cerp, 0)}</Td>
-              <Td>{fKc(t.mp1_rr)}</Td><Td>{fKc(t.mp1_target)}</Td><Td>{fS(t.mp1_rozdil)}</Td>
+              <Td left>{t.trh}</Td><Td>{fKc(t.ppc_target)}</Td><Td>{fKc(t.ppc_rr)}</Td><Td bg={spendTone(t.ppc_cerp)}>{fP(t.ppc_cerp, 0)}</Td>
+              <Td>{fKc(t.ost_target)}</Td><Td>{fKc(t.ost_rr)}</Td><Td bg={spendTone(t.ost_cerp)}>{fP(t.ost_cerp, 0)}</Td>
+              <Td>{fKc(t.mp1_target)}</Td><Td>{fKc(t.mp1_rr)}</Td>{pctCell(t.mp1_plneni)}<Td>{fS(t.mp1_rozdil)}</Td>
             </tr>
           ))}
         </Table>
       </Section>
 
-      <Section title="Po dnech" note="Plán a skutečnost každého dne. Plná čára je skutečnost, čárkovaná je predikce modelu z tabulky pro dny, které ještě nenastaly.">
+      <Section id="dny" title="Po dnech" note="Plán a skutečnost každého dne. Plná čára je skutečnost, čárkovaná je predikce modelu z tabulky pro dny, které ještě nenastaly.">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
           <label className="flex items-center gap-2">Trh
             <select className={cx(inputClass, 'w-auto')} value={trhD} onChange={(e) => setTrhD(e.target.value)} aria-label="Trh pro denní graf">
@@ -297,7 +274,7 @@ export function Report({ sheets, at }: { sheets: Sheets; at: Date }) {
         <DailyChart rows={sheets.krivky} metric={metrika} market={trhD} today={stav.den ?? 0} />
       </Section>
 
-      <Section title="Plnění tržby po měsících" note="Tržba v procentech plánu, po trzích. Poslední řádek je odhad aktuálního měsíce.">
+      <Section id="historie" title="Plnění tržby po měsících" note="Tržba v procentech targetu, po trzích. Poslední řádek je runrate aktuálního měsíce.">
         <Heat sheets={sheets} trhy={trhy} />
       </Section>
 
@@ -307,6 +284,7 @@ export function Report({ sheets, at }: { sheets: Sheets; at: Date }) {
           <p>Čísla se čtou z tabulky Google Ads – Performance Avengers: listy „Přehled trhů“, „Křivky – metriky“, „Kanály výpočet“, „Kanály vstupy“ a „Uzavřené měsíce – data“. Plán je target z tabulky. Appka čte tabulku pod tvým účtem při každém otevření a po kliknutí na Obnovit.</p>
           <p>Rozklad rozdílu tržby: tržba = návštěvy × konverzní poměr × hodnota objednávky. Nejdřív se spočítá vliv rozdílu návštěv při plánované konverzi a hodnotě, potom vliv konverze při skutečných návštěvách a plánované hodnotě objednávky a nakonec vliv hodnoty objednávky při skutečných návštěvách a konverzi. Součet tří vlivů je přesně rozdíl tržby od plánu.</p>
           <p>Plán konverze trhu je z tabulky, plán objednávek je plánované návštěvy krát plánovaná konverze a plánovaná hodnota objednávky je plánovaná tržba děleno plánované objednávky. Řádek Celkem se skládá ze součtu trhů, takže plán konverze celé firmy je vážený návštěvami a může se lišit od čísla v tabulce.</p>
+          <p>Kanály jsou rozdělené do stejných sekcí jako v denním přehledu trhů: placené nonbrand, brand a direct, neplacené nonbrand a CRM (newsletter a SMS). Kanál, který přehled nezná, jde podle druhu z tabulky. Řádek sekce je součet jejích kanálů a místo příčiny ukazuje kanál, kterému chybí nejvíc. Řádky Σ z tabulky appka nepoužívá.</p>
           <p>U kanálů jsou návštěvy a objednávky odhad z Google Analytics. Návštěvy kanálu na celý měsíc jsou návštěvy od 1. dne krát odhad tržby kanálu děleno jeho tržbou od 1. dne. Kanály bez návštěv nebo bez objednávek nemají rozklad příčin.</p>
           <p>List „Křivky – metriky“ ukazuje jeden měsíc, který se přepíná přímo v tabulce. Appka čeká měsíc, který máš vybraný nahoře; když se neshodují, napíše to.</p>
         </div>
@@ -346,7 +324,7 @@ function Heat({ sheets, trhy }: { sheets: Sheets; trhy: TrhRow[] }) {
             </tr>
           ))}
           <tr className="italic">
-            <th scope="row" className="px-2 py-1 text-left font-semibold whitespace-nowrap text-muted">aktuální měsíc (odhad)</th>
+            <th scope="row" className="px-2 py-1 text-left font-semibold whitespace-nowrap text-muted">aktuální měsíc (runrate)</th>
             {cols.map((c) => <Fragment key={c}>{cell(trhy.find((x) => x.trh === c)?.rr_plneni ?? null)}</Fragment>)}
           </tr>
         </tbody>

@@ -23,6 +23,16 @@ export function fMil(v: number | null | undefined): string {
   return a >= 1e6 ? `${sign}${(a / 1e6).toFixed(1).replace('.', ',')}${NBSP}mil.${NBSP}Kč` : `${sign}${grp(a)}${NBSP}Kč`
 }
 
+/** Short money for narrow tables: 19 829 818 → "19,8 mil.", 737 038 → "737 tis.". */
+export function fShort(v: number | null | undefined): string {
+  if (!ok(v)) return '–'
+  const a = Math.abs(v)
+  const sign = Math.round(v) < 0 ? '−' : ''
+  if (a >= 999_500) return `${sign}${(a / 1e6).toFixed(1).replace('.', ',')}${NBSP}mil.`
+  if (a >= 1e3) return `${sign}${Math.round(a / 1e3)}${NBSP}tis.`
+  return `${sign}${grp(a)}`
+}
+
 /** Short axis labels: 2 500 → "2,5 tis.", 3 000 000 → "3 mil.". */
 export function kcTick(v: number): string {
   const a = Math.abs(v)

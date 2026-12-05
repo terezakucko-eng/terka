@@ -550,6 +550,8 @@ const PLACE = new Map(SECTION_CHANNELS.flatMap((channels, section) => channels.m
 const SECTION_OF_GROUP: Record<string, number> = { Paid: 0, 'Brand & Direct': 1, CRM: 3 }
 
 export const channelSection = (channel: string, group: string): string => CHANNEL_SECTIONS[PLACE.get(channel)?.section ?? SECTION_OF_GROUP[group] ?? 2]
+/** Where a channel stands within its section in the overview; channels the tree does not name go last. */
+export const channelRank = (channel: string): number => PLACE.get(channel)?.at ?? SECTION_CHANNELS.flat().length
 
 export interface ChannelStat {
   /** The channel; on a section's row its section, on the total ''. */
