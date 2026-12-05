@@ -11,6 +11,18 @@ Zdroj: https://ruzovyslon.visualbook.pro/graficke-prvky a /strategie-znacky. Pla
 - Max. jeden slon na výstup. Nikdy není hlavním hrdinou, doplňuje sdělení (dárky, plnění přání). Lampa patří ke sdělením o plnění přání.
 - Brand kódy jsou nově 13 (mj. 3 Maskot: Slon, 7 Metoda: Testování, 8 Důkaz: Recenze).
 
+## Vždy podle visualbooku a předlohy ve Figmě (Tereza, 5. 12. 2026)
+
+- Každý výstup (bannery, CTA, pusinky, písmo, barvy) se dělá podle visualbooku a jeho předlohy ve Figmě, ne podle starších vlastních verzí.
+- PPC šablona: visualbook → „Šablona pro tvorbu online materiálů“ → Figma „Růžový slon – PPC bannery“ (soubor UGE0CqhJGxVgmJ7eKLMyHZ). Web: Figma „Růžový Slon – Web“ (Qxa4atOxLOaraQ1cmPoY7B).
+- Visualbook je za heslem. Heslo je jen v lokálním souboru `.vbpw` ve scratchpadu této konverzace, nikdy ho nedávat do repozitáře, commitů ani jinam.
+
+## Pusinka se slevou na bannerech (Tereza, 5. 12. 2026)
+
+- Vzhled podle PPC šablony ve visualbooku a Figmě: nahoře malé „SLEVA“, pod ním velké číslo a menší „%“, plochá, bez stínu.
+- **Poloha vůči slonovi (nebo jinému hlavnímu prvku): buď lehounce za ním, nebo s jasnou mezerou od něj. Nikdy natěsno k němu.** „Lehounce za“ znamená, že slon zakryje jen malý okraj pusinky, text nikdy.
+- Nesmí být moc schovaná. Hluboké zasunutí pod ucho nebo přetékání přes okraj banneru bylo moc. Klidně ji zvětšit a dát doprostřed volného místa.
+
 ## Fotky do galerie produktu na ruzovyslon.cz
 
 **Mobile first: 85 % návštěv je z telefonu (Tereza, 30. 11. 2026).** Hlavní sada fotek je proto mobilní.
@@ -49,7 +61,7 @@ Jak dělat fotky pro počítač (doplňková sada vedle mobilní):
 | Nadtitulek | Roboto 500, verzálky, 25 px, prostrkání 0,23 em | horní hrana písmen y 53, účaří y 70 |
 | Nadpis (2 řádky) | Inter Tight 800, 62 px, řádkování 67 px | horní hrana y 98, účaří y 145 a 212 |
 | Podnadpis | Roboto 400, 24 px, řádkování ~31 px | účaří 1. řádku y 268 |
-| Tlačítko (CTA) | 24 px, vnitřní okraj 40 px | y 370–432 (výška 62) → 48 px od levého i spodního okraje |
+| Tlačítko (CTA) | Inter Tight 800, verzálky, 24 px, vnitřní okraj 28 px, výška 56 (Figma Button L) | x 48, y 376–432 → 48 px od levého i spodního okraje |
 
 **Mobil (599 × 767), vše na střed (x 299,5), vzor adventní banner:**
 
@@ -58,13 +70,14 @@ Jak dělat fotky pro počítač (doplňková sada vedle mobilní):
 | Nadtitulek | Roboto 500, verzálky, 25 px, prostrkání 0,23 em | horní hrana y 53, účaří y 70 |
 | Nadpis | Inter Tight 800, 58 px, řádkování 59 px | účaří y 138, 197 (3. řádek 256) |
 | Podnadpis | Roboto 400, 24 px, řádkování 31 px | účaří 56 px pod posledním řádkem nadpisu (u 2 řádků y 253) |
-| Tlačítko (CTA) | 22 px, vnitřní okraj 42 px, výška 66 | y 650–716, nad tečkami posuvníku (ty jsou na y ~730–756) |
+| Tlačítko (CTA) | Inter Tight 800, verzálky, 24 px, vnitřní okraj 28 px, výška 56 (Figma Button L) | **na střed (x 299,5)**, y 663–719, nad tečkami posuvníku (ty jsou na y ~730–756). Tereza 5. 12. 2026: na mobilu vždy na středu, ne vpravo jako ve Figmě. |
 
 - Ilustrace a produkty končí nejpozději ~14 px nad tlačítkem (dno scény y ≤ 636).
 - Dlouhý nadpis se láme na víc řádků, nezmenšuje se (Vánoce 2026 mají na mobilu 3 řádky). Zmenšit se smí jen jazyk, kterému nestačí ani to (BG).
 - Banner bez nadtitulku nebo podnadpisu nechá místo prázdné, ostatní se neposouvá. Delší jazyk se zmenší (do max. šířky), horní hrana nadpisu zůstává.
 - Kontrola: změřit účaří ve výsledném PNG a porovnat s adventem (odchylka max. 1–2 px).
-- Barva CTA: podle visualbooku primární růžová #DC004E s bílým textem. Výjimka: vánoční kampaň 2026 má bílé CTA (rozhodnutí Terezy).
+- CTA podle Figma PPC šablony (Button_CZ, Tereza 5. 12. 2026): ploché, bez stínu, tvar pilulky, bílý text. **Na světlém pozadí tmavé #240A49, na tmavém pozadí růžové #DC004E.** Delší jazyk se zmenší jen písmem (max. šířka), výška a poloha zůstávají.
+- HP 390 × 200: CTA Inter Tight 800, 14 px, výška 36, vnitřní okraj 26 px, x 16, y 148. Ilustrace začíná s jasnou mezerou za tlačítkem (i v nejdelším jazyce), nikdy natěsno.
 
 ## Firmy.cz a Google Firmy – ke každé kampani VŽDY (Tereza, 2. 12. 2026)
 
@@ -83,6 +96,13 @@ Ke každé kampani (bannery na HP) rovnou udělat i tyhle dva formáty, bez ptan
 - Hlavní sdělení (logo, nadpis, sleva, produkty, tlačítko) jen v bezpečné zóně 160 × 800 nahoře u vnitřní hrany, tj. u obsahu stránky: levý banner (1) x 170–330, pravý banner (2) x 0–160. Zbytek je jen pozadí a dekorace, která se smí oříznout (Tereza, 2. 12. 2026: na obrazovce 1910 px je vidět jen ~177 px u obsahu, širší obsah se usekl).
 - Max. 150 kB na kus. Rozložení = layout 160 × 800 posunutý do vnitřního sloupce.
 - Kontakt na Heurece: Jarda (Jaroslav Píbil, Senior Key Account Manager), stahuje si bannery a zadává je do Jiry.
+
+## Bannery k soutěžím Heureky (ShopRoku) – Tereza, 5. 12. 2026
+
+- Když banner Heureky předěláváme do našeho vizuálu, **vždy zůstává logo Heureky a jejich hvězda**: logo soutěže (ShopRoku 2026), „Pořadatel: heureka! group“ (SK „Usporiadateľ:“, logo pod sebou: modré „heureka!“, oranžové „group“) a velká hvězda z jejich key visualu jemně v pozadí (tvar z loga ShopRoku, neupravovat).
+- Naše je jen zbytek: texty, CTA, barvy, mřížka HP. Hvězda nesmí ležet pod textem (v textové zóně ji zprůhlednit).
+- **CTA je tu výjimka ze zamčené mřížky: patří pod logo Heureky** jako v jejich banneru. Počítač: pravý sloupec na střed (x 1110) „logo ShopRoku → Pořadatel → tlačítko“ (tlačítko y 313–369), stupně vítězů uprostřed. Mobil: tlačítko na střed pod pořadatelem (y 486–542), stupně dole nad tečkami posuvníku.
+- Podklady: oficiální balíček bannerů ShopRoku 2026 (pro média), vektorové logo „heureka! group“ z webu heureka.group.
 
 ## Basecamp
 
