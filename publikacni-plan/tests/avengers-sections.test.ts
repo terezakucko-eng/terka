@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { computeKanaly, parseAll, type Grid, type KanalRow } from '../src/avengers/model'
+import { fShort } from '../src/avengers/format'
 import { kanalSection, kanalSections, overviewName } from '../src/avengers/sections'
 import sample from './fixtures/avengers-sample.json'
 
@@ -52,5 +53,16 @@ describe('channels in the sections of the daily overview', () => {
     const cz = kanalSections(kanaly, 'CZ')
     expect(cz.sections.every((s) => s.rows.every((r) => r.trh === 'CZ'))).toBe(true)
     expect(kanalSections(kanaly, 'XX')).toEqual({ sections: [], total: null })
+  })
+})
+
+describe('short money for the phone', () => {
+  it('writes millions with one decimal and thousands whole', () => {
+    expect(fShort(19829818)).toBe('19,8\u00a0mil.')
+    expect(fShort(737038)).toBe('737\u00a0tis.')
+    expect(fShort(999600)).toBe('1,0\u00a0mil.')
+    expect(fShort(-1353247)).toBe('−1,4\u00a0mil.')
+    expect(fShort(0)).toBe('0')
+    expect(fShort(null)).toBe('–')
   })
 })

@@ -1,34 +1,38 @@
 import { ChevronDown } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import { cx, inputClass, Segmented } from '../components/ui'
-import { fKc, fP, fS, spendTone, TONE_BG, tone } from './format'
+import { fKc, fP, fS, fShort, spendTone, TONE_BG, tone } from './format'
 import { type KanalRow, MARKETS } from './model'
 import { kanalSections } from './sections'
 
 // One table of the channels of a market, in the sections of the daily market overview. Three views of the same
-// rows: revenue against plan, why (visits, conversion, order value) and costs with marketing profit.
+// rows: runrate against target, why (visits, conversion, order value) and costs with marketing profit. Target and
+// runrate are the words of the Avengers sheet: the plan of the month and the estimate of where the month ends.
 
 type View = 'trzba' | 'priciny' | 'naklady'
 
 const VIEWS: [View, string][] = [['trzba', 'Tržba'], ['priciny', 'Příčiny'], ['naklady', 'Náklady a profit']]
 
-// Columns marked wide are left out on a phone, so the gap and the fulfilment fit next to the channel.
+// Columns marked wide are left out on a phone, so target, runrate and the percentage fit next to the channel.
 const WIDE = 'hidden sm:table-cell'
 const HEAD: Record<View, [string, string?][]> = {
-  trzba: [['Plán tržby', WIDE], ['Odhad tržby', WIDE], ['Rozdíl'], ['', WIDE], ['Plnění'], ['Hlavní příčina', 'text-left']],
-  priciny: [['Plnění'], ['Návštěvy'], ['Konverze'], ['Hodnota objednávky'], ['Hlavní příčina', 'text-left']],
-  naklady: [['Plán spendu'], ['Odhad spendu'], ['Čerpání'], ['Plán MP1'], ['Odhad MP1'], ['Rozdíl MP1'], ['PNO plán'], ['PNO odhad']],
+  trzba: [['Target'], ['Runrate'], ['% targetu'], ['Rozdíl', WIDE], ['', WIDE], ['Hlavní příčina', `text-left ${WIDE}`]],
+  priciny: [['% targetu'], ['Návštěvy'], ['Konverze'], ['Hodnota objednávky'], ['Hlavní příčina', 'text-left']],
+  naklady: [['Target spendu'], ['Runrate spendu'], ['Čerpání'], ['Target MP1'], ['Runrate MP1'], ['Rozdíl MP1'], ['PNO target'], ['PNO runrate']],
 }
 
 const NOTE: Record<View, ReactNode> = {
-  trzba: <>Odhad tržby na konci měsíce proti plánu.<span className="hidden sm:inline"> Proužek ukazuje rozdíl: doleva chybí, doprava je navíc.</span></>,
-  priciny: 'Návštěvy, konverze a hodnota objednávky v procentech plánu. Návštěvy a objednávky po kanálech jsou odhad z Google Analytics.',
-  naklady: 'Celý měsíc (odhad) proti plánu. MP1 je marketing profit 1, PNO je spend děleno tržbou. Čerpání: zelená 90 až 110 % plánu.',
+  trzba: <>Tržba za celý měsíc: target a runrate (odhad, kam měsíc dojde), % targetu je runrate děleno targetem.<span className="hidden sm:inline"> Proužek ukazuje rozdíl: doleva chybí, doprava je navíc.</span></>,
+  priciny: 'Návštěvy, konverze a hodnota objednávky v procentech targetu. Návštěvy a objednávky po kanálech jsou odhad z Google Analytics.',
+  naklady: 'Celý měsíc, runrate proti targetu. MP1 je marketing profit 1, PNO je spend děleno tržbou. Čerpání: zelená 90 až 110 % targetu.',
 }
 
 function Cell({ children, left, bg, className }: { children?: ReactNode; left?: boolean; bg?: string; className?: string }) {
   return <td className={cx('border-t border-line px-1.5 py-1.5 whitespace-nowrap sm:px-2.5', left ? 'text-left' : 'text-right', bg && TONE_BG[bg], className)}>{children}</td>
 }
+
+/** Whole crowns; on a phone in short form, so the column stays narrow. */
+const Money = ({ v }: { v: number }) => <><span className="sm:hidden">{fShort(v)}</span><span className="hidden sm:inline">{fKc(v)}</span></>
 
 /** The gap to plan as a bar from the middle: left is missing, right is above plan. */
 function Bar({ value, max }: { value: number; max: number }) {
@@ -47,9 +51,10 @@ function values(r: KanalRow, view: View, max: number, bars: boolean): ReactNode 
   if (view === 'trzba') {
     return (
       <>
-        <Cell className={WIDE}>{fKc(r.plan)}</Cell><Cell className={WIDE}>{fKc(r.rr)}</Cell><Cell>{fS(r.rozdil)}</Cell>
+        <Cell><Money v={r.plan} /></Cell><Cell><Money v={r.rr} /></Cell><Cell bg={tone(r.plneni)}>{fP(r.plneni, 0)}</Cell>
+        <Cell className={WIDE}>{fS(r.rozdil)}</Cell>
         <Cell className={cx('px-1', WIDE)}>{bars && <Bar value={r.rozdil} max={max} />}</Cell>
-        <Cell bg={tone(r.plneni)}>{fP(r.plneni, 0)}</Cell><Cell left>{r.pricina || '–'}</Cell>
+        <Cell left className={WIDE}>{r.pricina || '–'}</Cell>
       </>
     )
   }
@@ -95,7 +100,7 @@ export function Channels({ kanaly }: { kanaly: KanalRow[] }) {
       <p className="max-w-[76ch] text-sm text-muted">{NOTE[view]}</p>
       {sections.length === 0 ? <p className="text-sm text-muted">Pro tento trh nejsou kanálová data.</p> : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-max text-[13px] tabular-nums">
+          <table className="w-full text-[13px] tabular-nums sm:min-w-max">
             <thead className="text-xs text-muted">
               <tr>
                 <th scope="col" className={cx('px-2.5 py-2 text-left font-semibold', first)}>Kanál</th>
@@ -108,16 +113,16 @@ export function Channels({ kanaly }: { kanaly: KanalRow[] }) {
                 <tbody key={s.name}>
                   <tr className="bg-raised font-semibold">
                     <th scope="rowgroup" className={cx('border-t border-line-strong px-1 py-1.5 text-left', first, 'bg-raised')}>
-                      <button type="button" onClick={() => flip(s.name)} aria-expanded={open} className="flex items-center gap-1 rounded px-1.5 text-ink hover:text-accent">
-                        <ChevronDown className={cx('size-4 transition', !open && '-rotate-90')} aria-hidden />
-                        {s.name} <span className="font-normal text-muted">({s.rows.length})</span>
+                      <button type="button" onClick={() => flip(s.name)} aria-expanded={open} className="flex items-start gap-1 rounded px-1.5 text-left text-ink hover:text-accent">
+                        <ChevronDown className={cx('mt-0.5 size-4 shrink-0 transition', !open && '-rotate-90')} aria-hidden />
+                        <span>{s.name} <span className="font-normal text-muted">({s.rows.length})</span></span>
                       </button>
                     </th>
                     {values(s.sum, view, max, false)}
                   </tr>
                   {open && s.rows.map((r) => (
                     <tr key={r.kanal}>
-                      <th scope="row" className={cx('max-w-32 border-t border-line py-1.5 pr-1.5 pl-5 text-left font-normal text-ink sm:max-w-none sm:pl-8 sm:whitespace-nowrap', first)}>{r.kanal}</th>
+                      <th scope="row" className={cx('min-w-28 border-t border-line py-1.5 pr-1.5 pl-5 text-left font-normal text-ink sm:max-w-none sm:pl-8 sm:whitespace-nowrap', first)}>{r.kanal}</th>
                       {values(r, view, max, true)}
                     </tr>
                   ))}

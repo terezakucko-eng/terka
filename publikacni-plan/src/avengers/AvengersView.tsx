@@ -179,7 +179,7 @@ export function Report({ sheets, at }: { sheets: Sheets; at: Date }) {
                 K <b>{dmy(stav.datum)}</b> je tržba od 1. dne na <b>{fP(total.plneni_mtd, 0)}</b> plánu (<b>{fS(total.rozdil_mtd)}</b>).
                 {total.pricina && efKey && <> Nejvíc ji táhne dolů <b>{causeWords}</b> (<b>{fS(total[efKey] as number)}</b>).</>}
                 {worstT && <> Nejvíc plánu chybí na trhu <b>{worstT.trh}</b> (<b>{fS(worstT.rozdil_mtd)}</b> od 1. dne)</>}
-                {worstK && <> a v kanálu <b>{worstK.kanal}</b> (<b>{fS(worstK.rozdil)}</b> v odhadu celého měsíce)</>}
+                {worstK && <> a v kanálu <b>{worstK.kanal}</b> (<b>{fS(worstK.rozdil)}</b> v runrate celého měsíce)</>}
                 {(worstT || worstK) && '.'}
               </>}
           </p>
@@ -195,18 +195,18 @@ export function Report({ sheets, at }: { sheets: Sheets; at: Date }) {
         </nav>
       </div>
 
-      <Section id="mesic" title="Měsíc v číslech" note="Zelená znamená splněno, oranžová 90 až 100 % plánu, červená pod 90 %. U spendu je zelená čerpání 90 až 110 % plánu.">
+      <Section id="mesic" title="Měsíc v číslech" note="Runrate je odhad, kam měsíc dojde. Zelená znamená splněno, oranžová 90 až 100 % targetu, červená pod 90 %. U spendu je zelená čerpání 90 až 110 % targetu.">
         {total && (
           <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
-            <Kpi label="Tržba, celý měsíc (odhad)" value={fMil(total.rr_trzba)} sub={[`plán ${fMil(total.rr_trzba_t)}`, fP(total.rr_plneni, 0)]} tone={tone(total.rr_plneni)} />
-            <Kpi label="Tržba od 1. dne" value={fMil(total.rev)} sub={[`plán ${fMil(total.rev_t)}`, fP(total.plneni_mtd, 0)]} tone={tone(total.plneni_mtd)} />
-            <Kpi label="Návštěvy od 1. dne" value={fN(total.vis)} sub={[`plán ${fN(total.vis_t)}`, fP(total.vis_pct, 0)]} tone={tone(total.vis_pct)} />
-            <Kpi label="Konverzní poměr od 1. dne" value={fP(total.cr, 2)} sub={[`plán ${fP(total.cr_t, 2)}`, fP(total.cr_pct, 0)]} tone={tone(total.cr_pct)} />
-            <Kpi label="Objednávky od 1. dne" value={fN(total.ord)} sub={[`plán ${fN(total.ord_t)}`, fP(total.ord_pct, 0)]} tone={tone(total.ord_pct)} />
-            <Kpi label="Hodnota objednávky od 1. dne" value={fKc(total.aov)} sub={[`plán ${fKc(total.aov_t)}`, fP(total.aov_pct, 0)]} tone={tone(total.aov_pct)} />
-            <Kpi label="PPC spend, celý měsíc (odhad)" value={fMil(total.ppc_rr)} sub={[`plán ${fMil(total.ppc_target)}`, `čerpání ${fP(total.ppc_cerp, 0)}`]}
+            <Kpi label="Tržba, runrate celého měsíce" value={fMil(total.rr_trzba)} sub={[`target ${fMil(total.rr_trzba_t)}`, fP(total.rr_plneni, 0)]} tone={tone(total.rr_plneni)} />
+            <Kpi label="Tržba od 1. dne" value={fMil(total.rev)} sub={[`target ${fMil(total.rev_t)}`, fP(total.plneni_mtd, 0)]} tone={tone(total.plneni_mtd)} />
+            <Kpi label="Návštěvy od 1. dne" value={fN(total.vis)} sub={[`target ${fN(total.vis_t)}`, fP(total.vis_pct, 0)]} tone={tone(total.vis_pct)} />
+            <Kpi label="Konverzní poměr od 1. dne" value={fP(total.cr, 2)} sub={[`target ${fP(total.cr_t, 2)}`, fP(total.cr_pct, 0)]} tone={tone(total.cr_pct)} />
+            <Kpi label="Objednávky od 1. dne" value={fN(total.ord)} sub={[`target ${fN(total.ord_t)}`, fP(total.ord_pct, 0)]} tone={tone(total.ord_pct)} />
+            <Kpi label="Hodnota objednávky od 1. dne" value={fKc(total.aov)} sub={[`target ${fKc(total.aov_t)}`, fP(total.aov_pct, 0)]} tone={tone(total.aov_pct)} />
+            <Kpi label="PPC spend, runrate celého měsíce" value={fMil(total.ppc_rr)} sub={[`target ${fMil(total.ppc_target)}`, `čerpání ${fP(total.ppc_cerp, 0)}`]}
               tone={({ ok: 'ok', over: 'warn', under: '', '': '' } as Record<string, 'ok' | 'warn' | ''>)[spendTone(total.ppc_cerp)]} />
-            <Kpi label="Marketing profit 1, celý měsíc (odhad)" value={fMil(total.mp1_rr)} sub={[`plán ${fMil(total.mp1_target)}`, fP(total.mp1_plneni, 0)]} tone={tone(total.mp1_plneni)} />
+            <Kpi label="Marketing profit 1, runrate celého měsíce" value={fMil(total.mp1_rr)} sub={[`target ${fMil(total.mp1_target)}`, fP(total.mp1_plneni, 0)]} tone={tone(total.mp1_plneni)} />
           </div>
         )}
         {sheets.scenare.length > 0 && (
@@ -229,7 +229,7 @@ export function Report({ sheets, at }: { sheets: Sheets; at: Date }) {
           <summary className="cursor-pointer text-ink">Podrobná čísla v procentech (pro ty, kdo chtějí víc)</summary>
           <div className="space-y-2 pt-2">
             <p>Procenta jsou skutečnost děleno plánem za stejné dny. Hlavní příčina je ta, která ubírá nejvíc tržby. Na začátku měsíce stojí čísla od 1. dne na málo dnech a hodně kolísají, proto je vedle nich odhad celého měsíce z modelu tabulky.</p>
-            <Table head={[{ label: 'Trh', left: true }, { label: 'Tržba od 1. dne' }, { label: 'Tržba, odhad měsíce' }, { label: 'Návštěvy' }, { label: 'Konverze' }, { label: 'Hodnota objednávky' }, { label: 'Objednávky' }, { label: 'Hrubá marže' }, { label: 'Rozdíl tržby' }, { label: 'Hlavní příčina', left: true }]}>
+            <Table head={[{ label: 'Trh', left: true }, { label: 'Tržba od 1. dne' }, { label: 'Tržba, runrate' }, { label: 'Návštěvy' }, { label: 'Konverze' }, { label: 'Hodnota objednávky' }, { label: 'Objednávky' }, { label: 'Hrubá marže' }, { label: 'Rozdíl tržby' }, { label: 'Hlavní příčina', left: true }]}>
               {[...trhy.filter((t) => t.trh !== 'TOTAL').sort((a, b) => (a.rozdil_mtd ?? 0) - (b.rozdil_mtd ?? 0)), ...(total ? [total] : [])].map((t) => (
                 <tr key={t.trh} className={t.trh === 'TOTAL' ? 'font-semibold [&>td]:border-t-2 [&>td]:border-line-strong' : ''}>
                   <Td left>{t.trh}</Td>{pctCell(t.plneni_mtd)}{pctCell(t.rr_plneni)}{pctCell(t.vis_pct)}{pctCell(t.cr_pct)}{pctCell(t.aov_pct)}{pctCell(t.ord_pct)}{pctCell(t.gm_pct)}
@@ -245,13 +245,13 @@ export function Report({ sheets, at }: { sheets: Sheets; at: Date }) {
         <Channels kanaly={kanaly} />
       </Section>
 
-      <Section id="trhy" title="Náklady a marketing profit po trzích" note="Celý měsíc (odhad) proti plánu. Čerpání spendu: zelená 90 až 110 % plánu, oranžová přečerpáno nad 110 %, šedá nedočerpáno pod 90 %.">
-        <Table head={[{ label: 'Trh', left: true }, { label: 'PPC spend, odhad' }, { label: 'PPC spend, plán' }, { label: 'Čerpání' }, { label: 'Ostatní performance, odhad' }, { label: 'Ostatní performance, plán' }, { label: 'Čerpání' }, { label: 'Marketing profit 1, odhad' }, { label: 'Marketing profit 1, plán' }, { label: 'Rozdíl' }]}>
+      <Section id="trhy" title="Náklady a marketing profit po trzích" note="Runrate celého měsíce proti targetu. Čerpání spendu: zelená 90 až 110 % targetu, oranžová přečerpáno nad 110 %, šedá nedočerpáno pod 90 %.">
+        <Table head={[{ label: 'Trh', left: true }, { label: 'PPC spend, target' }, { label: 'PPC spend, runrate' }, { label: 'Čerpání' }, { label: 'Ostatní performance, target' }, { label: 'Ostatní performance, runrate' }, { label: 'Čerpání' }, { label: 'Marketing profit 1, target' }, { label: 'Marketing profit 1, runrate' }, { label: '% targetu' }, { label: 'Rozdíl' }]}>
           {trhy.map((t) => (
             <tr key={t.trh} className={t.trh === 'TOTAL' ? 'font-semibold [&>td]:border-t-2 [&>td]:border-line-strong' : ''}>
-              <Td left>{t.trh}</Td><Td>{fKc(t.ppc_rr)}</Td><Td>{fKc(t.ppc_target)}</Td><Td bg={spendTone(t.ppc_cerp)}>{fP(t.ppc_cerp, 0)}</Td>
-              <Td>{fKc(t.ost_rr)}</Td><Td>{fKc(t.ost_target)}</Td><Td bg={spendTone(t.ost_cerp)}>{fP(t.ost_cerp, 0)}</Td>
-              <Td>{fKc(t.mp1_rr)}</Td><Td>{fKc(t.mp1_target)}</Td><Td>{fS(t.mp1_rozdil)}</Td>
+              <Td left>{t.trh}</Td><Td>{fKc(t.ppc_target)}</Td><Td>{fKc(t.ppc_rr)}</Td><Td bg={spendTone(t.ppc_cerp)}>{fP(t.ppc_cerp, 0)}</Td>
+              <Td>{fKc(t.ost_target)}</Td><Td>{fKc(t.ost_rr)}</Td><Td bg={spendTone(t.ost_cerp)}>{fP(t.ost_cerp, 0)}</Td>
+              <Td>{fKc(t.mp1_target)}</Td><Td>{fKc(t.mp1_rr)}</Td>{pctCell(t.mp1_plneni)}<Td>{fS(t.mp1_rozdil)}</Td>
             </tr>
           ))}
         </Table>
@@ -274,7 +274,7 @@ export function Report({ sheets, at }: { sheets: Sheets; at: Date }) {
         <DailyChart rows={sheets.krivky} metric={metrika} market={trhD} today={stav.den ?? 0} />
       </Section>
 
-      <Section id="historie" title="Plnění tržby po měsících" note="Tržba v procentech plánu, po trzích. Poslední řádek je odhad aktuálního měsíce.">
+      <Section id="historie" title="Plnění tržby po měsících" note="Tržba v procentech targetu, po trzích. Poslední řádek je runrate aktuálního měsíce.">
         <Heat sheets={sheets} trhy={trhy} />
       </Section>
 
@@ -324,7 +324,7 @@ function Heat({ sheets, trhy }: { sheets: Sheets; trhy: TrhRow[] }) {
             </tr>
           ))}
           <tr className="italic">
-            <th scope="row" className="px-2 py-1 text-left font-semibold whitespace-nowrap text-muted">aktuální měsíc (odhad)</th>
+            <th scope="row" className="px-2 py-1 text-left font-semibold whitespace-nowrap text-muted">aktuální měsíc (runrate)</th>
             {cols.map((c) => <Fragment key={c}>{cell(trhy.find((x) => x.trh === c)?.rr_plneni ?? null)}</Fragment>)}
           </tr>
         </tbody>
