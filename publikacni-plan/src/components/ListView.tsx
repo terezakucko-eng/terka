@@ -4,6 +4,7 @@ import { formatRange, iso, monthOf, monthTitle, type ISODate } from '../lib/date
 import { costTotals, type Finance, formatMoney, formatPercent, kpis } from '../lib/finance'
 import { domainSummary, storeSummary } from '../lib/format'
 import { type Akce, isWebLink, type Links, LINK_LABELS, type Publikace, statusOf } from '../lib/model'
+import { EditPencil } from './ItemDetail'
 import { cx, StatusPill, Tag } from './ui'
 
 export type Row =
@@ -22,6 +23,8 @@ interface Props {
   /** Plan items waiting for their evaluation. */
   pending?: Set<string>
   onOpen: (kind: Row['kind'], id: string) => void
+  /** The pencil at the end of a row: straight to the form. */
+  onEdit?: (kind: Row['kind'], id: string) => void
 }
 
 /** 'Náklady 200 000 Kč (Brand 120 000 Kč, Performance 80 000 Kč; z toho vedlejší 15 000 Kč) · Tržby 1 250 000 Kč · PNO 16,0 %' */
@@ -69,7 +72,7 @@ function LinkIcons({ links }: { links: Links }) {
   )
 }
 
-export function ListView({ year, today, rows, akceById, allDomains, allStores, finance, pending, onOpen }: Props) {
+export function ListView({ year, today, rows, akceById, allDomains, allStores, finance, pending, onOpen, onEdit }: Props) {
   const months = groupByMonth(rows, year)
   if (months.length === 0) {
     return <p className="rounded-2xl bg-surface px-4 py-14 text-center text-sm text-muted ring-1 ring-line">Pro rok {year} tu nic není. Zkus jiný rok nebo zruš filtry.</p>
@@ -122,6 +125,7 @@ export function ListView({ year, today, rows, akceById, allDomains, allStores, f
                       {isAkce && pending?.has(r.item.id) && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-accent">K vyhodnocení</span>}
                       {evaluated && <span className="rounded-full bg-ok/15 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-ok">Vyhodnoceno</span>}
                       {skipped && <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-muted">Bez vyhodnocení</span>}
+                      {onEdit && <EditPencil name={r.item.name} onClick={() => onEdit(r.kind, r.item.id)} className="-my-1 rounded-lg p-1.5 text-muted hover:bg-surface hover:text-accent max-md:ml-auto" />}
                     </span>
                   </div>
                 </li>

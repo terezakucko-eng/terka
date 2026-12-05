@@ -5,6 +5,14 @@ rs-publikacni-plan.netlify.app.
 
 - **Kalendář**: měsíc s publikacemi a akcemi z ročního plánu. Klik na den přidá publikaci,
   publikace jde přetáhnout na jiný den (a hned vrátit tlačítkem „Vrátit“).
+- **Přehled akce a publikace**: klik na akci nebo publikaci (v Kalendáři, v „Co jde ven“, v Roce
+  i v Seznamu) otevře přehled jen ke čtení: stav, termín, typ nebo kanály, domény po značkách,
+  prodejny, dárek / benefit, informace nebo popis, odkazy (Basecamp, soupis produktů, rodný list,
+  grafika, SMS) a u akce její publikace. Odkazy i adresy v textu se otevírají v novém panelu,
+  klikací je jen to, co začíná `http://` nebo `https://`. Do úpravy vede tužka: v přehledu
+  (nahoře a tlačítko „Upravit“), na konci řádku v Seznamu a na počítači i na akci či publikaci
+  v Kalendáři, když na ni najedeš myší. Odkaz s `open=` (sdílený nebo z exportu) otevře přehled.
+  Přehled je v `src/components/ItemDetail.tsx`, domény a odkazy v `src/lib/itemDetail.ts`.
 - **Rok**: roční timeline. Roční plán po typech akcí, značkách nebo doménách, publikace po kanálech.
 - **Vrstvy** (v Kalendáři a v Roce): tlačítkem „Vrstvy“ se k plánu a významným dnům dají přidat
   státní svátky v CZ, SK, HU, RO, SI, HR a BG (počítané v `src/lib/publicHolidays.ts`, bez přesunů

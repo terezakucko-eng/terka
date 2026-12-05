@@ -5,6 +5,7 @@ import { Dashboard } from './components/Dashboard'
 import { AvengersView } from './avengers/AvengersView'
 import { MarketingView } from './marketing/MarketingView'
 import { EvaluationAlert } from './components/EvaluationAlert'
+import { ItemDetail } from './components/ItemDetail'
 import { AkceModal, type AkceDraft } from './components/AkceModal'
 import { LayerNote, LayersControl } from './components/Layers'
 import { groupByMonth, ListView, type Row } from './components/ListView'
@@ -42,6 +43,8 @@ export default function App() {
 type Dialog =
   | { kind: 'p'; draft: PublikaceDraft; key: number; templateId?: string | null }
   | { kind: 'a'; draft: AkceDraft; key: number }
+  /** Reading an item before changing it; the item itself is looked up live, so a save shows at once. */
+  | { kind: 'view'; target: 'akce' | 'publikace'; id: string; key: number }
 
 const GROUPS: Record<'akce' | 'publikace', [string, string][]> = {
   akce: [['typ', 'Typ'], ['znacka', 'Značka'], ['domena', 'Doména'], ['prodejna', 'Prodejna']],
@@ -139,7 +142,14 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
     setDialog({ kind: 'a', draft: { ...a }, key: ++dialogKey })
     update({ open: `a:${id}` })
   }
-  const open = (kind: 'akce' | 'publikace', id: string) => (kind === 'akce' ? openAkce(id) : openPublikace(id))
+  const edit = (kind: 'akce' | 'publikace', id: string) => (kind === 'akce' ? openAkce(id) : openPublikace(id))
+  const findPublikace = (id: string) => allPubs.find((x) => x.id === id) ?? agendaPubs.find((x) => x.id === id)
+  /** A click in the plan shows what the item is about; the pencil there (or on the calendar) leads to the form. */
+  const open = (kind: 'akce' | 'publikace', id: string) => {
+    if (kind === 'akce' ? !akceById.has(id) : !findPublikace(id)) return toast(kind === 'akce' ? 'Akce nebyla nalezena.' : 'Publikace nebyla nalezena (možná je v jiném roce).', 'error')
+    setDialog({ kind: 'view', target: kind, id, key: ++dialogKey })
+    update({ open: `${kind === 'akce' ? 'a' : 'p'}:${id}` })
+  }
   const closeDialog = () => {
     setDialog(null)
     update({ open: null })
@@ -152,8 +162,8 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
     if (!target || loading) return
     deepLink.current = null
     const [kind, id] = [target.slice(0, 1), target.slice(2)]
-    if (kind === 'p') openPublikace(id)
-    else if (kind === 'a') openAkce(id)
+    if (kind === 'p') open('publikace', id)
+    else if (kind === 'a') open('akce', id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading])
 
@@ -393,8 +403,9 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                     allDomains={lists.domains}
                     allStores={lists.stores}
                     colorBy={state.colors}
-                    onOpenPublikace={openPublikace}
-                    onOpenAkce={openAkce}
+                    onOpenPublikace={(id) => open('publikace', id)}
+                    onOpenAkce={(id) => open('akce', id)}
+                    onEdit={edit}
                     onNew={(d) => newPublikace(d)}
                     onMove={move}
                     onLegend={legendClick}
@@ -431,13 +442,30 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                 />
               )}
               {view === 'seznam' && (
-                <ListView year={year} today={today} rows={listRows(mode, fa, fp)} akceById={akceById} allDomains={lists.domains} allStores={lists.stores} finance={money ? shownFinance : undefined} pending={pendingIds} onOpen={open} />
+                <ListView year={year} today={today} rows={listRows(mode, fa, fp)} akceById={akceById} allDomains={lists.domains} allStores={lists.stores} finance={money ? shownFinance : undefined} pending={pendingIds} onOpen={open} onEdit={edit} />
               )}
             </>
           )}
         </main>
       </div>
 
+      {dialog?.kind === 'view' && (() => {
+        const item = dialog.target === 'akce' ? akceById.get(dialog.id) : findPublikace(dialog.id)
+        if (!item) return null
+        return (
+          <ItemDetail
+            key={dialog.key}
+            target={dialog.target === 'akce' ? { kind: 'akce', item: item as Akce } : { kind: 'publikace', item: item as Publikace }}
+            lists={lists}
+            today={today}
+            akceById={akceById}
+            publikace={allPubs}
+            onEdit={() => edit(dialog.target, dialog.id)}
+            onOpen={open}
+            onClose={closeDialog}
+          />
+        )
+      })()}
       {dialog?.kind === 'p' && (
         <PublikaceModal
           key={dialog.key}
