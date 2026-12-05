@@ -37,10 +37,10 @@ const liveHistory: HistoryReader = (sheet, range) => marketingApi(HISTORY_SHEETS
 
 const saveFile = async (filename: string, content: string) => { download(filename, content) }
 
-export function MarketingView({ person }: { person: Person }) {
+export function MarketingView({ person, only, onCompetitors }: { person: Person; only?: 'konkurence'; onCompetitors?: () => void }) {
   const api = useMemo(() => (isDemo ? new MemorySheets(exampleSeed()) : marketingApi(SPREADSHEET_ID, sheetsToken)), [])
   const history = useMemo(() => (isDemo ? demoHistoryReader() : liveHistory), [])
-  const app = <div className="mp"><App api={api} who={person.name} demo={isDemo} saveFile={saveFile} history={history} /></div>
+  const app = <div className="mp"><App api={api} who={person.name} demo={isDemo} saveFile={saveFile} history={history} only={only} onCompetitors={onCompetitors} /></div>
   if (isDemo) return app
   return <SheetsGate email={person.email} what="Marketingový plán čte a zapisuje do Google Tabulky „Marketingový plán – data“.">{app}</SheetsGate>
 }

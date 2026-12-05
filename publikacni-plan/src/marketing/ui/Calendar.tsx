@@ -7,6 +7,7 @@ import { layoutLanes } from '../lib/layout'
 import { brandColor, brandsOf, channelGroups, groupColor, groupOf, STATUS, type Activity, type CompetitorAction, type Lists } from '../lib/model'
 import { Toggle, tint, vivid } from './common'
 import { type Ctx } from './ctx'
+import { EditButton } from './Detail'
 
 const MAX_LANES = 4
 
@@ -181,9 +182,12 @@ function WeekView({ ctx, date, rivals, special, colorBy }: { ctx: Ctx; date: ISO
           <div key={d} className={`col${d === ctx.today ? ' today' : ''}`}>
             <h3><span>{WEEKDAYS_LONG[i]} {Number(d.slice(8))}. {Number(d.slice(5, 7))}.</span>{!ctx.readOnly && <button type="button" className="icon-btn" aria-label={`Nová aktivita ${d}`} onClick={() => ctx.newActivity({ from: d, to: d })}>+</button>}</h3>
             {here.length === 0 && <span className="faint">Nic</span>}
-            {here.map((b, k) => (
-              <BarButton key={`${b.kind}-${k}-${b.label}`} bar={b} lists={ctx.data.lists} colorBy={colorBy} cutStart={false} cutEnd={false} gridColumn="auto" gridRow={0} onOpen={() => openBar(ctx, b)} />
-            ))}
+            {here.map((b, k) => {
+              const bar = <BarButton key={`${b.kind}-${k}-${b.label}`} bar={b} lists={ctx.data.lists} colorBy={colorBy} cutStart={false} cutEnd={false} gridColumn="auto" gridRow={0} onOpen={() => openBar(ctx, b)} />
+              if (b.kind !== 'activity' || ctx.readOnly) return bar
+              // A tap on the row opens the summary; the pencil goes straight to the form.
+              return <div className="bar-row" key={`${b.kind}-${k}-${b.label}`}>{bar}<EditButton name={b.activity.name} onClick={() => ctx.editActivity(b.activity.id)} /></div>
+            })}
           </div>
         )
       })}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { EMPTY_FILTERS, type Filters } from './filters'
 import { DEFAULT_LAYERS, type Layers, LAYERS_PARAM, layersFor, parseLayers, serializeLayers } from './layers'
 
-export type View = 'kalendar' | 'rok' | 'seznam' | 'dashboard' | 'report' | 'avengers' | 'marketing' | 'nastaveni'
+export type View = 'kalendar' | 'rok' | 'seznam' | 'dashboard' | 'report' | 'avengers' | 'marketing' | 'konkurence' | 'nastaveni'
 export type Mode = 'akce' | 'publikace' | 'vse'
 export type ColorBy = 'kanal' | 'akce' | 'znacka'
 
@@ -25,7 +25,7 @@ export interface ViewState {
   layers: Layers
 }
 
-const VIEWS: View[] = ['kalendar', 'rok', 'seznam', 'dashboard', 'report', 'avengers', 'marketing', 'nastaveni']
+const VIEWS: View[] = ['kalendar', 'rok', 'seznam', 'dashboard', 'report', 'avengers', 'marketing', 'konkurence', 'nastaveni']
 const list = (v: string | null) => (v ? v.split(',').filter(Boolean) : [])
 const day = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')
 
