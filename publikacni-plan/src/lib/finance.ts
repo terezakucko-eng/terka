@@ -143,8 +143,8 @@ export function kpis(f: Finance): Kpis {
   }
 }
 
-/** Year-on-year change as a share (0.1 = +10 %); null when there is nothing to compare with. */
-export const change = (now: number | null, before: number | null): number | null => (now !== null && before ? now / before - 1 : null)
+/** Year-on-year change as a share (0.1 = +10 %); null when there is nothing to compare with (no base, or a base that is not above zero). */
+export const change = (now: number | null, before: number | null): number | null => (now !== null && before !== null && before > 0 ? now / before - 1 : null)
 
 const NBSP = '\u00a0'
 const group = (n: number, digits = 0): string => n.toLocaleString('cs-CZ', { minimumFractionDigits: digits, maximumFractionDigits: digits })

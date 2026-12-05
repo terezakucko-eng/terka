@@ -104,6 +104,8 @@ describe('kpis', () => {
     expect(formatChange(change(120, 100))).toBe('+20 %')
     expect(formatChange(change(80, 100))).toBe('-20 %')
     expect(change(100, 0)).toBeNull()
+    // A channel with more returns than sales last year: a percentage against a negative base says nothing.
+    expect(change(5000, -900)).toBeNull()
   })
 })
 
