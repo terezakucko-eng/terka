@@ -10,6 +10,7 @@ import { type Akce, brandsOf, type Publikace, SIGNIFICANT_DAY, STATUS, statusOf 
 import { holidayShortLabel, holidayWhere, type PublicHoliday } from '../lib/publicHolidays'
 import { type ColorBy } from '../lib/urlState'
 import { barClass, barStyle, BarText, barTitle, dayTitle, HOLIDAY_TAG, LayerDetail, type LayerDetailData, LayerLegend } from './Layers'
+import { EditPencil } from './ItemDetail'
 import { cx } from './ui'
 
 interface Props {
@@ -23,6 +24,8 @@ interface Props {
   colorBy: ColorBy
   onOpenPublikace: (id: string) => void
   onOpenAkce: (id: string) => void
+  /** The pencil on a campaign or publication: straight to the form, past the overview a click opens. */
+  onEdit?: (kind: 'akce' | 'publikace', id: string) => void
   onNew: (date: ISODate) => void
   onMove: (p: Publikace, dateFrom: ISODate, dateTo: ISODate) => void
   onLegend?: (key: string) => void
@@ -33,6 +36,10 @@ interface Props {
   overlay?: CalendarOverlay
   onOpenMarketing?: () => void
 }
+
+/** The pencil at the end of a chip: shows on hover or keyboard focus; on touch screens the overview a tap opens has it. */
+const CHIP_PENCIL =
+  'absolute inset-y-0 right-0 flex w-6 items-center justify-center rounded-md bg-surface text-muted opacity-0 shadow-sm ring-1 ring-line transition-opacity group-hover/chip:opacity-100 hover:text-accent focus-visible:opacity-100 pointer-coarse:hidden [&>svg]:size-3.5'
 
 /** Lanes a week shows for the marketing plan and for the competition before the rest folds into "+N". */
 const MAX_MARKETING = 3
@@ -55,7 +62,7 @@ function tracks(markers: number, bands: number, pubs: number, extra = 0, more = 
   return ['30px', ...Array(markers).fill('18px'), ...Array(bands).fill('22px'), ...Array(pubs).fill('24px'), ...Array(extra).fill('20px'), ...Array(more).fill('16px'), 'minmax(24px, 1fr)'].join(' ')
 }
 
-export function MonthCalendar({ year, month0, today, publikace: allPublikace, akce, allDomains, allStores, colorBy, onOpenPublikace, onOpenAkce, onNew, onMove, onLegend, activeLegend = [], layers = DEFAULT_LAYERS, overlay = NO_OVERLAY, onOpenMarketing = () => {} }: Props) {
+export function MonthCalendar({ year, month0, today, publikace: allPublikace, akce, allDomains, allStores, colorBy, onOpenPublikace, onOpenAkce, onEdit, onNew, onMove, onLegend, activeLegend = [], layers = DEFAULT_LAYERS, overlay = NO_OVERLAY, onOpenMarketing = () => {} }: Props) {
   const weeks = monthWeeks(year, month0)
   const akceById = new Map(akce.map((a) => [a.id, a]))
   const publikace = layers.plan ? allPublikace : []
@@ -221,25 +228,30 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
                 {bandLayout.placed.map(({ item: a, start, end, lane, cutStart, cutEnd }) => {
                   const h = hue(a.type)
                   return (
-                    <button
+                    <div
                       key={`${a.id}-${weekStart}`}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onOpenAkce(a.id)
-                      }}
-                      className={cx(
-                        'z-10 my-[2px] truncate px-2 text-left text-[11px] leading-4 font-bold text-ink hover:brightness-[0.97]',
-                        cutStart ? 'ml-0 rounded-l-none' : 'ml-1.5 rounded-l-md',
-                        cutEnd ? 'mr-0 rounded-r-none' : 'mr-1.5 rounded-r-md',
-                        statusOf(a, today) === 'ukoncena' && 'opacity-60',
-                        dragging && 'pointer-events-none',
-                      )}
-                      style={{ gridColumn: `${start + 1} / ${end + 2}`, gridRow: headRows + 1 + lane, background: tint(h, 20), boxShadow: cutStart ? undefined : `inset 3px 0 0 ${h}` }}
-                      title={[`${a.type}: ${a.name}`, a.benefit, a.stores.length ? `Prodejny: ${storeSummary(a.stores, allStores)}` : ''].filter(Boolean).join('\n')}
+                      className={cx('group/chip relative z-10 my-[2px] flex min-w-0', cutStart ? 'ml-0' : 'ml-1.5', cutEnd ? 'mr-0' : 'mr-1.5', dragging && 'pointer-events-none')}
+                      style={{ gridColumn: `${start + 1} / ${end + 2}`, gridRow: headRows + 1 + lane }}
                     >
-                      {a.name}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onOpenAkce(a.id)
+                        }}
+                        className={cx(
+                          'min-w-0 flex-1 truncate px-2 text-left text-[11px] leading-4 font-bold text-ink hover:brightness-[0.97]',
+                          cutStart ? 'rounded-l-none' : 'rounded-l-md',
+                          cutEnd ? 'rounded-r-none' : 'rounded-r-md',
+                          statusOf(a, today) === 'ukoncena' && 'opacity-60',
+                        )}
+                        style={{ background: tint(h, 20), boxShadow: cutStart ? undefined : `inset 3px 0 0 ${h}` }}
+                        title={[`${a.type}: ${a.name}`, a.benefit, a.stores.length ? `Prodejny: ${storeSummary(a.stores, allStores)}` : '', 'Klikni pro přehled, tužkou rovnou upravíš'].filter(Boolean).join('\n')}
+                      >
+                        {a.name}
+                      </button>
+                      {onEdit && <EditPencil name={a.name} onClick={() => onEdit('akce', a.id)} className={CHIP_PENCIL} />}
+                    </div>
                   )
                 })}
                 {pubLayout.placed.map(({ item: p, start, end, lane, cutStart, cutEnd }) => {
@@ -248,39 +260,45 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
                   const span = end > start || cutStart || cutEnd
                   const done = status === 'ukoncena'
                   return (
-                    <button
+                    <div
                       key={`${p.id}-${weekStart}`}
-                      type="button"
-                      draggable
-                      data-pub={p.id}
-                      onDragStart={(e) => startDrag(e, p, weekStart, start, end)}
-                      onDragEnd={endDrag}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onOpenPublikace(p.id)
-                      }}
-                      className={cx(
-                        'z-10 my-[1px] flex items-center gap-1.5 truncate px-1.5 text-left text-[12px] font-medium transition-colors',
-                        cutStart ? 'ml-0 rounded-l-none' : 'ml-1 rounded-l-md',
-                        cutEnd ? 'mr-0 rounded-r-none' : 'mr-1 rounded-r-md',
-                        done ? 'text-muted' : 'text-ink',
-                        !span && 'hover:bg-raised',
-                        dragging && 'pointer-events-none',
-                      )}
-                      style={span ? { gridColumn: `${start + 1} / ${end + 2}`, gridRow: headRows + bandLayout.lanes + 1 + lane, background: tint(h, done ? 8 : 14) } : { gridColumn: `${start + 1} / ${end + 2}`, gridRow: headRows + bandLayout.lanes + 1 + lane }}
-                      title={[
-                        p.name,
-                        `${STATUS[status].label} · ${formatRange(p.dateFrom, p.dateTo)}`,
-                        p.channels.join(', '),
-                        domainSummary(p.domains, allDomains),
-                        p.stores.length ? `Prodejny: ${storeSummary(p.stores, allStores)}` : '',
-                      ].filter(Boolean).join('\n')}
+                      className={cx('group/chip relative z-10 my-[1px] flex min-w-0', cutStart ? 'ml-0' : 'ml-1', cutEnd ? 'mr-0' : 'mr-1', dragging && 'pointer-events-none')}
+                      style={{ gridColumn: `${start + 1} / ${end + 2}`, gridRow: headRows + bandLayout.lanes + 1 + lane }}
                     >
-                      <Dot hue={h} status={status} />
-                      <span className="truncate">{p.name}</span>
-                      {p.stores.length > 0 && <Store className="size-3 shrink-0 text-faint" aria-label="pro prodejny" />}
-                      {status === 'kespusteni' && <Check className="size-3 shrink-0 text-info" aria-label="připraveno" />}
-                    </button>
+                      <button
+                        type="button"
+                        draggable
+                        data-pub={p.id}
+                        onDragStart={(e) => startDrag(e, p, weekStart, start, end)}
+                        onDragEnd={endDrag}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onOpenPublikace(p.id)
+                        }}
+                        className={cx(
+                          'flex min-w-0 flex-1 items-center gap-1.5 truncate px-1.5 text-left text-[12px] font-medium transition-colors',
+                          cutStart ? 'rounded-l-none' : 'rounded-l-md',
+                          cutEnd ? 'rounded-r-none' : 'rounded-r-md',
+                          done ? 'text-muted' : 'text-ink',
+                          !span && 'hover:bg-raised',
+                        )}
+                        style={span ? { background: tint(h, done ? 8 : 14) } : undefined}
+                        title={[
+                          p.name,
+                          `${STATUS[status].label} · ${formatRange(p.dateFrom, p.dateTo)}`,
+                          p.channels.join(', '),
+                          domainSummary(p.domains, allDomains),
+                          p.stores.length ? `Prodejny: ${storeSummary(p.stores, allStores)}` : '',
+                          'Klikni pro přehled, tužkou rovnou upravíš',
+                        ].filter(Boolean).join('\n')}
+                      >
+                        <Dot hue={h} status={status} />
+                        <span className="truncate">{p.name}</span>
+                        {p.stores.length > 0 && <Store className="size-3 shrink-0 text-faint" aria-label="pro prodejny" />}
+                        {status === 'kespusteni' && <Check className="size-3 shrink-0 text-info" aria-label="připraveno" />}
+                      </button>
+                      {onEdit && <EditPencil name={p.name} onClick={() => onEdit('publikace', p.id)} className={CHIP_PENCIL} />}
+                    </div>
                   )
                 })}
                 {shownExtra.map(({ item: b, start, end, row, cutStart, cutEnd }) => (
