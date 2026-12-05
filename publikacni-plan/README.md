@@ -94,6 +94,11 @@ odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publika
   Přihlašovací stránky Firebase (`/__/auth/…`) běží na stejné adrese jako appka (`authDomainFor`
   v `src/config.ts`); na telefonu se přihlašuje přesměrováním celé stránky, na počítači v okně.
   Když běží přihlášení na jiné adrese než appka, iPhone ho v půlce ztratí („missing initial state“).
+  Některé prohlížeče ho ztratí i tak (Chrome na iPadu, 5. 12. 2026): Firebase ukáže svou stránku
+  „missing initial state“ a dál to nejde. Appka si proto před odchodem na Google zapíše značku; když
+  se při dalším otevření do 15 minut nic nevrátilo, napíše to a v tomhle prohlížeči se odteď
+  přihlašuje v novém panelu (`src/google/signInWay.ts`, platí i pro připojení Google Tabulek). Na
+  dotykových zařízeních je pod tlačítkem přihlášení i odkaz na druhý způsob, ať se dá přepnout ručně.
 - Kolekce: `plan_akce` (roční plán), `plan_publikace`, `plan_settings`. Staré kolekce `campaigns` a
   `yearlyPlans` zůstávají, jak byly, dokud stará appka běží.
 - Peníze jsou zvlášť, aby je pravidla mohla schovat: `plan_finance/{id akce}` (náklady, výsledky,
