@@ -1,7 +1,9 @@
-import { type ReactNode, useState, useSyncExternalStore } from 'react'
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react'
 import { Button } from '../components/ui'
 import { auth } from '../data/firebase'
+import { loadGis } from './gis'
 import { connectProblem, connectSheets, hadSheetsToken, onSheetsToken, sheetsRedirectProblem, sheetsToken } from './sheetsAuth'
+import { signInWay } from './signInWay'
 
 /** Re-renders when the Sheets token appears or runs out. */
 export function useSheetsConnected(): boolean {
@@ -19,6 +21,10 @@ export function SheetsGate({ email, what, children }: { email: string; what: str
   const [problem, setProblem] = useState<string | null>(null)
   const was = useSyncExternalStore(onSheetsToken, hadSheetsToken)
   const backFromGoogle = useSyncExternalStore(onSheetsToken, sheetsRedirectProblem)
+  // Phones ask in Google's own window: its script is loaded before the tap, so the window opens right on the tap.
+  // The window may close without the page learning about it, so the button stays usable meanwhile.
+  const inGoogleWindow = signInWay() === 'google'
+  useEffect(() => { if (inGoogleWindow) loadGis().catch(() => { /* the tap then explains it */ }) }, [inGoogleWindow])
 
   const connect = async () => {
     setBusy(true)
@@ -33,7 +39,7 @@ export function SheetsGate({ email, what, children }: { email: string; what: str
   }
 
   const button = (
-    <Button variant="primary" onClick={() => void connect()} disabled={busy}>
+    <Button variant="primary" onClick={() => void connect()} disabled={busy && !inGoogleWindow}>
       {busy ? 'Čekám na Google…' : was ? 'Připojit Tabulky znovu' : 'Připojit Google Tabulky'}
     </Button>
   )

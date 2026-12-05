@@ -6,6 +6,7 @@ import {
 import { useEffect, useState } from 'react'
 import { allowedDomains, authOnOwnAddress, isAllowedEmail, useEmulators } from '../config'
 import { finishSheetsRedirect } from '../google/sheetsAuth'
+import { googleToken } from '../google/gis'
 import { LOST_SIGN_IN, markLeft, rememberWay, SIGN_IN_MARK, signInWay, type SignInWay, takeLeft } from '../google/signInWay'
 import { type ExportState, NO_EXPORT, normalizeExportState } from '../lib/exportState'
 import { type AutoResults, cleanFinance, type Finance, type FinanceAccess, NO_ACCESS, normalizeAccess, normalizeAutoResults, normalizeFinance } from '../lib/finance'
@@ -43,9 +44,9 @@ export function useAuth(): AuthState {
       (result) => {
         finishSheetsRedirect(result)
         // The page left for Google a moment ago and nothing came back: the browser lost the sign-in on the way
-        // (Firebase showed "missing initial state"). From now on this browser signs in in a new tab.
+        // (Firebase showed "missing initial state"). From now on this browser signs in in Google's window.
         if (takeLeft(SIGN_IN_MARK) && !result) {
-          rememberWay('window')
+          rememberWay('google')
           setState((s) => (s.status === 'in' ? s : { status: 'out', error: LOST_SIGN_IN }))
         }
       },
@@ -61,8 +62,14 @@ export function useAuth(): AuthState {
 
 const POPUP_UNAVAILABLE = ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment']
 
-/** On a phone the whole page goes to Google and returns, elsewhere a window opens (see `signInWay`). */
+/** On a phone Google's own window, on a computer Firebase's window; the redirect as a fallback (see `signInWay`). */
 export async function signIn(way: SignInWay = signInWay()): Promise<void> {
+  if (way === 'google') {
+    const hd = allowedDomains.length === 1 ? allowedDomains[0] : undefined
+    const { token } = await googleToken({ scope: 'openid email profile', hd, prompt: 'select_account' })
+    await signInWithCredential(auth, GoogleAuthProvider.credential(null, token))
+    return
+  }
   const provider = new GoogleAuthProvider()
   provider.setCustomParameters(allowedDomains.length === 1 ? { hd: allowedDomains[0], prompt: 'select_account' } : { prompt: 'select_account' })
   if (way === 'redirect' && authOnOwnAddress) {

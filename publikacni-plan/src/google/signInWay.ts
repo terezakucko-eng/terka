@@ -1,13 +1,18 @@
 import { authOnOwnAddress } from '../config'
 
 /**
- * How this browser signs in with Google. Phones and tablets leave the whole page for Google and come back
- * ('redirect'), computers open a window ('window'). Some browsers lose the half-finished sign-in on the way back
- * (seen in Chrome on an iPad): Firebase then shows its own page "missing initial state" and the person is stuck
- * there. The app notices it the next time it opens, because it left for Google a moment ago and nothing came back,
- * and from then on this browser signs in in a new tab instead. The choice is remembered in this browser only.
+ * How this browser signs in with Google:
+ * - 'window': Firebase's sign-in window (computers),
+ * - 'google': Google's own sign-in window (`gis.ts`), the default on phones and tablets,
+ * - 'redirect': the whole page goes to Google through Firebase's sign-in pages and comes back.
+ *
+ * Phones used the redirect until 5. 12. 2026. iPhones and iPads then started to lose the half-finished sign-in on
+ * the way back: Firebase showed its own page "missing initial state" and the person was stuck there. Google's window
+ * never comes back through the app's address, so it has nothing to lose. The redirect stays as a fallback the person
+ * can choose under the sign-in button. If a redirect gets lost anyway, the app notices it the next time it opens
+ * (it left for Google a moment ago and nothing came back) and goes back to Google's window in that browser.
  */
-export type SignInWay = 'redirect' | 'window'
+export type SignInWay = 'google' | 'redirect' | 'window'
 
 /** Marks "the page left for Google": one for signing in, one for the Sheets permission. */
 export const SIGN_IN_MARK = 'publikacni-plan:sign-in-redirect'
@@ -48,32 +53,41 @@ export function takeLeft(key: string, now = Date.now()): boolean {
   return left
 }
 
-/** This browser lost a sign-in on the way back from Google before, or the person chose the new tab themselves. */
-export function windowPreferred(): boolean {
-  try { return local()?.getItem(WAY) === 'window' } catch { return false }
-}
-
-export function rememberWay(way: SignInWay): void {
-  try {
-    if (way === 'window') local()?.setItem(WAY, 'window')
-    else local()?.removeItem(WAY)
-  } catch { /* the choice then lasts for this visit only */ }
-}
-
-/** Phones and tablets: a sign-in window opens there as another tab, so by default the page itself goes to Google. */
+/** Phones and tablets report a coarse pointer. */
 export const isTouchDevice = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
-
-/**
- * Leaving the page for Google is only reliable with the sign-in helper on the app's own address (elsewhere, e.g. in
- * local development, the window stays), and only where it has not got lost before.
- */
-export const signInWay = (): SignInWay => (authOnOwnAddress && isTouchDevice() && !windowPreferred() ? 'redirect' : 'window')
 
 /** Any touch screen, also an iPad with a trackpad (that one reports a fine pointer). */
 const hasTouch = (): boolean => isTouchDevice() || (typeof navigator !== 'undefined' && (navigator.maxTouchPoints ?? 0) > 0)
 
-/** Offer the other way on the sign-in screen: on touch screens, and only where the page can leave for Google at all. */
+/** The way the person chose on the sign-in screen in this browser, if any. */
+function chosenWay(): SignInWay | null {
+  try {
+    const v = local()?.getItem(WAY)
+    return v === 'google' || v === 'redirect' ? v : null
+  } catch { return null }
+}
+
+export function rememberWay(way: SignInWay): void {
+  try {
+    if (way === 'google' || way === 'redirect') local()?.setItem(WAY, way)
+    else local()?.removeItem(WAY)
+  } catch { /* the choice then lasts for this visit only */ }
+}
+
+/**
+ * Google's window and the redirect need the project's own address: Google knows only that one for this app, and
+ * Firebase's sign-in pages run there. Elsewhere (local development, a preview) Firebase's window stays.
+ */
+export function signInWay(): SignInWay {
+  if (!authOnOwnAddress || !hasTouch()) return 'window'
+  return chosenWay() ?? 'google'
+}
+
+/** Offer the other way on the sign-in screen: on touch screens on the project's own address. */
 export const canChooseWay = (): boolean => authOnOwnAddress && hasTouch()
 
-export const LOST_SIGN_IN = 'Minulé přihlášení se v tomhle prohlížeči ztratilo cestou od Googlu zpátky. Zkus to znovu: přihlášení se teď otevře v novém panelu a po přihlášení se samo zavře.'
-export const LOST_SHEETS = 'Připojení Tabulek se v tomhle prohlížeči ztratilo cestou od Googlu zpátky. Zkus to znovu: teď se otevře v novém panelu a po povolení se samo zavře.'
+/** The way offered under the sign-in button. */
+export const otherWay = (way: SignInWay): SignInWay => (way === 'redirect' ? 'google' : 'redirect')
+
+export const LOST_SIGN_IN = 'Minulé přihlášení se v tomhle prohlížeči ztratilo cestou od Googlu zpátky. Zkus to znovu: přihlášení se teď otevře v okně Googlu, které se po přihlášení samo zavře.'
+export const LOST_SHEETS = 'Připojení Tabulek se v tomhle prohlížeči ztratilo cestou od Googlu zpátky. Zkus to znovu: teď se otevře v okně Googlu, které se po povolení samo zavře.'

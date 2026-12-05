@@ -1,5 +1,6 @@
 import { GoogleAuthProvider, signInWithPopup, signInWithRedirect, type Auth, type UserCredential } from 'firebase/auth'
 import { allowedDomains } from '../config'
+import { googleToken } from './gis'
 import { LOST_SHEETS, markLeft, rememberWay, SHEETS_MARK, signInWay, takeLeft } from './signInWay'
 
 /**
@@ -35,12 +36,12 @@ export function clearSheetsRedirectProblem(): void {
   notify()
 }
 
-export function setSheetsToken(value: string | null, now = Date.now()): void {
-  token = value ? { value, until: now + LIFETIME_MS } : null
+export function setSheetsToken(value: string | null, now = Date.now(), lifetimeMs = LIFETIME_MS): void {
+  token = value ? { value, until: now + Math.min(lifetimeMs, LIFETIME_MS) } : null
   if (value) hadToken = true
   clearTimeout(expiry)
   // Screens learn that the token ran out without having to ask for it.
-  if (token) expiry = setTimeout(notify, LIFETIME_MS + 50)
+  if (token) expiry = setTimeout(notify, token.until - now + 50)
   notify()
 }
 
@@ -68,12 +69,21 @@ function provider(email: string): GoogleAuthProvider {
 
 /**
  * Asks Google for permission to use Sheets as the signed-in person. Must run from a click, or browsers block the
- * window. On phones the page itself goes to Google and returns; `finishSheetsRedirect` picks the answer up.
+ * window. On phones Google's own window asks (see `gis.ts`); if the person chose the redirect instead, the page goes
+ * to Google and returns and `finishSheetsRedirect` picks the answer up.
  */
 export async function connectSheets(auth: Auth, email: string): Promise<void> {
-  const p = provider(email)
   clearSheetsRedirectProblem()
-  if (signInWay() === 'redirect') {
+  const way = signInWay()
+  if (way === 'google') {
+    const r = await googleToken({ scope: SHEETS_SCOPE, hint: email, ...(allowedDomains.length === 1 ? { hd: allowedDomains[0] } : {}) })
+    if (!r.allGranted) throw new Error('Google nevydal přístup k Tabulkám. Zkus to znovu a ve výzvě ho povol.')
+    // Google says how long the token lives; a little is taken off, like for Firebase's tokens.
+    setSheetsToken(r.token, Date.now(), r.expiresIn ? r.expiresIn * 1000 - 5 * 60 * 1000 : LIFETIME_MS)
+    return
+  }
+  const p = provider(email)
+  if (way === 'redirect') {
     markLeft(SHEETS_MARK)
     await signInWithRedirect(auth, p)
     return
@@ -95,7 +105,7 @@ export function finishSheetsRedirect(result: UserCredential | null, error?: unkn
     redirectProblem = connectProblem(error) ?? 'Přihlášení k Tabulkám se nedokončilo. Zkus to znovu.'
     notify()
   } else if (!result) {
-    rememberWay('window')
+    rememberWay('google')
     redirectProblem = LOST_SHEETS
     notify()
   } else if (!remember(result)) {
