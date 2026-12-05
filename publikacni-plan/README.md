@@ -92,8 +92,17 @@ odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publika
 - Přihlášení firemním Google účtem. Kdo smí dovnitř, hlídají **pravidla ve Firestore**
   (`firestore.rules`), ne jen appka.
   Přihlašovací stránky Firebase (`/__/auth/…`) běží na stejné adrese jako appka (`authDomainFor`
-  v `src/config.ts`); na telefonu se přihlašuje přesměrováním celé stránky, na počítači v okně.
-  Když běží přihlášení na jiné adrese než appka, iPhone ho v půlce ztratí („missing initial state“).
+  v `src/config.ts`); na počítači se přihlašuje v okně Firebase.
+- Na telefonu a tabletu se přihlašuje v **okně Googlu** (Google Identity Services, `src/google/gis.ts`).
+  Dřív tu bylo přesměrování celé stránky přes přihlašovací stránky Firebase, jenže iPhone a iPad
+  (Safari i Chrome, 5. 12. 2026) cestou zpátky ztratily rozpracované přihlášení a Firebase ukázal
+  svou stránku „missing initial state“. Okno Googlu zůstává celou dobu na Googlu a odpověď (přístupový
+  token) předá appce přímo; Firebase se pak přihlásí tímhle tokenem a stejně se připojují i Google
+  Tabulky. Okno patří OAuth klientovi projektu (`googleClientId` v `src/config.ts`, veřejný údaj
+  jako API klíč), který zná jen adresu `publikacni-plan.web.app`; jinde (náhled, vývoj) zůstává okno
+  Firebase. Přesměrování je pod tlačítkem přihlášení jako záložní odkaz. Kdyby se ztratilo i tak,
+  appka to při dalším otevření pozná podle značky z odchodu na Google (do 15 minut), napíše to a
+  vrátí se k oknu Googlu (`src/google/signInWay.ts`).
 - Kolekce: `plan_akce` (roční plán), `plan_publikace`, `plan_settings`. Staré kolekce `campaigns` a
   `yearlyPlans` zůstávají, jak byly, dokud stará appka běží.
 - Peníze jsou zvlášť, aby je pravidla mohla schovat: `plan_finance/{id akce}` (náklady, výsledky,

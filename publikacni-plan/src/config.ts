@@ -20,6 +20,12 @@ export const firebaseConfig = {
   appId: env.VITE_FIREBASE_APP_ID ?? '1:181178329527:web:a85dd1e9a542f03ec16032',
 }
 
+/**
+ * The project's Google sign-in client (the one Firebase created for Google sign-in). Phones use it for Google's own
+ * sign-in window (`src/google/gis.ts`). Public like the API key: it is part of every Google sign-in address.
+ */
+export const googleClientId: string = env.VITE_GOOGLE_CLIENT_ID ?? '181178329527-dpekdd3o3n754vbbh7s8ugqe8rrisn0s.apps.googleusercontent.com'
+
 /** Sign-in helper and app on one address: the sign-in may leave the page and come back (see signIn). */
 export const authOnOwnAddress = typeof location !== 'undefined' && firebaseConfig.authDomain === location.hostname
 

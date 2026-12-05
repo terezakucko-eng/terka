@@ -1,5 +1,7 @@
 import { GoogleAuthProvider, signInWithPopup, signInWithRedirect, type Auth, type UserCredential } from 'firebase/auth'
-import { allowedDomains, authOnOwnAddress } from '../config'
+import { allowedDomains } from '../config'
+import { googleToken } from './gis'
+import { LOST_SHEETS, markLeft, rememberWay, SHEETS_MARK, signInWay, takeLeft } from './signInWay'
 
 /**
  * Access to the Google Sheets of the person who is signed in. Firebase signs people in with Google but only for
@@ -10,9 +12,6 @@ export const SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets'
 
 /** A token is treated as expired a little before Google says so. */
 const LIFETIME_MS = 55 * 60 * 1000
-const PENDING = 'publikacni-plan:sheets-redirect'
-/** A phone that left for Google and has not come back within this long is not waiting for an answer any more. */
-const PENDING_MS = 15 * 60 * 1000
 
 let token: { value: string; until: number } | null = null
 let expiry: ReturnType<typeof setTimeout> | undefined
@@ -37,12 +36,12 @@ export function clearSheetsRedirectProblem(): void {
   notify()
 }
 
-export function setSheetsToken(value: string | null, now = Date.now()): void {
-  token = value ? { value, until: now + LIFETIME_MS } : null
+export function setSheetsToken(value: string | null, now = Date.now(), lifetimeMs = LIFETIME_MS): void {
+  token = value ? { value, until: now + Math.min(lifetimeMs, LIFETIME_MS) } : null
   if (value) hadToken = true
   clearTimeout(expiry)
   // Screens learn that the token ran out without having to ask for it.
-  if (token) expiry = setTimeout(notify, LIFETIME_MS + 50)
+  if (token) expiry = setTimeout(notify, token.until - now + 50)
   notify()
 }
 
@@ -61,8 +60,6 @@ function remember(result: UserCredential | null): boolean {
   return true
 }
 
-const isTouchDevice = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
-
 function provider(email: string): GoogleAuthProvider {
   const p = new GoogleAuthProvider()
   p.addScope(SHEETS_SCOPE)
@@ -70,40 +67,24 @@ function provider(email: string): GoogleAuthProvider {
   return p
 }
 
-// "I left for Google to ask for Sheets" is written to both kinds of browser storage: some phone browsers drop
-// one of them while the page is away. The value is the time, so an old mark never swallows a later ordinary sign-in.
-const stores = (): Storage[] => {
-  const out: Storage[] = []
-  try { out.push(sessionStorage) } catch { /* not available */ }
-  try { out.push(localStorage) } catch { /* not available */ }
-  return out
-}
-
-function markPending(now = Date.now()): void {
-  for (const st of stores()) { try { st.setItem(PENDING, String(now)) } catch { /* the answer is then simply not recognised */ } }
-}
-
-function takePending(now = Date.now()): boolean {
-  let pending = false
-  for (const st of stores()) {
-    try {
-      const at = Number(st.getItem(PENDING))
-      if (at > 0 && now - at < PENDING_MS) pending = true
-      st.removeItem(PENDING)
-    } catch { /* nothing to read or clean */ }
-  }
-  return pending
-}
-
 /**
  * Asks Google for permission to use Sheets as the signed-in person. Must run from a click, or browsers block the
- * window. On phones the page itself goes to Google and returns; `finishSheetsRedirect` picks the answer up.
+ * window. On phones Google's own window asks (see `gis.ts`); if the person chose the redirect instead, the page goes
+ * to Google and returns and `finishSheetsRedirect` picks the answer up.
  */
 export async function connectSheets(auth: Auth, email: string): Promise<void> {
-  const p = provider(email)
   clearSheetsRedirectProblem()
-  if (authOnOwnAddress && isTouchDevice()) {
-    markPending()
+  const way = signInWay()
+  if (way === 'google') {
+    const r = await googleToken({ scope: SHEETS_SCOPE, hint: email, ...(allowedDomains.length === 1 ? { hd: allowedDomains[0] } : {}) })
+    if (!r.allGranted) throw new Error('Google nevydal přístup k Tabulkám. Zkus to znovu a ve výzvě ho povol.')
+    // Google says how long the token lives; a little is taken off, like for Firebase's tokens.
+    setSheetsToken(r.token, Date.now(), r.expiresIn ? r.expiresIn * 1000 - 5 * 60 * 1000 : LIFETIME_MS)
+    return
+  }
+  const p = provider(email)
+  if (way === 'redirect') {
+    markLeft(SHEETS_MARK)
     await signInWithRedirect(auth, p)
     return
   }
@@ -115,12 +96,17 @@ export async function connectSheets(auth: Auth, email: string): Promise<void> {
  * Call with the outcome of the ONE `getRedirectResult` the app makes when it starts. Firebase gives that outcome to
  * the first caller only (any later call gets null), so the app's own sign-in code must pass it on instead of
  * asking again. If the page went to Google for the Sheets permission, the token the person granted is stored here;
- * after an ordinary sign-in redirect nothing happens.
+ * after an ordinary sign-in redirect nothing happens. If the page left for Google and nothing came back, the browser
+ * lost the half-finished sign-in on the way; it asks in a new tab from then on.
  */
 export function finishSheetsRedirect(result: UserCredential | null, error?: unknown): void {
-  if (!takePending()) return
+  if (!takeLeft(SHEETS_MARK)) return
   if (error) {
     redirectProblem = connectProblem(error) ?? 'Přihlášení k Tabulkám se nedokončilo. Zkus to znovu.'
+    notify()
+  } else if (!result) {
+    rememberWay('google')
+    redirectProblem = LOST_SHEETS
     notify()
   } else if (!remember(result)) {
     redirectProblem = 'Google nevydal přístup k Tabulkám. Zkus to znovu a ve výzvě ho povol.'

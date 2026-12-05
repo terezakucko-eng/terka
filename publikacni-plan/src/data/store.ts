@@ -6,6 +6,8 @@ import {
 import { useEffect, useState } from 'react'
 import { allowedDomains, authOnOwnAddress, isAllowedEmail, useEmulators } from '../config'
 import { finishSheetsRedirect } from '../google/sheetsAuth'
+import { googleToken } from '../google/gis'
+import { LOST_SIGN_IN, markLeft, rememberWay, SIGN_IN_MARK, signInWay, type SignInWay, takeLeft } from '../google/signInWay'
 import { type ExportState, NO_EXPORT, normalizeExportState } from '../lib/exportState'
 import { type AutoResults, cleanFinance, type Finance, type FinanceAccess, NO_ACCESS, normalizeAccess, normalizeAutoResults, normalizeFinance } from '../lib/finance'
 import { type Invoice, normalizeInvoices } from '../lib/invoices'
@@ -39,8 +41,17 @@ export function useAuth(): AuthState {
     // Coming back from Google after signIn() left the page: success arrives through the listener above, a failure only here.
     // Firebase hands the outcome of the redirect to this one caller only, so the Sheets permission is passed on from here.
     getRedirectResult(auth).then(
-      (result) => finishSheetsRedirect(result),
+      (result) => {
+        finishSheetsRedirect(result)
+        // The page left for Google a moment ago and nothing came back: the browser lost the sign-in on the way
+        // (Firebase showed "missing initial state"). From now on this browser signs in in Google's window.
+        if (takeLeft(SIGN_IN_MARK) && !result) {
+          rememberWay('google')
+          setState((s) => (s.status === 'in' ? s : { status: 'out', error: LOST_SIGN_IN }))
+        }
+      },
       (e: Error) => {
+        takeLeft(SIGN_IN_MARK)
         finishSheetsRedirect(null, e)
         setState((s) => (s.status === 'in' ? s : { status: 'out', error: `Přihlášení se nepovedlo: ${e.message}` }))
       },
@@ -49,17 +60,20 @@ export function useAuth(): AuthState {
   return state
 }
 
-/** Phones and tablets: a sign-in window opens there as another tab and the way back to the app gets lost. */
-const isTouchDevice = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
-
 const POPUP_UNAVAILABLE = ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment']
 
-export async function signIn(): Promise<void> {
+/** On a phone Google's own window, on a computer Firebase's window; the redirect as a fallback (see `signInWay`). */
+export async function signIn(way: SignInWay = signInWay()): Promise<void> {
+  if (way === 'google') {
+    const hd = allowedDomains.length === 1 ? allowedDomains[0] : undefined
+    const { token } = await googleToken({ scope: 'openid email profile', hd, prompt: 'select_account' })
+    await signInWithCredential(auth, GoogleAuthProvider.credential(null, token))
+    return
+  }
   const provider = new GoogleAuthProvider()
   provider.setCustomParameters(allowedDomains.length === 1 ? { hd: allowedDomains[0], prompt: 'select_account' } : { prompt: 'select_account' })
-  // On a phone the whole page goes to Google and returns. That is only reliable with the sign-in helper on
-  // the app's own address; elsewhere (local development) the window stays.
-  if (authOnOwnAddress && isTouchDevice()) {
+  if (way === 'redirect' && authOnOwnAddress) {
+    markLeft(SIGN_IN_MARK)
     await signInWithRedirect(auth, provider)
     return
   }
@@ -67,6 +81,7 @@ export async function signIn(): Promise<void> {
     await signInWithPopup(auth, provider)
   } catch (e) {
     if (!authOnOwnAddress || !POPUP_UNAVAILABLE.includes((e as { code?: string }).code ?? '')) throw e
+    markLeft(SIGN_IN_MARK)
     await signInWithRedirect(auth, provider)
   }
 }
