@@ -76,6 +76,12 @@ service cloud.firestore {
       allow write: if isFinanceAdmin();
     }
 
+    // Schválené faktury z finančního plánu, které appka nabízí při přiřazování nákladů ke kampani. Nahrává je
+    // ranní úloha (servisní účet). Jsou v nich dodavatelé a částky jednotlivých dokladů, proto je čtou jen správci.
+    match /plan_invoices/{id} {
+      allow read: if isFinanceAdmin();
+    }
+
     // Export plánu do Google tabulky: kam se zapisuje a jak dopadl poslední běh. Zapisuje jen úloha,
     // která exportuje (běží pod servisním účtem, pravidla se na ni nevztahují), z appky si stav přečtou správci.
     match /plan_export/{id} {

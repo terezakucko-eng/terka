@@ -8,13 +8,14 @@ import { allowedDomains, authOnOwnAddress, isAllowedEmail, useEmulators } from '
 import { finishSheetsRedirect } from '../google/sheetsAuth'
 import { type ExportState, NO_EXPORT, normalizeExportState } from '../lib/exportState'
 import { type AutoResults, cleanFinance, type Finance, type FinanceAccess, NO_ACCESS, normalizeAccess, normalizeAutoResults, normalizeFinance } from '../lib/finance'
+import { type Invoice, normalizeInvoices } from '../lib/invoices'
 import { type Metrics, normalizeMetrics } from '../lib/metrics'
 import { type Akce, type AkceInput, DEFAULT_LISTS, DEFAULT_TEMPLATES, type Lists, type Person, type Publikace, type PublikaceInput, type Template, emptyLinks } from '../lib/model'
 import { normalizeTemplates } from '../lib/templates'
 import { type Migrated } from '../lib/migrate'
 import { auth, db } from './firebase'
 
-export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', finance: 'plan_finance', access: 'plan_access', metrics: 'plan_metrics', export: 'plan_export', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
+export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', finance: 'plan_finance', access: 'plan_access', metrics: 'plan_metrics', invoices: 'plan_invoices', export: 'plan_export', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
 
 // ---------- přihlášení ----------
 
@@ -206,6 +207,27 @@ export function useAutoResults(enabled: boolean): Map<string, AutoResults> {
     }, fail)
   }, [enabled])
   return live.data ?? NO_AUTO
+}
+
+const NO_INVOICES: Invoice[] = []
+
+/**
+ * Approved invoices of the finance plan, offered when costs are assigned to a campaign. The automatic refresh
+ * keeps them in plan_invoices, one document per year; only finance admins may read them. null = still loading.
+ */
+export function useInvoices(enabled: boolean): Invoice[] | null {
+  const live = useLive<Invoice[]>((ok, fail) => {
+    if (!enabled) return () => {}
+    return onSnapshot(collection(db, COL.invoices), (s) => ok(s.docs.flatMap((d) => {
+      const json: unknown = d.data().json
+      try {
+        return normalizeInvoices(JSON.parse(typeof json === 'string' ? json : 'null'))
+      } catch {
+        return []   // a damaged year is left out; the others still work
+      }
+    })), fail)
+  }, [enabled])
+  return enabled ? live.data ?? (live.error ? NO_INVOICES : null) : NO_INVOICES
 }
 
 /** Costs and results of plan items by the item's id; only for people with finance access. */

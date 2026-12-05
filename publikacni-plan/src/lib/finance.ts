@@ -6,11 +6,23 @@ import { type Akce, type Person, type Publikace, SIGNIFICANT_DAY } from './model
 export const COST_TAGS = ['Brand', 'Performance'] as const
 export type CostTag = (typeof COST_TAGS)[number]
 
+/**
+ * Direct = what the campaign itself pays to reach people (media, fees, ad spend).
+ * Indirect = what had to happen around it (production, graphics, translations, licences, travel).
+ */
+export const COST_KINDS = ['direct', 'indirect'] as const
+export type CostKind = (typeof COST_KINDS)[number]
+export const COST_KIND_LABEL: Record<CostKind, string> = { direct: 'Přímý', indirect: 'Vedlejší' }
+
 /** One cost of a campaign, in whole CZK without VAT. */
 export interface Cost {
   amount: number
   tag: CostTag
+  /** Costs saved before the kinds existed count as direct. */
+  kind: CostKind
   note: string
+  /** Id of the invoice row the cost was taken from; costs typed by hand have none. */
+  invoice?: string
 }
 
 /** What the team supplies once the campaign is over; null = not supplied yet. */
@@ -55,8 +67,10 @@ export function normalizeFinance(raw: unknown): Finance {
     costs: costs.flatMap((c): Cost[] => {
       const amount = count((c as Cost | null)?.amount)
       if (!amount) return []
-      const { tag, note } = c as Cost
-      return [{ amount, tag: COST_TAGS.includes(tag) ? tag : 'Performance', note: typeof note === 'string' ? note : '' }]
+      const { tag, kind, note, invoice } = c as Cost
+      const cost: Cost = { amount, tag: COST_TAGS.includes(tag) ? tag : 'Performance', kind: kind === 'indirect' ? 'indirect' : 'direct', note: typeof note === 'string' ? note : '' }
+      if (typeof invoice === 'string' && invoice) cost.invoice = invoice
+      return [cost]
     }),
     results: { revenue: count(results.revenue), orders: count(results.orders), sessions: count(results.sessions), views: count(results.views) },
     summary: typeof r.summary === 'string' ? r.summary : '',
@@ -89,12 +103,14 @@ export function parseAmount(text: string): number | null {
 export interface CostTotals {
   Brand: number
   Performance: number
+  direct: number
+  indirect: number
   total: number
 }
 
 export function costTotals(costs: Cost[]): CostTotals {
-  const sum = (tag: CostTag) => costs.reduce((s, c) => s + (c.tag === tag ? c.amount : 0), 0)
-  const totals = { Brand: sum('Brand'), Performance: sum('Performance') }
+  const sum = (match: (c: Cost) => boolean) => costs.reduce((s, c) => s + (match(c) ? c.amount : 0), 0)
+  const totals = { Brand: sum((c) => c.tag === 'Brand'), Performance: sum((c) => c.tag === 'Performance'), direct: sum((c) => c.kind !== 'indirect'), indirect: sum((c) => c.kind === 'indirect') }
   return { ...totals, total: totals.Brand + totals.Performance }
 }
 

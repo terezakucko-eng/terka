@@ -817,6 +817,9 @@ function CampaignsCard({ akce, finance, auto, pending, scope, from, to, period, 
             const before = previous ? finance.get(previous.id)?.results.revenue ?? null : null
             const facts: [string, string][] = [
               ['Náklady', formatShortMoney(costs.total || null)],
+              // the split is worth a line only when something stands on the indirect side
+              ['Přímé náklady', formatShortMoney(costs.indirect ? costs.direct : null)],
+              ['Vedlejší náklady', formatShortMoney(costs.indirect || null)],
               [daily && daily.through < daily.to ? `Tržby do ${formatDate(daily.through, false)}` : 'Tržby', formatShortMoney(f.results.revenue)],
               ['PNO', formatPercent(k.pno, 1)],
               ['Cena za návštěvu', formatMoney(k.costPerSession)],

@@ -24,21 +24,43 @@ describe('costs', () => {
   })
 
   it('sums by label', () => {
-    const totals = costTotals([{ amount: 120000, tag: 'Brand', note: '' }, { amount: 80000, tag: 'Performance', note: '' }, { amount: 5000, tag: 'Brand', note: '' }])
-    expect(totals).toEqual({ Brand: 125000, Performance: 80000, total: 205000 })
+    const totals = costTotals([{ amount: 120000, tag: 'Brand', kind: 'direct', note: '' }, { amount: 80000, tag: 'Performance', kind: 'direct', note: '' }, { amount: 5000, tag: 'Brand', kind: 'direct', note: '' }])
+    expect(totals).toEqual({ Brand: 125000, Performance: 80000, direct: 205000, indirect: 0, total: 205000 })
+  })
+
+  it('sums direct and indirect costs apart, whatever their label', () => {
+    const totals = costTotals([
+      { amount: 400000, tag: 'Brand', kind: 'direct', note: 'TV' },
+      { amount: 45000, tag: 'Brand', kind: 'indirect', note: 'výroba spotu' },
+      { amount: 80000, tag: 'Performance', kind: 'direct', note: 'PPC' },
+      { amount: 5000, tag: 'Performance', kind: 'indirect', note: 'bannery' },
+    ])
+    expect(totals).toEqual({ Brand: 445000, Performance: 85000, direct: 480000, indirect: 50000, total: 530000 })
+    expect(kpis(finance({ costs: [{ amount: 60, tag: 'Brand', kind: 'indirect', note: '' }, { amount: 40, tag: 'Performance', kind: 'direct', note: '' }], results: { revenue: 1000, orders: null, sessions: null, views: null } })).pno).toBe(0.1)
+  })
+
+  it('counts costs saved before the kinds existed as direct and keeps the invoice a cost came from', () => {
+    const f = normalizeFinance({ costs: [{ amount: 100, tag: 'Brand', note: 'TV' }, { amount: 50, tag: 'Brand', kind: 'indirect', note: 'spot', invoice: 'FP-1/2026~11' }, { amount: 7, tag: 'Brand', kind: 'jiný', invoice: 5 }] })
+    expect(f.costs).toEqual([
+      { amount: 100, tag: 'Brand', kind: 'direct', note: 'TV' },
+      { amount: 50, tag: 'Brand', kind: 'indirect', note: 'spot', invoice: 'FP-1/2026~11' },
+      { amount: 7, tag: 'Brand', kind: 'direct', note: '' },
+    ])
+    expect(cleanFinance(f).costs[1].invoice).toBe('FP-1/2026~11')
+    expect(Object.keys(cleanFinance(f).costs[0])).not.toContain('invoice')   // Firestore refuses undefined values
   })
 
   it('drops rows without an amount and tidies what is saved', () => {
-    const saved = cleanFinance(finance({ costs: [{ amount: 0, tag: 'Brand', note: 'prázdný' }, { amount: 1500.4, tag: 'Performance', note: ' SMS ' }], summary: ' ok ' }))
-    expect(saved.costs).toEqual([{ amount: 1500, tag: 'Performance', note: 'SMS' }])
+    const saved = cleanFinance(finance({ costs: [{ amount: 0, tag: 'Brand', kind: 'direct', note: 'prázdný' }, { amount: 1500.4, tag: 'Performance', kind: 'direct', note: ' SMS ' }], summary: ' ok ' }))
+    expect(saved.costs).toEqual([{ amount: 1500, tag: 'Performance', kind: 'direct', note: 'SMS' }])
     expect(saved.summary).toBe('ok')
-    expect(isEmptyFinance(finance({ costs: [{ amount: 0, tag: 'Brand', note: '' }] }))).toBe(true)
+    expect(isEmptyFinance(finance({ costs: [{ amount: 0, tag: 'Brand', kind: 'direct', note: '' }] }))).toBe(true)
   })
 
   it('survives documents saved by another version', () => {
     expect(normalizeFinance(undefined)).toEqual(emptyFinance())
     const f = normalizeFinance({ costs: [{ amount: 100, tag: 'Jiný', note: 5 }, null, { amount: -3 }], results: { revenue: '5' }, evaluated: 'ano' })
-    expect(f.costs).toEqual([{ amount: 100, tag: 'Performance', note: '' }])
+    expect(f.costs).toEqual([{ amount: 100, tag: 'Performance', kind: 'direct', note: '' }])
     expect(f.results.revenue).toBeNull()
     expect(f.evaluated).toBe(false)
     expect(f.skipped).toBe(false)
@@ -55,7 +77,7 @@ describe('costs', () => {
 
 describe('kpis', () => {
   const f = finance({
-    costs: [{ amount: 60000, tag: 'Brand', note: '' }, { amount: 90000, tag: 'Performance', note: '' }],
+    costs: [{ amount: 60000, tag: 'Brand', kind: 'direct', note: '' }, { amount: 90000, tag: 'Performance', kind: 'direct', note: '' }],
     results: { revenue: 1500000, orders: 1500, sessions: 45000, views: 300000 },
   })
 
@@ -69,7 +91,7 @@ describe('kpis', () => {
   })
 
   it('leaves out what cannot be computed', () => {
-    const k = kpis(finance({ costs: [{ amount: 1000, tag: 'Brand', note: '' }], results: { revenue: null, orders: 10, sessions: 0, views: null } }))
+    const k = kpis(finance({ costs: [{ amount: 1000, tag: 'Brand', kind: 'direct', note: '' }], results: { revenue: null, orders: 10, sessions: 0, views: null } }))
     expect(k).toMatchObject({ pno: null, costPerSession: null, costPerView: null, aov: null, conversion: null })
     expect(kpis(finance({ results: { revenue: 1000, orders: null, sessions: 100, views: null } })).pno).toBeNull()
   })
@@ -96,7 +118,7 @@ describe('evaluation', () => {
       akce({ id: 'singles', dateTo: '2026-11-11' }),
       akce({ id: 'small', dateTo: '2026-11-20' }),
     ]
-    const money = new Map([['done', finance({ evaluated: true })], ['bf', finance({ costs: [{ amount: 1, tag: 'Brand', note: '' }] })], ['small', finance({ skipped: true })]])
+    const money = new Map([['done', finance({ evaluated: true })], ['bf', finance({ costs: [{ amount: 1, tag: 'Brand', kind: 'direct', note: '' }] })], ['small', finance({ skipped: true })]])
     expect(pendingEvaluations(all, money, '2026-12-03').map((a) => a.id)).toEqual(['bf', 'singles'])
     expect(pendingEvaluations(all, money, '2026-11-30')).not.toContainEqual(expect.objectContaining({ id: 'bf' }))
   })
@@ -209,14 +231,14 @@ describe('numbers from the daily data', () => {
   })
 
   it('never reach what gets saved', () => {
-    const typed = finance({ costs: [{ amount: 100_000, tag: 'Brand', note: '' }] })
+    const typed = finance({ costs: [{ amount: 100_000, tag: 'Brand', kind: 'direct', note: '' }] })
     expect(cleanFinance(typed).results).toEqual({ revenue: null, orders: null, sessions: null, views: null })
     expect(kpis(withAuto(typed, record())).pno).toBeCloseTo(0.05)
     expect(kpis(typed).pno).toBeNull()
   })
 
   it('give lists and the export a result for campaigns nobody evaluated', () => {
-    const stored = new Map([['a1', finance({ costs: [{ amount: 100_000, tag: 'Brand', note: '' }] })], ['a9', finance({ summary: 'ok' })]])
+    const stored = new Map([['a1', finance({ costs: [{ amount: 100_000, tag: 'Brand', kind: 'direct', note: '' }] })], ['a9', finance({ summary: 'ok' })]])
     const shown = financeWithAuto(stored, new Map([['a1', record()], ['a2', record({ revenue: 5 })]]))
     expect([...shown.keys()].sort()).toEqual(['a1', 'a2', 'a9'])
     expect(shown.get('a1')?.results.revenue).toBe(2_000_000)

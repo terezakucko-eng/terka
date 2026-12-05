@@ -317,7 +317,28 @@ def _cost_tab(ws, year: int, rows, extra_after_total=(), total_off: float = 0.0,
         line += 1
 
 
-def finplan(path: str, total_off: float = 0.0, with_next_year: bool = True) -> None:
+INVOICE_HEAD = ['BGT ID', 'BGT popis', 'Číslo dokladu', 'Firma', 'Zaúčtováno', 'Popis', 'Plnění', 'Splatnost', 'BezDPH', 'Celkem', 'Měsíc', 'Rok']
+INVOICES = [
+    (518301.0, 'TV', 'FP-1001/2026', 'Televize Vzor', 'Spoty listopad', dt.datetime(2026, 11, 30), 400000.4, 11.0, 2026.0),
+    (518503.0, 'Billboardy', 'FP-1002/2026', 'Plochy Vzor', 'Billboardy Vánoce', dt.datetime(2026, 11, 20), 60000.0, 11.0, 2026.0),
+    (518332.0, 'Náklady na výrobu TV spotů', 'FP-1002/2026', 'Plochy Vzor', 'Tisk plakátů', dt.datetime(2026, 11, 20), 9000.0, 11.0, 2026.0),
+    (518777.0, 'Ostatní IT - licence', 'FP-0900/2026', 'Nástroje Vzor', 'Roční licence', None, 1000.0, 11.0, 2026.0),       # a yearly invoice booked month by month
+    (518777.0, 'Ostatní IT - licence', 'FP-0900/2026', 'Nástroje Vzor', 'Roční licence', None, 1000.0, 12.0, 2026.0),
+    (518411.0, 'Emailing', 'FP-1003/2026', 'Rozesílka Vzor', 'Dobropis', dt.datetime(2026, 11, 5), -500.0, 11.0, 2026.0),    # a credit note
+    (518411.0, 'Emailing', 'FP-1004/2026', 'Rozesílka Vzor', 'Bez částky', dt.datetime(2026, 11, 6), None, 11.0, 2026.0),
+    (518401.0, 'PPC Google - CZ', 'FP-0100/2025', 'Reklama Vzor', 'Kredit prosinec', dt.datetime(2025, 12, 31), 250000.0, 12.0, 2025.0),
+    (518401.0, 'PPC Google - CZ', 'FP-0050/2024', 'Reklama Vzor', 'Starý rok', dt.datetime(2024, 5, 31), 100.0, 5.0, 2024.0),
+    (None, 'Poznámka pod čarou', None, None, None, None, None, None, '2026-27'),
+]
+
+
+def _invoice_tab(ws, head) -> None:
+    ws.append(head)
+    for account, line, doc, supplier, what, supplied, amount, month, year in INVOICES:
+        ws.append([account, line, doc, supplier, None, what, supplied, supplied, amount, None if amount is None else amount * 1.21, month, year])
+
+
+def finplan(path: str, total_off: float = 0.0, with_next_year: bool = True, invoice_head=INVOICE_HEAD) -> None:
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
     _cost_tab(wb.create_sheet('Náklady_MKT_2026_TERKA'), 2026, COST_ROWS, total_off=total_off)
@@ -327,6 +348,8 @@ def finplan(path: str, total_off: float = 0.0, with_next_year: bool = True) -> N
     if with_next_year:
         rows = [*COST_ROWS, ('MKT_Prodejny', 'PR', 'CZ', 'Billboard u prodejny', 'Brand')]
         _cost_tab(wb.create_sheet('Náklady_MKT_2027'), 2027, rows, extra_after_total=[('PROJ_Retence', 'Retence – analýza', 'Ostatní')], actual_months=0)
+    if invoice_head:
+        _invoice_tab(wb.create_sheet('Schválené FA_VZOR'), invoice_head)
     wb.save(path)
 
 
@@ -334,7 +357,7 @@ def make(folder: str, today: dt.date = dt.date(2026, 12, 3), **options) -> dict[
     """Writes the four workbooks and returns their paths by source key."""
     paths = {key: os.path.join(folder, f'{key}.xlsx') for key in ('avengers', 'finplan', 'drivers', 'data')}
     avengers(paths['avengers'], today, **{k: options[k] for k in ('closed_through', 'rename', 'drop_tabs', 'plain_curves', 'channel_total_off') if k in options})
-    finplan(paths['finplan'], **{k: options[k] for k in ('total_off', 'with_next_year') if k in options})
+    finplan(paths['finplan'], **{k: options[k] for k in ('total_off', 'with_next_year', 'invoice_head') if k in options})
     drivers(paths['drivers'], **{k: options[k] for k in ('legend',) if k in options})
     power_bi(paths['data'], **{k: options[k] for k in ('through', 'partial') if k in options})
     return paths

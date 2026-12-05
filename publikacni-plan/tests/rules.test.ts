@@ -117,6 +117,22 @@ describe.skipIf(!host)('firestore.rules', () => {
     })
   })
 
+  it('shows the approved invoices to admins only, and nobody writes them from the app', async () => {
+    const as = (email: string) => env.authenticatedContext(email, { email, email_verified: true }).firestore()
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'plan_access/finance'), { admins: ['tereza@ruzovyslon.cz'], viewers: ['ppc@ruzovyslon.cz'] })
+      await setDoc(doc(ctx.firestore(), 'plan_invoices/2026'), { json: '[]', updatedAt: 1 })
+    })
+    const admin = as('tereza@ruzovyslon.cz')
+    await assertSucceeds(getDocs(collection(admin, 'plan_invoices')))
+    await assertFails(setDoc(doc(admin, 'plan_invoices/2026'), { json: '[]', updatedAt: 2 }))
+    await assertFails(deleteDoc(doc(admin, 'plan_invoices/2026')))
+    for (const db of [as('ppc@ruzovyslon.cz'), as('prodejna@ruzovyslon.cz'), env.unauthenticatedContext().firestore(), as('tereza@gmail.com')]) {
+      await assertFails(getDocs(collection(db, 'plan_invoices')))
+      await assertFails(getDoc(doc(db, 'plan_invoices/2026')))
+    }
+  })
+
   it('shows the state of the spreadsheet export to admins only, and nobody writes it from the app', async () => {
     const as = (email: string) => env.authenticatedContext(email, { email, email_verified: true }).firestore()
     await env.withSecurityRulesDisabled(async (ctx) => {

@@ -24,11 +24,12 @@ interface Props {
   onOpen: (kind: Row['kind'], id: string) => void
 }
 
-/** 'Náklady 200 000 Kč (Brand 120 000 Kč, Performance 80 000 Kč) · Tržby 1 250 000 Kč · PNO 16,0 %' */
+/** 'Náklady 200 000 Kč (Brand 120 000 Kč, Performance 80 000 Kč; z toho vedlejší 15 000 Kč) · Tržby 1 250 000 Kč · PNO 16,0 %' */
 export function financeLine(f: Finance | undefined): string {
   if (!f) return ''
   const t = costTotals(f.costs)
-  const split = t.Brand && t.Performance ? ` (Brand ${formatMoney(t.Brand)}, Performance ${formatMoney(t.Performance)})` : t.Brand ? ' (Brand)' : t.Performance ? ' (Performance)' : ''
+  const labels = t.Brand && t.Performance ? `Brand ${formatMoney(t.Brand)}, Performance ${formatMoney(t.Performance)}` : t.Brand ? 'Brand' : t.Performance ? 'Performance' : ''
+  const split = labels ? ` (${labels}${t.indirect ? `; z toho vedlejší ${formatMoney(t.indirect)}` : ''})` : ''
   const pno = kpis(f).pno
   return [
     t.total ? `Náklady ${formatMoney(t.total)}${split}` : '',

@@ -167,6 +167,24 @@ class Default(unittest.TestCase):
         self.assertEqual((data['sources'][3]['name'], data['sources'][3]['updated']), ('Moje tabulka', '2026-12-03'))
 
 
+    def test_invoices_keep_what_assigning_costs_needs(self):
+        invoices = self.data['invoices']
+        self.assertEqual(sorted(invoices), ['2024', '2025', '2026'])
+        self.assertEqual(invoices['2026'][1], ['FP-1002/2026~11', 'FP-1002/2026', '2026-11-20', '2026-11', 'Billboardy', 'Plochy Vzor', 'Billboardy Vánoce', 60000])
+        ids = [r[0] for r in invoices['2026']]
+        self.assertEqual(len(ids), len(set(ids)))                                    # a document split into rows or months keeps one id per part
+        self.assertIn('FP-1002/2026~11~2', ids)
+        self.assertEqual([r[2:4] for r in invoices['2026'] if r[1] == 'FP-0900/2026'], [['', '2026-11'], ['', '2026-12']])   # no day of supply: the booked month stands
+        self.assertEqual(invoices['2026'][0][7], 400000)                              # whole crowns
+        self.assertFalse(any(r[1] in ('FP-1003/2026', 'FP-1004/2026') for r in invoices['2026']))   # credit notes and empty amounts are left out
+
+    def test_missing_invoice_tab_does_not_stop_the_dashboard(self):
+        data, report = built(invoice_head=None)
+        self.assertIsNone(data['invoices'])
+        self.assertTrue(any('invoices' in n for n in report['notes']))
+        self.assertTrue(data['costs'])
+
+
 class Calendar(unittest.TestCase):
     def test_a_month_counts_once_its_last_day_settled(self):
         data, _ = built(dt.date(2027, 1, 1))                                                   # 30 Dec is the newest settled day

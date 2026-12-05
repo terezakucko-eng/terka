@@ -18,8 +18,16 @@ rs-publikacni-plan.netlify.app.
   Na telefonu se otazník otevře ťuknutím.
 - **Odkazy** (Basecamp, soupis produktů, rodný list, grafika, SMS) u akce i publikace: vyplněné pole má
   vedle sebe „Otevřít“, v seznamu jsou odkazy jako štítky. Nabízí se jen webové adresy (`isWebLink`).
-- **Náklady kampaně**: u akce z ročního plánu řádky „částka, štítek Brand / Performance, za co“.
-  Součty po štítcích jsou vidět ve formuláři, v seznamu i v dashboardu.
+- **Náklady kampaně**: u akce z ročního plánu řádky „částka, za co, štítek Brand / Performance,
+  přímý / vedlejší náklad“. Přímý náklad platí kampaň sama za to, aby se dostala k lidem (média,
+  honoráře, kredit v reklamních systémech), vedlejší je všechno kolem (výroba spotu, grafika, tisk,
+  překlady, licence). Starší náklady bez tohoto údaje se počítají jako přímé. Správci financí mají
+  u nákladů tlačítko **Přidat z faktur**: nabídne schválené faktury z finančního plánu kolem termínu
+  kampaně (ty, které v popisu zmiňují její název, jsou první), jde v nich hledat a štítek i druh
+  nákladu se odhadne z rozpočtové řádky. Částka se do kampaně zkopíruje a jde upravit; u faktury je
+  vidět, jestli už ji má jiná akce. Ve finančním plánu se nic nemění.
+  Součty (přímé, vedlejší, Brand, Performance) jsou vidět ve formuláři, v seznamu, v dashboardu
+  i v exportu do CSV.
 - **Vyhodnocení kampaně**: jakmile kampaň skončí, nahoře v appce se objeví upozornění „čekají na
   vyhodnocení“ (60 dní od konce, dokud není zaškrtnuté „Vyhodnoceno“). Kampaň, která se vyhodnocovat
   nebude, má v detailu volbu „Nevyhodnocovat“: appka na ni neupozorní a v seznamu i v dashboardu má
@@ -64,7 +72,8 @@ odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publika
   `yearlyPlans` zůstávají, jak byly, dokud stará appka běží.
 - Peníze jsou zvlášť, aby je pravidla mohla schovat: `plan_finance/{id akce}` (náklady, výsledky,
   vyhodnocení), `plan_access/finance` (`admins` a `viewers`, e-maily malými písmeny; dokud dokument
-  neexistuje, nevidí peníze nikdo, první verzi je potřeba založit ručně) a `plan_metrics`.
+  neexistuje, nevidí peníze nikdo, první verzi je potřeba založit ručně), `plan_metrics` a
+  `plan_invoices` (schválené faktury po letech; čtou je jen správci financí, zapisuje ranní úloha).
 - Data dashboardu (`plan_metrics`) appka jen čte, nepočítá je ani neupravuje. Pět dokumentů `meta`,
   `months`, `channels`, `costs` a `days` (každý s polem `json` jako text a s `updatedAt`) nese data,
   šestý `status` říká, jak dopadlo poslední automatické obnovení a sedmý `campaigns` nese výsledky
@@ -185,6 +194,13 @@ v Google Cloud console (IAM) potřebuje ještě role *Firebase Rules Admin* a *S
   který ještě běží. K němu úloha navíc ukládá útratu z reklamních systémů od začátku měsíce
   (pole `spend`, z listu `RRRR_MM Kanály výpočet` denního přehledu: Google Ads, Sklik, srovnávače,
   affiliate, SMS, e-mailing) a dashboard u každé položky ukáže vyšší z obou čísel.
+
+- **Faktury ke kampaním**: list `Schválené FA…` finančního plánu (rozpočtová řádka, číslo dokladu,
+  dodavatel, popis, datum plnění, částka bez DPH, měsíc a rok zaúčtování). Úloha ukládá letošní a
+  loňské řádky do `plan_invoices/<rok>`, dobropisy a řádky bez částky vynechá. Doklad rozdělený na
+  víc řádků nebo měsíců má každou část zvlášť. Když list chybí nebo vypadá jinak, faktury se
+  přeskočí a dashboard se obnoví normálně. Úloha nikdy nepřiřazuje faktury ke kampaním sama: to
+  dělá člověk v okně akce.
 
 Nový měsíc ani nový rok nepotřebují zásah: listy `RRRR_MM Přehled trhů`, `RRRR_MM Křivky targetu`,
 `RRRR_MM Kanály výpočet`, `RRRR_MM Kanály vstupy` a `Náklady_MKT_<rok>` si úloha najde podle názvu. Kopie se slovem ZÁLOHA přeskočí.

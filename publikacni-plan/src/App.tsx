@@ -15,12 +15,13 @@ import { Logo, Sidebar } from './components/Sidebar'
 import { Button, cx, inputClass, Segmented, Spinner, toggle, useToast } from './components/ui'
 import { type TimelineItem, YearTimeline } from './components/YearTimeline'
 import { isDemo } from './config'
-import { movePublikace, resetDemo, useAkce, useAuth, useAutoResults, useFinance, useFinanceAccess, useLists, useMetrics, usePublikace, useTemplates } from './data/store'
+import { movePublikace, resetDemo, useAkce, useAuth, useAutoResults, useFinance, useFinanceAccess, useInvoices, useLists, useMetrics, usePublikace, useTemplates } from './data/store'
 import { hue } from './lib/colors'
 import { download, toCsv } from './lib/csv'
 import { addDays, daysInMonth, formatDate, formatRange, iso, monthOf, monthTitle, todayISO, yearOf, type ISODate } from './lib/dates'
 import { isFiltered, matchAkce, matchPublikace } from './lib/filters'
-import { autoResultsFor, canSeeFinance, costTotals, emptyFinance, type Finance, financeWithAuto, kpis, pendingEvaluations } from './lib/finance'
+import { autoResultsFor, canSeeFinance, costTotals, emptyFinance, type Finance, financeWithAuto, isFinanceAdmin, kpis, pendingEvaluations } from './lib/finance'
+import { usedInvoices } from './lib/invoices'
 import { HELP } from './lib/help'
 import { domainSummary, storeSummary } from './lib/format'
 import { type Akce, brandsOf, emptyLinks, type Lists, type Person, type Publikace, SIGNIFICANT_DAY, splitDomain, STATUS, statusOf, uniq } from './lib/model'
@@ -70,6 +71,9 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
   const counted = useAutoResults(money)
   const metricsLive = useMetrics(money && view === 'dashboard')
   const [dialog, setDialog] = useState<Dialog | null>(null)
+  // Approved invoices are offered in a campaign's window; they name suppliers, so only finance admins get them.
+  const invoiceAdmin = access !== null && isFinanceAdmin(access, person.email)
+  const invoices = useInvoices(invoiceAdmin && dialog?.kind === 'a')
   const [menuOpen, setMenuOpen] = useState(false)
 
   // "What goes out next" always looks at today, whatever month is on screen.
@@ -90,6 +94,8 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
   const error = pubs.error || akceLive.error
   const pending = useMemo(() => (money && financeLive.data ? pendingEvaluations(allAkce, financeLive.data, today) : []), [money, financeLive.data, allAkce, today])
   const pendingIds = useMemo(() => new Set(pending.map((a) => a.id)), [pending])
+  const invoiceUse = useMemo(() => usedInvoices(finance), [finance])
+  const invoicesUsedElsewhere = (akceId: string) => new Map([...invoiceUse].flatMap(([invoice, id]) => (id === akceId ? [] : [[invoice, akceById.get(id)?.name ?? 'jiná akce'] as const])))
   // Results counted from the daily numbers, for the campaigns that still have the dates they were counted for;
   // lists and the export show them wherever nobody typed a result.
   const auto = useMemo(() => autoResultsFor(allAkce, counted), [allAkce, counted])
@@ -409,6 +415,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
           person={person}
           today={today}
           finance={money ? finance.get(dialog.draft.id ?? '') ?? emptyFinance() : undefined}
+          invoices={invoiceAdmin ? { invoices, usedElsewhere: invoicesUsedElsewhere(dialog.draft.id ?? '') } : undefined}
           auto={money ? counted.get(dialog.draft.id ?? '') : undefined}
           onClose={closeDialog}
           onOpenPublikace={openPublikace}
@@ -476,7 +483,7 @@ function groupOrder(kind: 'akce' | 'publikace', group: string, akce: Akce[], pub
   return uniq([...base.filter((g) => used.includes(g)), ...used])
 }
 
-const MONEY_COLUMNS = ['Náklady Brand', 'Náklady Performance', 'Náklady celkem', 'Tržby bez DPH', 'Objednávky', 'Návštěvy', 'Zhlédnutí', 'PNO %', 'Vyhodnoceno']
+const MONEY_COLUMNS = ['Náklady Brand', 'Náklady Performance', 'Náklady přímé', 'Náklady vedlejší', 'Náklady celkem', 'Tržby bez DPH', 'Objednávky', 'Návštěvy', 'Zhlédnutí', 'PNO %', 'Vyhodnoceno']
 
 /** Costs and results of a plan item as export cells; empty for publications and items without any. */
 function moneyCells(f: Finance | undefined): (string | number)[] {
@@ -484,7 +491,7 @@ function moneyCells(f: Finance | undefined): (string | number)[] {
   const t = costTotals(f.costs)
   const pno = kpis(f).pno
   const { revenue, orders, sessions, views } = f.results
-  return [t.Brand || '', t.Performance || '', t.total || '', revenue ?? '', orders ?? '', sessions ?? '', views ?? '', pno === null ? '' : (pno * 100).toFixed(1).replace('.', ','), f.evaluated ? 'ano' : f.skipped ? 'nevyhodnocuje se' : '']
+  return [t.Brand || '', t.Performance || '', t.direct || '', t.indirect || '', t.total || '', revenue ?? '', orders ?? '', sessions ?? '', views ?? '', pno === null ? '' : (pno * 100).toFixed(1).replace('.', ','), f.evaluated ? 'ano' : f.skipped ? 'nevyhodnocuje se' : '']
 }
 
 function exportCsv(rows: Row[], year: number, akceById: Map<string, Akce>, lists: Lists, today: ISODate, finance?: Map<string, Finance>) {
