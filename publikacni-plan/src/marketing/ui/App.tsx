@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type HistoryReader } from '../data/competitorHistory'
 import { type Data, Store } from '../data/planStore'
 import { SheetError, type SheetsApi } from '../data/sheets'
 import { shiftToYear } from '../lib/calendar'
@@ -28,6 +29,8 @@ export interface AppProps {
   /** The connection cannot write; everything is read-only. */
   readOnly?: boolean
   saveFile?: (filename: string, content: string) => Promise<void>
+  /** Read-only access to the older competitor spreadsheets. */
+  history?: HistoryReader
 }
 
 type Dialog =
@@ -47,7 +50,7 @@ const errorText = (e: unknown): string => (e instanceof SheetError ? e.message :
 
 const plural = (n: number, one: string, few: string, many: string): string => (n === 1 ? one : n >= 2 && n <= 4 ? few : many)
 
-export function App({ api, who, demo, readOnly: connectionReadOnly, saveFile }: AppProps) {
+export function App({ api, who, demo, readOnly: connectionReadOnly, saveFile, history }: AppProps) {
   const store = useMemo(() => new Store(api, () => who || 'Neznámý'), [api, who])
   const [data, setData] = useState<Data | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -194,7 +197,7 @@ export function App({ api, who, demo, readOnly: connectionReadOnly, saveFile }: 
   }
 
   const ctx: Ctx | null = data && {
-    data, today, byId, visible, filters: effectiveFilters, statusOf, readOnly, busy, competitors: data.competitors,
+    data, today, byId, visible, filters: effectiveFilters, statusOf, readOnly, busy, competitors: data.competitors, history,
     openActivity: (id) => setDialog({ kind: 'activity', id }),
     newActivity: (prefill, suggestionKey) => { if (!readOnly) setDialog({ kind: 'new', prefill: prefill ?? {}, suggestionKey }) },
     evaluate: (ids) => {

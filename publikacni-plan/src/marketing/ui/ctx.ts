@@ -1,5 +1,6 @@
 import { type ISODate } from '../lib/dates'
 import { type Activity, type ActivityInput, type CompetitorAction, type Result } from '../lib/model'
+import { type HistoryReader } from '../data/competitorHistory'
 import { type Data } from '../data/planStore'
 import { type Filters } from '../lib/stats'
 
@@ -27,6 +28,8 @@ export interface Ctx {
   /** When the browser can save a file for the person. */
   saveFile?: (filename: string, content: string) => void
   competitors: CompetitorAction[]
+  /** Reads the older competitor spreadsheets for the report; without it the report has only the plan's own rows. */
+  history?: HistoryReader
 }
 
 export type View = 'kalendar' | 'seznam' | 'vyhodnoceni' | 'rocni-prehled' | 'doporuceni' | 'konkurence'
