@@ -6,22 +6,27 @@ import { AvengersView } from './avengers/AvengersView'
 import { MarketingView } from './marketing/MarketingView'
 import { EvaluationAlert } from './components/EvaluationAlert'
 import { AkceModal, type AkceDraft } from './components/AkceModal'
+import { LayerNote, LayersControl } from './components/Layers'
 import { groupByMonth, ListView, type Row } from './components/ListView'
 import { Login } from './components/Login'
 import { MonthCalendar, pubHue } from './components/MonthCalendar'
 import { PublikaceModal, type PublikaceDraft } from './components/PublikaceModal'
+import { Report } from './components/Report'
 import { SettingsView } from './components/SettingsView'
 import { Logo, Sidebar } from './components/Sidebar'
 import { Button, cx, inputClass, Segmented, Spinner, toggle, useToast } from './components/ui'
 import { type TimelineItem, YearTimeline } from './components/YearTimeline'
 import { isDemo } from './config'
-import { movePublikace, resetDemo, useAkce, useAuth, useAutoResults, useFinance, useFinanceAccess, useLists, useMetrics, usePublikace, useTemplates } from './data/store'
+import { useCalendarOverlay } from './data/sheetLayers'
+import { movePublikace, resetDemo, useAkce, useAuth, useAutoResults, useFinance, useFinanceAccess, useInvoices, useLists, useMetrics, usePublikace, useTemplates } from './data/store'
 import { hue } from './lib/colors'
 import { download, toCsv } from './lib/csv'
 import { addDays, daysInMonth, formatDate, formatRange, iso, monthOf, monthTitle, todayISO, yearOf, type ISODate } from './lib/dates'
 import { isFiltered, matchAkce, matchPublikace } from './lib/filters'
-import { autoResultsFor, canSeeFinance, costTotals, emptyFinance, type Finance, financeWithAuto, kpis, pendingEvaluations } from './lib/finance'
+import { autoResultsFor, canSeeFinance, costTotals, emptyFinance, type Finance, financeWithAuto, isFinanceAdmin, kpis, pendingEvaluations } from './lib/finance'
+import { usedInvoices } from './lib/invoices'
 import { HELP } from './lib/help'
+import { type Layers, rememberLayers } from './lib/layers'
 import { domainSummary, storeSummary } from './lib/format'
 import { type Akce, brandsOf, emptyLinks, type Lists, type Person, type Publikace, SIGNIFICANT_DAY, splitDomain, STATUS, statusOf, uniq } from './lib/model'
 import { applyTemplate, rememberedTemplateId } from './lib/templates'
@@ -62,15 +67,25 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
   const akceLive = useAkce(true)
   const lists = useLists(true)
   const templates = useTemplates(true)
-  // Costs, results and the dashboard are only for people listed in the finance access.
+  // Costs, results, the dashboard and the report are only for people listed in the finance access.
   const access = useFinanceAccess(true)
   const money = access !== null && canSeeFinance(access, person.email)
   const financeLive = useFinance(money)
   const finance = financeLive.data ?? NO_FINANCE
   const counted = useAutoResults(money)
-  const metricsLive = useMetrics(money && view === 'dashboard')
+  const metricsLive = useMetrics(money && (view === 'dashboard' || view === 'report'))
   const [dialog, setDialog] = useState<Dialog | null>(null)
+  // Approved invoices are offered in a campaign's window; they name suppliers, so only finance admins get them.
+  const invoiceAdmin = access !== null && isFinanceAdmin(access, person.email)
+  const invoices = useInvoices(invoiceAdmin && dialog?.kind === 'a')
   const [menuOpen, setMenuOpen] = useState(false)
+  // Read-only layers of the calendar and the timeline (public holidays, marketing plan, competition).
+  const { overlay, sheet } = useCalendarOverlay(state.layers, view === 'kalendar' || view === 'rok', filters, lists.domains, money, today)
+  const setLayers = (layers: Layers) => {
+    rememberLayers(layers)
+    update({ layers })
+  }
+  const openMarketing = () => update({ view: 'marketing' })
 
   // "What goes out next" always looks at today, whatever month is on screen.
   const agendaYears = [yearOf(today), yearOf(addDays(today, 13))]
@@ -90,6 +105,8 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
   const error = pubs.error || akceLive.error
   const pending = useMemo(() => (money && financeLive.data ? pendingEvaluations(allAkce, financeLive.data, today) : []), [money, financeLive.data, allAkce, today])
   const pendingIds = useMemo(() => new Set(pending.map((a) => a.id)), [pending])
+  const invoiceUse = useMemo(() => usedInvoices(finance), [finance])
+  const invoicesUsedElsewhere = (akceId: string) => new Map([...invoiceUse].flatMap(([invoice, id]) => (id === akceId ? [] : [[invoice, akceById.get(id)?.name ?? 'jiná akce'] as const])))
   // Results counted from the daily numbers, for the campaigns that still have the dates they were counted for;
   // lists and the export show them wherever nobody typed a result.
   const auto = useMemo(() => autoResultsFor(allAkce, counted), [allAkce, counted])
@@ -203,17 +220,17 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
 
   return (
     <div className="min-h-screen bg-canvas text-ink lg:grid lg:grid-cols-[272px_minmax(0,1fr)]">
-      <div className="hidden border-r border-line lg:sticky lg:top-0 lg:block lg:h-screen">{sidebar()}</div>
+      <div className="app-chrome hidden border-r border-line lg:sticky lg:top-0 lg:block lg:h-screen">{sidebar()}</div>
 
       {menuOpen && (
-        <div className="fade-in fixed inset-0 z-40 bg-ink/30 lg:hidden" onMouseDown={(e) => e.target === e.currentTarget && setMenuOpen(false)}>
+        <div className="app-chrome fade-in fixed inset-0 z-40 bg-ink/30 lg:hidden" onMouseDown={(e) => e.target === e.currentTarget && setMenuOpen(false)}>
           <div className="h-full w-[296px] max-w-[88vw] border-r border-line shadow-panel">{sidebar(() => setMenuOpen(false))}</div>
         </div>
       )}
 
       <div className="min-w-0">
         {isDemo && (
-          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-accent-soft px-4 py-2 text-center text-xs text-ink">
+          <div className="app-chrome flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-accent-soft px-4 py-2 text-center text-xs text-ink">
             <span><strong>Ukázka</strong> s daty ze staré appky. Změny se ukládají jen v tomto prohlížeči, ostatní je neuvidí.</span>
             <button type="button" className="rounded-md px-2 py-0.5 font-bold text-accent ring-1 ring-accent/40 hover:bg-accent/10" onClick={() => { resetDemo(); toast('Ukázka je zase na začátku') }}>
               Začít znovu
@@ -221,7 +238,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
           </div>
         )}
 
-        <div className="sticky top-[env(safe-area-inset-top,0px)] z-30 flex items-center gap-3 border-b border-line bg-surface/90 px-4 py-2.5 backdrop-blur lg:hidden">
+        <div className="app-chrome sticky top-[env(safe-area-inset-top,0px)] z-30 flex items-center gap-3 border-b border-line bg-surface/90 px-4 py-2.5 backdrop-blur lg:hidden">
           <button type="button" onClick={() => setMenuOpen(true)} className="rounded-lg p-1.5 text-muted hover:bg-raised" aria-label="Menu a filtry">
             <Menu className="size-5" />
           </button>
@@ -233,7 +250,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
         <main className="space-y-6 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
           {view === 'nastaveni' ? (
             <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Nastavení</h1>
-          ) : view === 'dashboard' || view === 'avengers' || view === 'marketing' ? null : (
+          ) : view === 'dashboard' || view === 'report' || view === 'avengers' || view === 'marketing' ? null : (
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
               <div className="min-w-0">
                 <h1 className="font-display text-3xl leading-tight font-semibold tracking-tight text-ink tabular-nums sm:text-4xl">
@@ -269,7 +286,9 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                     </Button>
                   </>
                 )}
-                <label className="relative w-full sm:w-56">
+                {(view === 'kalendar' || view === 'rok') && <LayersControl layers={state.layers} onChange={setLayers} />}
+                {/* The timeline has the most controls; a shorter search keeps them on one line on a laptop. */}
+                <label className={cx('relative min-w-36 flex-1 sm:flex-none', view === 'rok' ? 'sm:w-36' : 'sm:w-56')}>
                   <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-faint" />
                   <input className={cx(inputClass, 'pl-8')} type="search" value={filters.q} onChange={(e) => update({ filters: { ...filters, q: e.target.value } })} placeholder="Hledat…" aria-label="Hledat" />
                 </label>
@@ -325,6 +344,31 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                 />
               )}
             </>
+          ) : view === 'report' ? (
+            access === null || (money && metricsLive.data === null && !metricsLive.error) ? (
+              <Spinner />
+            ) : !money ? (
+              <div className="rounded-2xl bg-surface px-5 py-6 text-sm text-muted ring-1 ring-line">
+                <p className="font-semibold text-ink">Report je jen pro lidi s přístupem k financím.</p>
+                <p className="mt-1">Přístup přidává správce v Nastavení, v části „Kdo vidí peníze“.</p>
+              </div>
+            ) : metricsLive.error ? (
+              <div className="rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">Data pro report se nepodařilo načíst: {metricsLive.error}</div>
+            ) : metricsLive.data && (
+              <Report
+                metrics={metricsLive.data}
+                akce={allAkce}
+                finance={finance}
+                auto={auto}
+                pending={pendingIds}
+                templates={templates}
+                lists={lists}
+                person={person}
+                dash={state.dash}
+                onDash={(patch) => update({ dash: { ...state.dash, ...patch } })}
+                onOpenAkce={openAkce}
+              />
+            )
           ) : (
             <>
               {allPubs.length === 0 && allAkce.length === 0 && !error && (
@@ -335,6 +379,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                 </div>
               )}
               <EvaluationAlert pending={pending} onOpen={openAkce} />
+              <LayerNote sheet={sheet} onOpenMarketing={openMarketing} />
               {view === 'kalendar' && (
                 <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_300px]">
                   <MonthCalendar
@@ -352,6 +397,9 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                     onMove={move}
                     onLegend={legendClick}
                     activeLegend={state.colors === 'kanal' ? filters.channels : state.colors === 'znacka' ? filters.brands : []}
+                    layers={state.layers}
+                    overlay={overlay}
+                    onOpenMarketing={openMarketing}
                   />
                   <Agenda
                     className="max-md:order-first 2xl:sticky 2xl:top-6 2xl:max-h-[calc(100vh-3rem)] 2xl:overflow-y-auto 2xl:pr-1"
@@ -375,6 +423,9 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                   compact={mode === 'publikace'}
                   emptyText={groupKey === 'prodejna' ? 'V tomto roce zatím nic není přiřazené ke konkrétní prodejně. Prodejny vybereš ve formuláři publikace nebo akce.' : undefined}
                   onOpen={open}
+                  layers={state.layers}
+                  overlay={overlay}
+                  onOpenMarketing={openMarketing}
                 />
               )}
               {view === 'seznam' && (
@@ -409,6 +460,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
           person={person}
           today={today}
           finance={money ? finance.get(dialog.draft.id ?? '') ?? emptyFinance() : undefined}
+          invoices={invoiceAdmin ? { invoices, usedElsewhere: invoicesUsedElsewhere(dialog.draft.id ?? '') } : undefined}
           auto={money ? counted.get(dialog.draft.id ?? '') : undefined}
           onClose={closeDialog}
           onOpenPublikace={openPublikace}
@@ -476,7 +528,7 @@ function groupOrder(kind: 'akce' | 'publikace', group: string, akce: Akce[], pub
   return uniq([...base.filter((g) => used.includes(g)), ...used])
 }
 
-const MONEY_COLUMNS = ['Náklady Brand', 'Náklady Performance', 'Náklady celkem', 'Tržby bez DPH', 'Objednávky', 'Návštěvy', 'Zhlédnutí', 'PNO %', 'Vyhodnoceno']
+const MONEY_COLUMNS = ['Náklady Brand', 'Náklady Performance', 'Náklady přímé', 'Náklady vedlejší', 'Náklady celkem', 'Tržby bez DPH', 'Objednávky', 'Návštěvy', 'Zhlédnutí', 'PNO %', 'Vyhodnoceno']
 
 /** Costs and results of a plan item as export cells; empty for publications and items without any. */
 function moneyCells(f: Finance | undefined): (string | number)[] {
@@ -484,7 +536,7 @@ function moneyCells(f: Finance | undefined): (string | number)[] {
   const t = costTotals(f.costs)
   const pno = kpis(f).pno
   const { revenue, orders, sessions, views } = f.results
-  return [t.Brand || '', t.Performance || '', t.total || '', revenue ?? '', orders ?? '', sessions ?? '', views ?? '', pno === null ? '' : (pno * 100).toFixed(1).replace('.', ','), f.evaluated ? 'ano' : f.skipped ? 'nevyhodnocuje se' : '']
+  return [t.Brand || '', t.Performance || '', t.direct || '', t.indirect || '', t.total || '', revenue ?? '', orders ?? '', sessions ?? '', views ?? '', pno === null ? '' : (pno * 100).toFixed(1).replace('.', ','), f.evaluated ? 'ano' : f.skipped ? 'nevyhodnocuje se' : '']
 }
 
 function exportCsv(rows: Row[], year: number, akceById: Map<string, Akce>, lists: Lists, today: ISODate, finance?: Map<string, Finance>) {

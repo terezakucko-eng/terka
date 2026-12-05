@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarHeart, ChartNoAxesCombined, ClipboardList, GanttChart, List, LogOut, Monitor, Moon, Plus, Radar, Settings, Store, Sun, X } from 'lucide-react'
+import { CalendarDays, CalendarHeart, ChartNoAxesCombined, ClipboardList, FileChartColumn, GanttChart, List, LogOut, Monitor, Moon, Plus, Radar, Settings, Store, Sun, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { isDemo } from '../config'
 import { logOut } from '../data/store'
@@ -15,6 +15,7 @@ const NAV: [View, string, typeof CalendarDays][] = [
   ['rok', 'Rok', GanttChart],
   ['seznam', 'Seznam', List],
   ['dashboard', 'Dashboard', ChartNoAxesCombined],
+  ['report', 'Report', FileChartColumn],
   ['avengers', 'Avengers', Radar],
   ['marketing', 'Marketingový plán', ClipboardList],
   ['nastaveni', 'Nastavení', Settings],
@@ -29,7 +30,7 @@ interface Props {
   filters: Filters
   onFilters: (f: Filters) => void
   showChannels: boolean
-  /** The dashboard holds money data: offered only to people with the finance access. */
+  /** The dashboard and the report hold money data: offered only to people with the finance access. */
   showDashboard: boolean
   brandCounts: Map<string, number>
   person: Person
@@ -87,7 +88,7 @@ export function Sidebar({ view, onView, lists, filters, onFilters, showChannels,
       </div>
 
       <nav aria-label="Pohledy" className="space-y-0.5">
-        {NAV.filter(([v]) => (v !== 'dashboard' && v !== 'avengers') || showDashboard).map(([v, label, Icon]) => (
+        {NAV.filter(([v]) => (v !== 'dashboard' && v !== 'report' && v !== 'avengers') || showDashboard).map(([v, label, Icon]) => (
           <button
             key={v}
             type="button"
@@ -103,7 +104,7 @@ export function Sidebar({ view, onView, lists, filters, onFilters, showChannels,
         ))}
       </nav>
 
-      {view !== 'nastaveni' && view !== 'dashboard' && view !== 'avengers' && view !== 'marketing' && (
+      {view !== 'nastaveni' && view !== 'dashboard' && view !== 'report' && view !== 'avengers' && view !== 'marketing' && (
         <div className="space-y-5">
           <section>
             <SectionTitle action={isFiltered(filters) && (

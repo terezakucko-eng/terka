@@ -4,7 +4,8 @@
 Runs every morning from .github/workflows/dashboard-publikacni-plan.yml. Needs two secrets in the environment:
 
   FIREBASE_SERVICE_ACCOUNT  JSON key of a service account of the Firebase project. The source spreadsheets are
-                            shared with its e-mail for reading; it writes the collection plan_metrics.
+                            shared with its e-mail for reading; it writes the collections plan_metrics
+                            and plan_invoices.
   DASHBOARD_SOURCES         where the four spreadsheets are, as JSON or as lines "key=value" with the keys
                             avengers, finplan, drivers, data (a link or a file ID each) and optionally
                             historyThrough=YYYY-MM (overrides what the budget model says about its history).
@@ -15,6 +16,10 @@ What is stored (collection plan_metrics, each document { json, updatedAt }):
   meta, months, channels, costs, days   the dataset, replaced together and only when something changed
   campaigns                             what the daily numbers say about the campaigns of the plan (campaigns.py)
   status                                { checkedAt, ok, problems } of the last run, shown in the dashboard
+
+Next to it the collection plan_invoices keeps the approved invoices of this year and the year before, one
+document per year ({ json, updatedAt }). The app offers them when somebody assigns costs to a campaign; only
+finance admins can read them. A problem with the invoices never stops the dashboard data.
 
 The plan itself is only read, and of it only the type, dates and domains of its items (collection plan_akce).
 Nothing people wrote is ever changed: the campaign numbers live here, next to the dashboard data.
@@ -51,6 +56,7 @@ SHEET = 'application/vnd.google-apps.spreadsheet'
 XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 FOLDER = 'application/vnd.google-apps.folder'
 COLLECTION = 'plan_metrics'
+INVOICES = 'plan_invoices'
 PLAN = 'plan_akce'
 PRAGUE = zoneinfo.ZoneInfo('Europe/Prague')
 RETRY_SECONDS = 3
@@ -172,10 +178,10 @@ class Store:
         self.db = f'projects/{project}/databases/(default)'
         self.base = f'{host}/v1/{self.db}/documents'
 
-    def read(self) -> dict[str, dict]:
-        res = call(self.session, 'GET', f'{self.base}/{COLLECTION}', params={'pageSize': 50})
+    def read(self, collection: str = COLLECTION) -> dict[str, dict]:
+        res = call(self.session, 'GET', f'{self.base}/{collection}', params={'pageSize': 50})
         if res is None or not res.ok:
-            raise Problem(f'Firestore: reading {COLLECTION} failed ({getattr(res, "status_code", "no answer")})', 'Nepodařilo se přečíst data uložená v appce.')
+            raise Problem(f'Firestore: reading {collection} failed ({getattr(res, "status_code", "no answer")})', 'Nepodařilo se přečíst data uložená v appce.')
         out = {}
         for d in res.json().get('documents', []):
             fields = d.get('fields', {})
@@ -200,13 +206,13 @@ class Store:
             if not page:
                 return out
 
-    def write(self, docs: dict[str, str], now: int) -> None:
+    def write(self, docs: dict[str, str], now: int, collection: str = COLLECTION) -> None:
         """All documents in one commit, so the dashboard never sees half of a load."""
-        writes = [{'update': {'name': f'{self.db}/documents/{COLLECTION}/{name}', 'fields': {'json': {'stringValue': body}, 'updatedAt': {'integerValue': str(now)}}}} for name, body in docs.items()]
+        writes = [{'update': {'name': f'{self.db}/documents/{collection}/{name}', 'fields': {'json': {'stringValue': body}, 'updatedAt': {'integerValue': str(now)}}}} for name, body in docs.items()]
         res = call(self.session, 'POST', f'{self.base}:commit', json={'writes': writes})
         if res is None or not res.ok:
             raise Problem(f'Firestore: the commit failed ({getattr(res, "status_code", "no answer")})', 'Nová data se nepodařilo uložit.')
-        stored = self.read()
+        stored = self.read(collection)
         if any(stored.get(name, {}).get('json') != body for name, body in docs.items()):
             raise Problem('Firestore: what was stored differs from what was sent', 'Uložená data se po zápisu neshodují s odeslanými.')
 
@@ -243,6 +249,25 @@ def campaign_document(store: Store, stored: dict[str, dict], known: dict, as_of:
     merged = campaigns.merge(fresh, before, plan)
     log(f'campaigns: {len(plan)} in the plan, {len(fresh)} counted from the daily numbers, {len(merged) - len(fresh)} kept from earlier runs')
     return checks.encode(merged)
+
+
+def store_invoices(store: Store, invoices: dict | None, as_of: str, now: int, dry_run: bool) -> None:
+    """Approved invoices of the year of the data and the year before, one document per year. Never fails the run."""
+    if not invoices:
+        return
+    years = [y for y in (as_of[:4], str(int(as_of[:4]) - 1)) if invoices.get(y)]
+    docs = {y: checks.encode(invoices[y]) for y in years}
+    for y in [y for y, body in docs.items() if len(body.encode()) > checks.MAX_BYTES]:
+        log(f'::warning::the invoices of {y} do not fit into one document and were left out')
+        del docs[y]
+    try:
+        stored = store.read(INVOICES)
+        changed = {y: body for y, body in docs.items() if stored.get(y, {}).get('json') != body}
+        log('invoices: ' + ', '.join(f'{y} {len(invoices[y])} rows' + (' (changed)' if y in changed else '') for y in docs))
+        if changed and not dry_run:
+            store.write(changed, now, INVOICES)
+    except Problem as e:
+        log(f'::warning::{e.public}; the invoices stay as they were')
 
 
 # ---------- the run ----------
@@ -323,6 +348,8 @@ def run(args) -> int:
             status = checks.encode({'checkedAt': now, 'ok': True, 'problems': []})
             store.write({**writes, 'status': status}, now)
             log('stored' if changed else 'nothing new, only the time of the check was stored')
+        if store:
+            store_invoices(store, dataset.get('invoices'), dataset['asOf'], now, args.dry_run)
         return 0
     except Exception as e:
         if isinstance(e, Problem):

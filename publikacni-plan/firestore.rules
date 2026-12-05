@@ -76,10 +76,22 @@ service cloud.firestore {
       allow write: if isFinanceAdmin();
     }
 
+    // Schválené faktury z finančního plánu, které appka nabízí při přiřazování nákladů ke kampani. Nahrává je
+    // ranní úloha (servisní účet). Jsou v nich dodavatelé a částky jednotlivých dokladů, proto je čtou jen správci.
+    match /plan_invoices/{id} {
+      allow read: if isFinanceAdmin();
+    }
+
     // Export plánu do Google tabulky: kam se zapisuje a jak dopadl poslední běh. Zapisuje jen úloha,
     // která exportuje (běží pod servisním účtem, pravidla se na ni nevztahují), z appky si stav přečtou správci.
     match /plan_export/{id} {
       allow read: if isFinanceAdmin();
+    }
+
+    // Komentář k měsíčnímu reportu (co se stalo, proč, co dál); id dokumentu = <měsíc>__<výběr trhů>.
+    // Report stojí na stejných číslech jako dashboard, proto ho čtou a píšou jen lidé, kteří vidí peníze.
+    match /plan_reports/{id} {
+      allow read, write: if canSeeFinance();
     }
 
     // Stará appka (rs-publikacni-plan.netlify.app) se nepřihlašuje, proto ji zatím nechávám beze změny.

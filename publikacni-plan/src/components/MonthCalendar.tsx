@@ -1,11 +1,15 @@
 import { Check, Store } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
+import { type CalendarOverlay, type LayerBar, NO_OVERLAY } from '../lib/calendarLayers'
 import { hue, NEUTRAL_HUE, tint } from '../lib/colors'
-import { addDays, diffDays, formatRange, monthOf, monthWeeks, WEEKDAYS, type ISODate } from '../lib/dates'
+import { addDays, diffDays, formatRange, monthOf, monthWeeks, WEEKDAYS, yearOf, type ISODate } from '../lib/dates'
 import { domainSummary, storeSummary } from '../lib/format'
-import { layoutLanes } from '../lib/layout'
+import { DEFAULT_LAYERS, type Layers, LAYERS } from '../lib/layers'
+import { layoutLanes, type Placed } from '../lib/layout'
 import { type Akce, brandsOf, type Publikace, SIGNIFICANT_DAY, STATUS, statusOf } from '../lib/model'
+import { holidayShortLabel, holidayWhere, type PublicHoliday } from '../lib/publicHolidays'
 import { type ColorBy } from '../lib/urlState'
+import { barClass, barStyle, BarText, barTitle, dayTitle, HOLIDAY_TAG, LayerDetail, type LayerDetailData, LayerLegend } from './Layers'
 import { cx } from './ui'
 
 interface Props {
@@ -23,7 +27,16 @@ interface Props {
   onMove: (p: Publikace, dateFrom: ISODate, dateTo: ISODate) => void
   onLegend?: (key: string) => void
   activeLegend?: string[]
+  /** Which layers are on; left out, the calendar shows the plan and its significant days as it always did. */
+  layers?: Layers
+  /** Read-only layers: public holidays, the marketing plan, the competition. */
+  overlay?: CalendarOverlay
+  onOpenMarketing?: () => void
 }
+
+/** Lanes a week shows for the marketing plan and for the competition before the rest folds into "+N". */
+const MAX_MARKETING = 3
+const MAX_RIVALS = 2
 
 /** The key a publication is colored by: its first channel, its brand, or its plan item. */
 export function colorKey(p: Publikace, colorBy: ColorBy, akceById: Map<string, Akce>): string {
@@ -37,25 +50,39 @@ export const pubHue = (p: Publikace, colorBy: ColorBy, akceById: Map<string, Akc
   return key ? hue(key) : NEUTRAL_HUE
 }
 
-/** Day number, significant-day labels, plan ribbons, publication lanes, then free space to click into. */
-function tracks(markers: number, bands: number, pubs: number): string {
-  return ['30px', ...Array(markers).fill('18px'), ...Array(bands).fill('22px'), ...Array(pubs).fill('24px'), 'minmax(24px, 1fr)'].join(' ')
+/** Day number, significant-day labels, plan ribbons, publication lanes, read-only layers with their "+N" row, then free space to click into. */
+function tracks(markers: number, bands: number, pubs: number, extra = 0, more = 0): string {
+  return ['30px', ...Array(markers).fill('18px'), ...Array(bands).fill('22px'), ...Array(pubs).fill('24px'), ...Array(extra).fill('20px'), ...Array(more).fill('16px'), 'minmax(24px, 1fr)'].join(' ')
 }
 
-export function MonthCalendar({ year, month0, today, publikace, akce, allDomains, allStores, colorBy, onOpenPublikace, onOpenAkce, onNew, onMove, onLegend, activeLegend = [] }: Props) {
+export function MonthCalendar({ year, month0, today, publikace: allPublikace, akce, allDomains, allStores, colorBy, onOpenPublikace, onOpenAkce, onNew, onMove, onLegend, activeLegend = [], layers = DEFAULT_LAYERS, overlay = NO_OVERLAY, onOpenMarketing = () => {} }: Props) {
   const weeks = monthWeeks(year, month0)
   const akceById = new Map(akce.map((a) => [a.id, a]))
-  const dayMarkers = akce.filter((a) => a.type === SIGNIFICANT_DAY && a.dateFrom === a.dateTo)
-  const bands = akce.filter((a) => !(a.type === SIGNIFICANT_DAY && a.dateFrom === a.dateTo))
+  const publikace = layers.plan ? allPublikace : []
+  const dayMarkers = layers.dny ? akce.filter((a) => a.type === SIGNIFICANT_DAY && a.dateFrom === a.dateTo) : []
+  // Significant days longer than a day are ribbons too, but they belong to their own layer.
+  const bands = akce.filter((a) => (a.type === SIGNIFICANT_DAY ? layers.dny && a.dateFrom !== a.dateTo : layers.plan))
   const drag = useRef<{ id: string; grabbed: ISODate } | null>(null)
   const [dragging, setDragging] = useState(false)
   const [over, setOver] = useState<ISODate | null>(null)
+  const [detail, setDetail] = useState<LayerDetailData | null>(null)
+  const [openWeek, setOpenWeek] = useState<ISODate | null>(null)
 
   const monthStart = weeks[0][0]
   const monthEnd = weeks.at(-1)![6]
   const legend = [...new Set(publikace.filter((p) => p.dateFrom <= monthEnd && p.dateTo >= monthStart).map((p) => colorKey(p, colorBy, akceById)))]
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b, 'cs'))
+
+  // The grid may reach into the neighbouring year (the first days of January under December).
+  const holidays = new Map<ISODate, PublicHoliday[]>()
+  if (overlay.holidays) {
+    for (const y of new Set([yearOf(monthStart), yearOf(monthEnd)])) {
+      for (const h of overlay.holidays(y)) holidays.set(h.date, [...(holidays.get(h.date) ?? []), h])
+    }
+  }
+  const marketing = overlay.marketing ?? []
+  const rivals = overlay.rivals ?? []
 
   const startDrag = (e: DragEvent, p: Publikace, weekStart: ISODate, start: number, end: number) => {
     const rect = e.currentTarget.getBoundingClientRect()
@@ -97,12 +124,26 @@ export function MonthCalendar({ year, month0, today, publikace, akce, allDomains
             const markersByDay = new Map(week.map((d) => [d, dayMarkers.filter((m) => m.dateFrom === d)]))
             const markerRows = Math.max(0, ...[...markersByDay.values()].map((m) => m.length))
             const headRows = 1 + markerRows
-            const rows = headRows + bandLayout.lanes + pubLayout.lanes + 1
+            // Read-only layers sit under the plan, so switching one on moves nothing that was there.
+            const marketingLayout = layoutLanes(marketing, weekStart, 7)
+            const rivalLayout = layoutLanes(rivals, weekStart, 7)
+            const expanded = openWeek === weekStart
+            const marketingLanes = expanded ? marketingLayout.lanes : Math.min(marketingLayout.lanes, MAX_MARKETING)
+            const rivalLanes = expanded ? rivalLayout.lanes : Math.min(rivalLayout.lanes, MAX_RIVALS)
+            const extraStart = headRows + bandLayout.lanes + pubLayout.lanes
+            const shownExtra: (Placed<LayerBar> & { row: number })[] = [
+              ...marketingLayout.placed.filter((p) => p.lane < marketingLanes).map((p) => ({ ...p, row: extraStart + 1 + p.lane })),
+              ...rivalLayout.placed.filter((p) => p.lane < rivalLanes).map((p) => ({ ...p, row: extraStart + marketingLanes + 1 + p.lane })),
+            ]
+            const hiddenExtra = [...marketingLayout.placed.filter((p) => p.lane >= marketingLanes), ...rivalLayout.placed.filter((p) => p.lane >= rivalLanes)]
+            const folds = expanded && (marketingLayout.lanes > MAX_MARKETING || rivalLayout.lanes > MAX_RIVALS)
+            const moreRow = hiddenExtra.length > 0 || folds ? 1 : 0
+            const rows = extraStart + marketingLanes + rivalLanes + moreRow + 1
             return (
               <div
                 key={weekStart}
                 className="relative grid grid-cols-7 border-b border-line last:border-b-0"
-                style={{ gridTemplateRows: tracks(markerRows, bandLayout.lanes, pubLayout.lanes), minHeight: 112 }}
+                style={{ gridTemplateRows: tracks(markerRows, bandLayout.lanes, pubLayout.lanes, marketingLanes + rivalLanes, moreRow), minHeight: 112 }}
                 data-week={weekStart}
               >
                 {week.map((day, i) => {
@@ -133,18 +174,33 @@ export function MonthCalendar({ year, month0, today, publikace, akce, allDomains
                     />
                   )
                 })}
-                {week.map((day, i) => (
-                  <div key={`n-${day}`} className="pointer-events-none flex items-center justify-between px-2" style={{ gridColumn: i + 1, gridRow: 1 }}>
-                    <span
-                      className={cx(
-                        'flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[13px] font-semibold tabular-nums',
-                        day === today ? 'bg-accent text-accent-ink' : monthOf(day) === month0 ? 'text-ink' : 'text-faint',
+                {week.map((day, i) => {
+                  const free = holidays.get(day) ?? []
+                  return (
+                    <div key={`n-${day}`} className="pointer-events-none flex items-center justify-between px-2" style={{ gridColumn: i + 1, gridRow: 1 }}>
+                      <span
+                        className={cx(
+                          'flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[13px] font-semibold tabular-nums',
+                          day === today ? 'bg-accent text-accent-ink' : monthOf(day) === month0 ? 'text-ink' : 'text-faint',
+                        )}
+                      >
+                        {Number(day.slice(8))}
+                      </span>
+                      {free.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setDetail({ kind: 'svatky', title: dayTitle(day), holidays: free, dated: false })}
+                          className={cx(HOLIDAY_TAG, 'ml-1.5 flex min-w-0 items-center gap-1 px-1.5 text-[10px] leading-[18px] hover:text-ink', dragging ? 'pointer-events-none' : 'pointer-events-auto')}
+                          title={free.map((h) => `${holidayWhere(h)} · Státní svátek: ${h.name}`).join('\n')}
+                          aria-label={free.map((h) => `Státní svátek: ${h.name}, ${holidayWhere(h)}`).join('; ')}
+                        >
+                          <span className="truncate">{holidayShortLabel(free[0])}</span>
+                          {free.length > 1 && <span className="shrink-0 font-bold">+{free.length - 1}</span>}
+                        </button>
                       )}
-                    >
-                      {Number(day.slice(8))}
-                    </span>
-                  </div>
-                ))}
+                    </div>
+                  )
+                })}
                 {week.flatMap((day, i) =>
                   (markersByDay.get(day) ?? []).map((m, j) => (
                     <button
@@ -227,6 +283,48 @@ export function MonthCalendar({ year, month0, today, publikace, akce, allDomains
                     </button>
                   )
                 })}
+                {shownExtra.map(({ item: b, start, end, row, cutStart, cutEnd }) => (
+                  <button
+                    key={`${b.kind}-${b.id}-${weekStart}`}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setDetail({ kind: 'bar', bar: b })
+                    }}
+                    className={cx(
+                      'z-10 my-[2px] h-4 truncate px-1.5 text-left text-[10.5px] leading-[14px]',
+                      barClass(b, cutStart, cutEnd),
+                      cutStart ? 'ml-0' : 'ml-1.5',
+                      cutEnd ? 'mr-0' : 'mr-1.5',
+                      dragging && 'pointer-events-none',
+                    )}
+                    style={{ ...barStyle(b), gridColumn: `${start + 1} / ${end + 2}`, gridRow: row }}
+                    title={barTitle(b)}
+                  >
+                    <BarText bar={b} onHatch />
+                  </button>
+                ))}
+                {moreRow === 1 && week.map((day, i) => {
+                  const n = hiddenExtra.filter((p) => p.start <= i && p.end >= i).length
+                  if (n === 0 && !(folds && i === 0)) return null
+                  return (
+                    <button
+                      key={`more-${day}`}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setOpenWeek(expanded ? null : weekStart)
+                      }}
+                      aria-expanded={expanded}
+                      aria-label={n > 0 ? `Dalších ${n} z vrstev, rozbalit týden` : 'Sbalit vrstvy v týdnu'}
+                      title={n > 0 ? 'Ukázat všechno v tomto týdnu' : undefined}
+                      className={cx('z-10 mx-2 text-left text-[10.5px] leading-4 font-bold text-muted hover:text-ink hover:underline', dragging && 'pointer-events-none')}
+                      style={{ gridColumn: i + 1, gridRow: rows - 1 }}
+                    >
+                      {n > 0 ? `+${n}` : 'Sbalit'}
+                    </button>
+                  )
+                })}
               </div>
             )
           })}
@@ -255,6 +353,9 @@ export function MonthCalendar({ year, month0, today, publikace, akce, allDomains
           </span>
         </div>
       )}
+      <LayerLegend layers={layers} />
+      {LAYERS.every((l) => !layers[l]) && <p className="px-1 text-xs text-muted">Všechny vrstvy jsou vypnuté. Zapni je tlačítkem Vrstvy.</p>}
+      {detail && <LayerDetail detail={detail} onClose={() => setDetail(null)} onOpenMarketing={onOpenMarketing} />}
     </div>
   )
 }

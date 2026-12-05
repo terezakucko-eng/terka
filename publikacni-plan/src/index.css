@@ -24,10 +24,11 @@
   --warn: #b25a00;
   --danger: #c4262e;
   --info: #1f6fd1;
-  /* Charts: this year, Brand, Performance (checked on both surfaces with the palette validator) */
+  /* Charts: this year, Brand, Performance and a fourth for charts with four parts (checked on both surfaces with the palette validator) */
   --viz-1: #257de0;
   --viz-2: #f47230;
   --viz-3: #00b894;
+  --viz-4: #f2a600;
   --shadow: 0 1px 2px rgb(30 26 28 / 0.06), 0 8px 24px -12px rgb(30 26 28 / 0.18);
   --lift: 0%;
   color-scheme: light;
@@ -53,6 +54,7 @@
     --viz-1: #338ced;
     --viz-2: #e76624;
     --viz-3: #00a888;
+    --viz-4: #d28e05;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -12px rgb(0 0 0 / 0.6);
     --lift: 28%;
     color-scheme: dark;
@@ -78,6 +80,7 @@
   --viz-1: #338ced;
   --viz-2: #e76624;
   --viz-3: #00a888;
+  --viz-4: #d28e05;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -12px rgb(0 0 0 / 0.6);
   --lift: 28%;
   color-scheme: dark;
@@ -102,6 +105,7 @@
   --color-viz-1: var(--viz-1);
   --color-viz-2: var(--viz-2);
   --color-viz-3: var(--viz-3);
+  --color-viz-4: var(--viz-4);
   --shadow-panel: var(--shadow);
   --font-sans: "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: "Bricolage Grotesque", "Figtree", ui-sans-serif, system-ui, sans-serif;

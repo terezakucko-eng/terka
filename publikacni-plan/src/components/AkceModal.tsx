@@ -8,6 +8,7 @@ import { personLine } from '../lib/format'
 import { HELP } from '../lib/help'
 import { type AkceInput, type Links, type Lists, type Person, type Publikace, SIGNIFICANT_DAY, uniq } from '../lib/model'
 import { CostFields, EvaluationFields } from './FinanceFields'
+import type { InvoiceSource } from './InvoicePicker'
 import { LinkFields } from './LinkFields'
 import { DomainPicker, StorePicker } from './pickers'
 import { Button, Field, HelpDot, inputClass, Sheet, Tag, useConfirm, useToast } from './ui'
@@ -36,6 +37,8 @@ interface Props {
   today: ISODate
   /** Costs and results of this plan item; left out for people without finance access. */
   finance?: Finance
+  /** Approved invoices to pick costs from and where each is already used; left out for people who may not read them. */
+  invoices?: Pick<InvoiceSource, 'invoices' | 'usedElsewhere'>
   /** What the daily numbers say about this campaign, when the automatic refresh has counted it. */
   auto?: AutoResults
   onClose: () => void
@@ -43,7 +46,7 @@ interface Props {
   onAddPublikace: (akceId: string, d: AkceDraft) => void
 }
 
-export function AkceModal({ draft, lists, publikace, person, today, finance, auto, onClose, onOpenPublikace, onAddPublikace }: Props) {
+export function AkceModal({ draft, lists, publikace, person, today, finance, invoices, auto, onClose, onOpenPublikace, onAddPublikace }: Props) {
   const [d, setD] = useState<AkceDraft>(draft)
   const [f, setF] = useState<Finance>(finance ?? emptyFinance())
   const [saving, setSaving] = useState(false)
@@ -172,7 +175,7 @@ export function AkceModal({ draft, lists, publikace, person, today, finance, aut
           <LinkFields links={d.links} onChange={setLink} />
         )}
         {!isDay && finance !== undefined && (
-          <CostFields costs={f.costs} onChange={(costs) => setF((x) => ({ ...x, costs }))} />
+          <CostFields costs={f.costs} onChange={(costs) => setF((x) => ({ ...x, costs }))} invoices={invoices && d.dateFrom && d.dateTo ? { ...invoices, name: d.name, from: d.dateFrom, to: d.dateTo } : undefined} />
         )}
 
         <section className="rounded-xl ring-1 ring-line">

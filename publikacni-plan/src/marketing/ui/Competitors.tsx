@@ -1,12 +1,8 @@
 import { useMemo, useState } from 'react'
 import { formatRange } from '../lib/dates'
 import { Empty } from './common'
+import { CompetitorReport } from './CompetitorReport'
 import { type Ctx } from './ctx'
-
-const SHEETS = [
-  ['Sledování konkurence (akce a ceny od roku 2020)', 'https://docs.google.com/spreadsheets/d/194jOrhYnTQA3vPqf-iHHL2F4H8_oBwTktq6Q7uw4n5I/edit'],
-  ['Podíl hlasu v Googlu 2024–2026', 'https://docs.google.com/spreadsheets/d/1cYBGJaFLl1HdniZfXl3CQpjX_eYgfBcRS_y-fqxXags/edit'],
-] as const
 
 export function CompetitorsView({ ctx }: { ctx: Ctx }) {
   const [who, setWho] = useState('')
@@ -19,6 +15,8 @@ export function CompetitorsView({ ctx }: { ctx: Ctx }) {
         <span style={{ flex: 1 }} />
         <button type="button" className="btn primary" disabled={ctx.readOnly} onClick={() => ctx.newCompetitor()}>Zapsat akci konkurence</button>
       </div>
+      <CompetitorReport ctx={ctx} />
+      <h3 style={{ fontSize: 16, marginTop: 6 }}>Ruční zápisy v plánu</h3>
       <div className="chipset">
         <span className="label">Sledovaní</span>
         <button type="button" className="chip" aria-pressed={who === ''} onClick={() => setWho('')}>Všichni</button>
@@ -41,11 +39,6 @@ export function CompetitorsView({ ctx }: { ctx: Ctx }) {
           </table>
         </div>
       ) : <Empty title="Zatím žádné záznamy">Zapiš první akci konkurence. V kalendáři ji pak jde zapnout jako šedou vrstvu přepínačem „Konkurence“.</Empty>}
-      <div className="panel">
-        <div className="head"><h2>Starší podklady</h2></div>
-        <ul style={{ margin: 0, paddingLeft: 18 }}>{SHEETS.map(([label, href]) => <li key={href}><a href={href} target="_blank" rel="noreferrer noopener">{label}</a></li>)}</ul>
-        <p className="hint" style={{ marginBottom: 0 }}>Záznamy akcí konkurence z let 2024 až 2026 se doplní ve fázi s historií, s uvedeným zdrojem a jistotou.</p>
-      </div>
     </section>
   )
 }

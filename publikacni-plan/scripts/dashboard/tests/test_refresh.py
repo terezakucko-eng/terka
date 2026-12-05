@@ -41,6 +41,8 @@ class Google:
     def __init__(self, files=None):
         self.files = files or {}          # file id -> path of an xlsx
         self.docs = {}                    # document id -> {'json', 'updatedAt'}
+        self.invoices = {}                # the same for the collection plan_invoices
+        self.invoice_status = 200
         self.plan = []                    # items of the plan: (id, type, first day, last day, domains)
         self.plan_status = 200
         self.plan_requests = []           # the query of every request for the plan
@@ -90,13 +92,17 @@ class Google:
         if url.endswith('/plan_akce'):
             return self.plan_page(kw.get('params', []))
         if method == 'GET':
+            collection = url.rsplit('/', 1)[1]
+            if collection == 'plan_invoices' and self.invoice_status != 200:
+                return Response(self.invoice_status, {'error': {'status': 'UNAVAILABLE'}})
             return Response(body={'documents': [
-                {'name': f'projects/demo/databases/(default)/documents/plan_metrics/{name}', 'fields': {'json': {'stringValue': d['json']}, 'updatedAt': {'integerValue': str(d['updatedAt'])}}}
-                for name, d in self.docs.items()]})
+                {'name': f'projects/demo/databases/(default)/documents/{collection}/{name}', 'fields': {'json': {'stringValue': d['json']}, 'updatedAt': {'integerValue': str(d['updatedAt'])}}}
+                for name, d in (self.invoices if collection == 'plan_invoices' else self.docs).items()]})
         for w in kw['json']['writes']:
             self.written.append(w['update']['name'])
             fields = w['update']['fields']
-            self.docs[w['update']['name'].rsplit('/', 1)[1]] = {'json': fields['json']['stringValue'], 'updatedAt': int(fields['updatedAt']['integerValue'])}
+            collection, name = w['update']['name'].rsplit('/', 2)[1:]
+            (self.invoices if collection == 'plan_invoices' else self.docs)[name] = {'json': fields['json']['stringValue'], 'updatedAt': int(fields['updatedAt']['integerValue'])}
         return Response(body={})
 
     def plan_page(self, params, size=2):
@@ -392,6 +398,45 @@ class Job(unittest.TestCase):
         self.google.plan.append(('mikulas', 'Sekundární kampaň', '2026-11-28', '2026-12-01', [SK]))
         code, _ = self.run_job(files=self.local(self.broken))
         self.assertEqual((code, self.google.docs['campaigns']), (1, first))
+
+    def test_invoices_are_stored_per_year_next_to_the_data(self):
+        code, log = self.run_job()
+        self.assertEqual(code, 0, log)
+        self.assertEqual(sorted(self.google.invoices), ['2025', '2026'])
+        rows = json.loads(self.google.invoices['2026']['json'])
+        self.assertEqual(rows[0], ['FP-1001/2026~11', 'FP-1001/2026', '2026-11-30', '2026-11', 'TV', 'Televize Vzor', 'Spoty listopad', 400000])
+        self.assertEqual([r[0] for r in rows], ['FP-1001/2026~11', 'FP-1002/2026~11', 'FP-1002/2026~11~2', 'FP-0900/2026~11', 'FP-0900/2026~12'])
+        self.assertNotIn('invoices', self.google.docs)                                         # the dashboard's own documents stay as they were
+        self.assertIn('invoices: 2026 5 rows (changed), 2025 1 rows (changed)', log)
+        for secret in ('Televize Vzor', 'FP-1001', '400000'):
+            self.assertNotIn(secret, log)
+        before = len(self.google.written)
+        _, again = self.run_job()
+        self.assertEqual([n for n in self.google.written[before:] if 'plan_invoices' in n], [])  # nothing changed, nothing written
+        self.assertIn('invoices: 2026 5 rows, 2025 1 rows', again)
+
+    def test_invoices_never_stop_the_data(self):
+        self.google.invoice_status = 503
+        code, log = self.run_job()
+        self.assertEqual(code, 0, log)
+        self.assertEqual(self.google.status()['ok'], True)
+        self.assertEqual(self.google.invoices, {})
+        self.assertIn('the invoices stay as they were', log)
+
+    def test_invoice_tab_in_another_layout_is_skipped(self):
+        other = Path(self.tmp.name, 'other-invoices')
+        other.mkdir()
+        paths = fx.make(str(other), invoice_head=['Doklad', 'Dodavatel', 'Částka'])
+        self.google.files = {IDS[k]: p for k, p in paths.items()}
+        code, log = self.run_job()
+        self.assertEqual(code, 0, log)
+        self.assertEqual(self.google.invoices, {})
+        self.assertIn('the invoices were not read', log)
+        self.assertEqual(sorted(self.google.docs), ['channels', 'costs', 'days', 'meta', 'months', 'status'])
+
+    def test_dry_run_leaves_the_invoices_alone(self):
+        self.run_job(dry_run=True)
+        self.assertEqual(self.google.invoices, {})
 
     def test_local_files_without_store(self):
         target = Path(self.tmp.name, 'out.json')

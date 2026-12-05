@@ -111,7 +111,7 @@ export function LineChart({ series, labels, ticks, format, axisFormat, label, he
     <div>
       <div ref={ref} className="relative">
         {width > 0 && (
-          <svg width={w} height={height} role="img" aria-label={label} className="block touch-pan-y select-none">
+          <svg width={w} height={height} viewBox={`0 0 ${w} ${height}`} role="img" aria-label={label} className="block touch-pan-y select-none">
             {gridValues.map((v) => (
               <g key={v}>
                 <line x1={PAD.left} x2={w - PAD.right} y1={y(v)} y2={y(v)} stroke="var(--line)" strokeWidth="1" />
@@ -227,12 +227,74 @@ export function SplitBar({ segments, format, label }: { segments: Segment[]; for
   )
 }
 
+export interface MixRow { key: string; label: string; total: string; segments: Segment[] }
+
+/**
+ * A bar per row, every bar split into the same parts and stretched to the same width: what each row is made of,
+ * whatever its size. The parts keep their colour and order from row to row; one wide enough carries its share,
+ * and each names itself with its amount on hover. `total` is the size of the row, written beside its bar.
+ */
+export function MixBars({ rows, format, label }: { rows: MixRow[]; format: (v: number) => string; label: string }) {
+  const shown = rows.filter((row) => row.segments.some((s) => s.value > 0))
+  if (shown.length === 0) return null
+  const percent = (share: number) => `${(share * 100).toLocaleString('cs-CZ', { maximumFractionDigits: share < 0.1 ? 1 : 0 })}\u00a0%`
+  return (
+    <div aria-label={label} role="group">
+      <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-hidden>
+        {shown[0].segments.map((s) => (
+          <li key={s.key} className="flex items-center gap-1.5"><span className="size-2.5 rounded-[3px]" style={{ background: s.color }} /> {s.label}</li>
+        ))}
+      </ul>
+      <ul className="space-y-2">
+        {shown.map((row) => {
+          const total = row.segments.reduce((a, s) => a + Math.max(0, s.value), 0)
+          const parts = row.segments.filter((s) => s.value > 0)
+          const starts = parts.map((_, i) => parts.slice(0, i).reduce((a, s) => a + s.value, 0) / total)
+          return (
+            <li key={row.key} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,10rem)_1fr_minmax(5.5rem,auto)]">
+              <span className="truncate text-[13px] font-medium text-ink">{row.label}</span>
+              <span className="text-right text-[13px] text-muted tabular-nums sm:order-3">{row.total}</span>
+              <div
+                className="col-span-2 flex h-5 gap-0.5 sm:order-2 sm:col-span-1"
+                role="img"
+                aria-label={`${row.label}: ${parts.map((s) => `${s.label} ${percent(s.value / total)}`).join(', ')}`}
+              >
+                {parts.map((s, i) => {
+                  const share = s.value / total
+                  return (
+                    <span
+                      key={s.key}
+                      className={cx('group relative flex min-w-0.5 items-center justify-center', i === 0 && 'rounded-l-[4px]', i === parts.length - 1 && 'rounded-r-[4px]')}
+                      style={{ background: s.color, flex: `${s.value} 1 0%` }}
+                    >
+                      {share >= 0.11 && <span className="text-[11px] font-semibold text-[#0b0b0b] tabular-nums" aria-hidden>{percent(share)}</span>}
+                      <span
+                        role="tooltip"
+                        className={cx(
+                          'pointer-events-none absolute bottom-full z-10 mb-1.5 hidden rounded-md bg-ink px-2 py-1 text-xs whitespace-nowrap text-surface shadow-panel group-hover:block',
+                          starts[i] + share / 2 < 0.5 ? 'left-0' : 'right-0',
+                        )}
+                      >
+                        <strong>{s.label}</strong> · {format(s.value)} · {percent(share)}
+                      </span>
+                    </span>
+                  )
+                })}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
 /** A magnitude bar for a table cell: the number with a thin bar under it. */
-export function BarCell({ value, max, children }: { value: number; max: number; children: ReactNode }) {
+export function BarCell({ value, max, color = 'var(--viz-1)', children }: { value: number; max: number; color?: string; children: ReactNode }) {
   return (
     <div className="min-w-24">
       <div className="text-right text-ink tabular-nums">{children}</div>
-      <div className="mt-1 h-1.5 rounded-r-[4px] bg-viz-1" style={{ width: `${max > 0 ? Math.max(1, (value / max) * 100) : 0}%` }} aria-hidden />
+      <div className="mt-1 h-1.5 rounded-r-[4px]" style={{ background: color, width: `${max > 0 ? Math.max(1, (value / max) * 100) : 0}%` }} aria-hidden />
     </div>
   )
 }

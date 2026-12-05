@@ -6,6 +6,12 @@ rs-publikacni-plan.netlify.app.
 - **Kalendář**: měsíc s publikacemi a akcemi z ročního plánu. Klik na den přidá publikaci,
   publikace jde přetáhnout na jiný den (a hned vrátit tlačítkem „Vrátit“).
 - **Rok**: roční timeline. Roční plán po typech akcí, značkách nebo doménách, publikace po kanálech.
+- **Vrstvy** (v Kalendáři a v Roce): tlačítkem „Vrstvy“ se k plánu a významným dnům dají přidat
+  státní svátky v CZ, SK, HU, RO, SI, HR a BG (počítané v `src/lib/publicHolidays.ts`, bez přesunů
+  volna a jednorázových volných dnů), aktivity z Marketingového plánu a akce konkurence. Nové vrstvy
+  jsou jen ke čtení a ve výchozím stavu vypnuté. Volba se pamatuje v prohlížeči a je v adrese
+  (`vrstvy=`). Vrstvy z Marketingového plánu čtou jeho Google Tabulku, až když je někdo zapne, a
+  jen když je tabulka v záložce Marketingový plán připojená.
 - **Seznam**: totéž jako tabulka po měsících, s exportem pro Excel.
 - **Prodejny**: publikaci i akci jde přiřadit ke kamenným prodejnám Růžového slona; filtr v levém
   panelu a v ročním přehledu řádky po prodejnách.
@@ -18,8 +24,16 @@ rs-publikacni-plan.netlify.app.
   Na telefonu se otazník otevře ťuknutím.
 - **Odkazy** (Basecamp, soupis produktů, rodný list, grafika, SMS) u akce i publikace: vyplněné pole má
   vedle sebe „Otevřít“, v seznamu jsou odkazy jako štítky. Nabízí se jen webové adresy (`isWebLink`).
-- **Náklady kampaně**: u akce z ročního plánu řádky „částka, štítek Brand / Performance, za co“.
-  Součty po štítcích jsou vidět ve formuláři, v seznamu i v dashboardu.
+- **Náklady kampaně**: u akce z ročního plánu řádky „částka, za co, štítek Brand / Performance,
+  přímý / vedlejší náklad“. Přímý náklad platí kampaň sama za to, aby se dostala k lidem (média,
+  honoráře, kredit v reklamních systémech), vedlejší je všechno kolem (výroba spotu, grafika, tisk,
+  překlady, licence). Starší náklady bez tohoto údaje se počítají jako přímé. Správci financí mají
+  u nákladů tlačítko **Přidat z faktur**: nabídne schválené faktury z finančního plánu kolem termínu
+  kampaně (ty, které v popisu zmiňují její název, jsou první), jde v nich hledat a štítek i druh
+  nákladu se odhadne z rozpočtové řádky. Částka se do kampaně zkopíruje a jde upravit; u faktury je
+  vidět, jestli už ji má jiná akce. Ve finančním plánu se nic nemění.
+  Součty (přímé, vedlejší, Brand, Performance) jsou vidět ve formuláři, v seznamu, v dashboardu
+  i v exportu do CSV.
 - **Vyhodnocení kampaně**: jakmile kampaň skončí, nahoře v appce se objeví upozornění „čekají na
   vyhodnocení“ (60 dní od konce, dokud není zaškrtnuté „Vyhodnoceno“). Kampaň, která se vyhodnocovat
   nebude, má v detailu volbu „Nevyhodnocovat“: appka na ni neupozorní a v seznamu i v dashboardu má
@@ -40,6 +54,17 @@ rs-publikacni-plan.netlify.app.
   systémech) proti oběma plánům. U vlastního období kanály a náklady nejsou; stránka to napíše
   a nabídne poslední celý měsíc. Výběr trhu, období a metriky
   je v adrese stránky. Výpočty jsou v `src/lib/metrics.ts`, grafy v `src/components/charts.tsx`.
+- **Report**: měsíční marketingový report na jedné stránce, připravený k tisku na A4 (tlačítko
+  „Vytisknout / uložit PDF“; do tisku nejde menu ani ovládání a barvy jsou vždy světlé). Měsíc
+  a trhy sdílí s dashboardem a jsou v adrese (`?v=report&dm=2026-11&trh=…`), výchozí je poslední
+  celý měsíc. Obsah: shrnutí s hlavními čísly proti plánu a loňsku a s větami „Jak měsíc dopadl“,
+  plnění plánu za měsíc a od ledna, rozklad meziroční změny tržeb (návštěvy → konverze → průměrná
+  objednávka, vždy v tomto pořadí), kanály, Brand a Performance, trhy, kampaně měsíce, počty
+  publikací, komentář (Co se stalo / Proč / Co dál) a příloha s denními tržbami a slovníčkem.
+  Čísla bere ze stejných výpočtů jako dashboard (`src/lib/metrics.ts`); co je navíc (věty, rozklad
+  změny tržeb, výběr plánu nákladů), je v `src/lib/report.ts`, grafy v
+  `src/components/reportCharts.tsx`, tisk v `src/components/report.css`. Vidí ho jen lidé
+  s přístupem k penězům.
 - **Kdo vidí peníze**: náklady, výsledky a dashboard vidí jen lidé ze seznamu v Nastavení
   (`plan_access/finance`), ne celá firma. Hlídají to pravidla ve Firestore.
 - **Nastavení**: seznamy domén, kanálů, prodejen a typů akcí, šablony publikací, významné dny na
@@ -64,7 +89,8 @@ odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publika
   `yearlyPlans` zůstávají, jak byly, dokud stará appka běží.
 - Peníze jsou zvlášť, aby je pravidla mohla schovat: `plan_finance/{id akce}` (náklady, výsledky,
   vyhodnocení), `plan_access/finance` (`admins` a `viewers`, e-maily malými písmeny; dokud dokument
-  neexistuje, nevidí peníze nikdo, první verzi je potřeba založit ručně) a `plan_metrics`.
+  neexistuje, nevidí peníze nikdo, první verzi je potřeba založit ručně), `plan_metrics` a
+  `plan_invoices` (schválené faktury po letech; čtou je jen správci financí, zapisuje ranní úloha).
 - Data dashboardu (`plan_metrics`) appka jen čte, nepočítá je ani neupravuje. Pět dokumentů `meta`,
   `months`, `channels`, `costs` a `days` (každý s polem `json` jako text a s `updatedAt`) nese data,
   šestý `status` říká, jak dopadlo poslední automatické obnovení a sedmý `campaigns` nese výsledky
@@ -74,6 +100,9 @@ odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publika
   Repozitář je veřejný: zdrojové tabulky, odkazy na ně ani čísla z nich do něj nepatří.
 - Export do Google tabulky (`plan_export/state`: kam se zapisuje a jak dopadl poslední běh) zapisuje
   jen úloha, která exportuje, číst ho smí správci. Viz *Export do Google tabulky*.
+- Komentář k měsíčnímu reportu je v `plan_reports/{měsíc}__{výběr trhů}` (například
+  `2026-11__eshopy`; pole `what`, `why`, `next`, `updatedAt`, `updatedBy`). Číst i psát ho smí lidé
+  s přístupem k penězům. V záloze z Nastavení zatím není.
 - Stav (V přípravě / Ke spuštění / Aktivní / Ukončená) se počítá z data. Ručně se nastavuje jen
   „Vše připraveno“.
 
@@ -185,6 +214,13 @@ v Google Cloud console (IAM) potřebuje ještě role *Firebase Rules Admin* a *S
   který ještě běží. K němu úloha navíc ukládá útratu z reklamních systémů od začátku měsíce
   (pole `spend`, z listu `RRRR_MM Kanály výpočet` denního přehledu: Google Ads, Sklik, srovnávače,
   affiliate, SMS, e-mailing) a dashboard u každé položky ukáže vyšší z obou čísel.
+
+- **Faktury ke kampaním**: list `Schválené FA…` finančního plánu (rozpočtová řádka, číslo dokladu,
+  dodavatel, popis, datum plnění, částka bez DPH, měsíc a rok zaúčtování). Úloha ukládá letošní a
+  loňské řádky do `plan_invoices/<rok>`, dobropisy a řádky bez částky vynechá. Doklad rozdělený na
+  víc řádků nebo měsíců má každou část zvlášť. Když list chybí nebo vypadá jinak, faktury se
+  přeskočí a dashboard se obnoví normálně. Úloha nikdy nepřiřazuje faktury ke kampaním sama: to
+  dělá člověk v okně akce.
 
 Nový měsíc ani nový rok nepotřebují zásah: listy `RRRR_MM Přehled trhů`, `RRRR_MM Křivky targetu`,
 `RRRR_MM Kanály výpočet`, `RRRR_MM Kanály vstupy` a `Náklady_MKT_<rok>` si úloha najde podle názvu. Kopie se slovem ZÁLOHA přeskočí.

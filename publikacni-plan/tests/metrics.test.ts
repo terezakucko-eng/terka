@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { niceScale } from '../src/components/charts'
 import {
-  channelCoverage, channelGaps, channelStats, compare, compareDays, costLines, coverage, dailyMonths, dailySpan, dayRun, daySeries, emptyMetrics, formatDelta, formatPoints,
+  channelCoverage, channelGaps, channelSection, channelTree, compare, compareDays, costLines, coverage, dailyMonths, dailySpan, dayRun, daySeries, emptyMetrics, formatDelta, formatPoints,
   formatShortCount, formatShortMoney, type Metrics, monthsOf, mtd, normalizeMetrics, pickDays, refreshState, scopesOf, shiftMonth, totals, yearBefore, yearSeries,
 } from '../src/lib/metrics'
 
@@ -249,17 +249,42 @@ describe('month to date', () => {
 })
 
 describe('channels', () => {
-  it('ranks channels by visits with shares, efficiency and the change against last year', () => {
-    const [sea, newsletter] = channelStats(data(), [CZ], ['2026-11'])
-    expect(sea).toMatchObject({ channel: 'Google ads sea', group: 'Paid', sessions: 600, share: 0.6, pno: 0.5, costPerSession: 0.05, conversion: 0.01, sessionsChange: 1 })
+  it('gives channels shares, efficiency and the change against last year', () => {
+    const tree = channelTree(data(), [CZ], ['2026-11'])
+    const [sea] = tree!.sections[0].channels
+    expect(sea).toMatchObject({ channel: 'Google ads sea', section: 'Placené nonbrand', sessions: 600, share: 0.6, pno: 0.5, costPerSession: 0.05, conversion: 0.01, sessionsChange: 1 })
     expect(sea.revenueChange).toBeCloseTo(0.5)
     // A channel without spend has no PNO or price per visit; a channel new this year has no change.
-    expect(newsletter).toMatchObject({ channel: 'Newsletter', pno: null, costPerSession: null, sessionsChange: null, revenueChange: null })
+    expect(tree!.sections[1].channels[0]).toMatchObject({ channel: 'Newsletter', pno: null, costPerSession: null, sessionsChange: null, revenueChange: null })
   })
 
-  it('sums markets and folds channels into groups', () => {
-    const groups = channelStats(data(), [CZ, SK], ['2026-11'], 'group')
-    expect(groups.map((g) => [g.channel, g.sessions])).toEqual([['Paid', 600], ['CRM', 450]])
+  it('lays channels out like the daily overview: sections in its order, their channels under them, and the total', () => {
+    const row = (channel: string, group: string, sessions: number, market = CZ) => ({ m: '2026-11', market, channel, group, brand: false, sessions, orders: 1, revenue: 10, cost: 0 })
+    const tree = channelTree(data({
+      channels: [
+        row('SMS', 'CRM', 5), row('Other', 'Other', 40), row('Google organic', 'Organic', 30), row('Direct', 'Brand & Direct', 20), row('Facebook', 'Organic', 10),
+        row('Heureka', 'Paid', 50), row('Google ads sea', 'Paid', 45), row('Nový srovnávač', 'Paid', 60), row('Podcast', 'Zvláštní', 7), row('Heureka', 'Paid', 50, SK),
+      ],
+    }), [CZ], ['2026-11'])!
+    expect(tree.sections.map((s) => [s.channel, s.channels.map((c) => c.channel)])).toEqual([
+      // the overview counts Facebook as paid; a channel it does not know stays in its source's group, after the known ones
+      ['Placené nonbrand', ['Google ads sea', 'Heureka', 'Facebook', 'Nový srovnávač']],
+      ['Brand + Direct', ['Direct']],
+      ['Neplacené nonbrand', ['Google organic', 'Other', 'Podcast']],
+      ['CRM (newsletter + SMS)', ['SMS']],
+    ])
+    expect(tree.sections.map((s) => s.sessions)).toEqual([165, 20, 77, 5])
+    expect(tree.total).toMatchObject({ channel: '', sessions: 267, orders: 9, revenue: 90, share: 1 })
+    expect(tree.sections[0].share).toBeCloseTo(165 / 267)      // of the visits of this market alone
+    expect(channelSection('Brand organic', 'Brand & Direct')).toBe('Brand + Direct')
+  })
+
+  it('sums markets, leaves out empty sections and has nothing for markets without channels', () => {
+    const tree = channelTree(data(), [CZ, SK], ['2026-11'])!
+    expect(tree.sections.map((s) => [s.channel, s.sessions])).toEqual([['Placené nonbrand', 600], ['CRM (newsletter + SMS)', 450]])
+    expect(tree.total.sessions).toBe(1050)
+    expect(tree.total.sessionsChange).toBeCloseTo(2.5)                                            // against the 300 visits of a year before
+    expect(channelTree(data(), [KS], ['2026-11'])).toBeNull()
   })
 
   it('names the months of a period the breakdown does not cover', () => {
@@ -278,8 +303,9 @@ describe('channels', () => {
   })
 
   it('compares nothing with the year before for a month still running', () => {
-    const [sea] = channelStats(data(), [CZ], ['2026-11'], 'channel', false)
-    expect(sea).toMatchObject({ channel: 'Google ads sea', sessions: 600, sessionsChange: null, revenueChange: null })
+    const tree = channelTree(data(), [CZ], ['2026-11'], false)!
+    expect(tree.sections[0].channels[0]).toMatchObject({ channel: 'Google ads sea', sessions: 600, sessionsChange: null, revenueChange: null })
+    expect(tree.total).toMatchObject({ sessions: 1000, sessionsChange: null })
   })
 
   it('keeps the day the running month counts through only when it is a day', () => {

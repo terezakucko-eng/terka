@@ -532,9 +532,29 @@ const cumRevenueAt = (points: DayPoint[], day: ISODate): number => points.find((
 
 // ---------- channels ----------
 
+/**
+ * The channel tree of the daily market overview: its four sections, and under each its channels in its order.
+ * The sources name three channels differently: Brand organic is Google and Seznam organic brand together,
+ * Google organic and Seznam organic are the nonbrand ones.
+ */
+export const CHANNEL_SECTIONS = ['Placené nonbrand', 'Brand + Direct', 'Neplacené nonbrand', 'CRM (newsletter + SMS)']
+const SECTION_CHANNELS = [
+  ['Google ads sea', 'Google ads pmax', 'Google ads pla', 'Google ads other', 'Heureka', 'Zbozi', 'Seznam sklik sea', 'Seznam sklik display', 'Seznam sklik other', 'Srovname',
+    'Facebook', 'Affil', 'Ostatní performance'],
+  ['Google ads brand', 'Seznam sklik brand', 'Brand organic', 'Direct'],
+  ['Google organic', 'Seznam organic', 'Referral', 'Organic other', 'Other', 'Arukereso'],
+  ['Newsletter', 'SMS'],
+]
+const PLACE = new Map(SECTION_CHANNELS.flatMap((channels, section) => channels.map((channel, at) => [channel, { section, at }] as const)))
+// A channel the tree does not name goes by the group its source gave it; what is left counts as unpaid, the way the overview files "Other".
+const SECTION_OF_GROUP: Record<string, number> = { Paid: 0, 'Brand & Direct': 1, CRM: 3 }
+
+export const channelSection = (channel: string, group: string): string => CHANNEL_SECTIONS[PLACE.get(channel)?.section ?? SECTION_OF_GROUP[group] ?? 2]
+
 export interface ChannelStat {
+  /** The channel; on a section's row its section, on the total ''. */
   channel: string
-  group: string
+  section: string
   sessions: number
   orders: number
   revenue: number
@@ -548,6 +568,12 @@ export interface ChannelStat {
   revenueChange: number | null
 }
 
+export interface ChannelTree {
+  total: ChannelStat
+  /** In the order of the overview, without the sections that have no channel in the period. */
+  sections: (ChannelStat & { channels: ChannelStat[] })[]
+}
+
 /** Markets with a channel breakdown (the sources have it for some markets only). */
 export const channelMarkets = (metrics: Metrics): string[] => uniq(metrics.channels.map((c) => c.market))
 
@@ -558,13 +584,13 @@ export function channelGaps(metrics: Metrics, markets: string[], months: string[
   return months.filter((m) => !have.has(m))
 }
 
-type Sums = { sessions: number; orders: number; revenue: number; cost: number }
+type Sums = { sessions: number; orders: number; revenue: number; cost: number; section: string }
 
-function sumChannels(rowsIn: ChannelRow[], key: (c: ChannelRow) => string): Map<string, Sums & { group: string }> {
-  const out = new Map<string, Sums & { group: string }>()
+function sumChannels(rowsIn: ChannelRow[], key: (c: ChannelRow) => string): Map<string, Sums> {
+  const out = new Map<string, Sums>()
   for (const c of rowsIn) {
     const k = key(c)
-    const s = out.get(k) ?? { sessions: 0, orders: 0, revenue: 0, cost: 0, group: c.group }
+    const s = out.get(k) ?? { sessions: 0, orders: 0, revenue: 0, cost: 0, section: channelSection(c.channel, c.group) }
     s.sessions += c.sessions
     s.orders += c.orders
     s.revenue += c.revenue
@@ -574,12 +600,12 @@ function sumChannels(rowsIn: ChannelRow[], key: (c: ChannelRow) => string): Map<
   return out
 }
 
-function stats(now: Map<string, Sums & { group: string }>, before: Map<string, Sums & { group: string }>): ChannelStat[] {
+function stats(now: Map<string, Sums>, before: Map<string, Sums>): ChannelStat[] {
   const all = [...now.values()].reduce((a, s) => a + s.sessions, 0)
   return [...now].map(([channel, s]) => {
     const b = before.get(channel)
     return {
-      channel, group: s.group, sessions: s.sessions, orders: s.orders, revenue: s.revenue, cost: s.cost,
+      channel, section: s.section, sessions: s.sessions, orders: s.orders, revenue: s.revenue, cost: s.cost,
       share: all > 0 ? s.sessions / all : null,
       pno: s.cost > 0 ? ratio(s.cost, s.revenue) : null,
       costPerSession: s.cost > 0 ? ratio(s.cost, s.sessions) : null,
@@ -587,7 +613,7 @@ function stats(now: Map<string, Sums & { group: string }>, before: Map<string, S
       sessionsChange: change(s.sessions, b?.sessions ?? null),
       revenueChange: change(s.revenue, b?.revenue ?? null),
     }
-  }).sort((a, b) => b.sessions - a.sessions)
+  })
 }
 
 /** Of these markets, the ones with a channel row in the period. */
@@ -598,17 +624,31 @@ export function channelCoverage(metrics: Metrics, markets: string[], months: str
 }
 
 /**
- * Channels of the period with the change against the year before; by: single channels or their groups.
+ * Channels of the period the way the daily overview lays them out: the sections, under each its channels, and the total,
+ * all with the change against the year before. Null when the markets have no channel row in the period.
  * `whole` false: the period is a month still running, which has nothing fair to compare with a year back.
  */
-export function channelStats(metrics: Metrics, markets: string[], months: string[], by: 'channel' | 'group' = 'channel', whole = true): ChannelStat[] {
+export function channelTree(metrics: Metrics, markets: string[], months: string[], whole = true): ChannelTree | null {
   const marketSet = new Set(markets)
   const pick = (ms: string[]) => {
     const set = new Set(ms)
     return metrics.channels.filter((c) => set.has(c.m) && marketSet.has(c.market))
   }
-  const key = (c: ChannelRow) => (by === 'group' ? c.group : c.channel)
-  return stats(sumChannels(pick(months), key), sumChannels(whole ? pick(months.map(yearBefore)) : [], key))
+  const now = pick(months)
+  if (now.length === 0) return null
+  const before = whole ? pick(months.map(yearBefore)) : []
+  const by = (key: (c: ChannelRow) => string) => stats(sumChannels(now, key), sumChannels(before, key))
+  // channels the tree names keep its order, the rest follow by visits
+  const place = (c: ChannelStat) => PLACE.get(c.channel)?.at ?? Number.MAX_SAFE_INTEGER
+  const channels = by((c) => c.channel).sort((a, b) => place(a) - place(b) || b.sessions - a.sessions)
+  const sections = by((c) => channelSection(c.channel, c.group))
+  return {
+    total: { ...by(() => '')[0], section: '' },
+    sections: CHANNEL_SECTIONS.flatMap((name) => {
+      const section = sections.find((s) => s.channel === name)
+      return section ? [{ ...section, channels: channels.filter((c) => c.section === name) }] : []
+    }),
+  }
 }
 
 // ---------- costs by line ----------

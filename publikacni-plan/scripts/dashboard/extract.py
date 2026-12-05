@@ -12,6 +12,7 @@ Sources (the keys are used everywhere):
   avengers  daily revenue log, daily plans, visits and orders, monthly targets, months closed in the books,
             channels and ad spend of the month that is still running
   finplan   marketing costs by month with the Brand / Performance / Ostatní label
+            and the approved invoices behind them (offered in the plan when costs are assigned to a campaign)
   drivers   budget model: monthly history of every business, also the ones without an e-shop
   data      Power BI export: monthly totals and the channel breakdown of the two biggest markets
 """
@@ -543,6 +544,39 @@ def read_costs(book):
 
 # ---------- the dataset ----------
 
+INVOICE_TAB = 'Schválené FA'     # the tab's name starts like this; the rest says whose invoices they are
+INVOICE_COLUMNS = ('BGT popis', 'Číslo dokladu', 'Firma', 'Popis', 'Plnění', 'BezDPH', 'Měsíc', 'Rok')
+
+
+def read_invoices(book) -> dict[str, list[list]]:
+    """Approved invoices by the year they are booked in, for assigning costs to campaigns in the plan.
+
+    One row: [id, document number, day of supply or '', booked month, budget line, supplier, description, CZK without VAT].
+    A document split into several rows keeps one row per part; the id is the document, the booked month and,
+    when that is not enough, the order within them. Credit notes and rows without an amount are left out.
+    """
+    tab = next((n for n in book.sheetnames if n.startswith(INVOICE_TAB)), None)
+    if tab is None:
+        raise LayoutError('finplan', 'chybí list se schválenými fakturami („Schválené FA…“)')
+    rows = grid(book, 'finplan', tab, max_col=16)
+    if not rows:
+        raise LayoutError('finplan', 'list se schválenými fakturami je prázdný')
+    at = columns(rows[0], INVOICE_COLUMNS, 'finplan', f'{INVOICE_TAB}…')
+    cell = lambda r, label: r[at[label]] if at[label] < len(r) else None   # noqa: E731
+    out, parts = collections.defaultdict(list), collections.Counter()
+    for r in rows[1:]:
+        year, month, amount = num(cell(r, 'Rok')), num(cell(r, 'Měsíc')), num(cell(r, 'BezDPH'))
+        doc = text(cell(r, 'Číslo dokladu'))
+        if not doc or year is None or month is None or not 1 <= month <= 12 or amount is None or round(amount) <= 0:
+            continue
+        m = ym(year, month)
+        parts[(doc, m)] += 1
+        day = as_date(cell(r, 'Plnění'))
+        out[m[:4]].append([f'{doc}~{m[5:]}' + (f'~{parts[(doc, m)]}' if parts[(doc, m)] > 1 else ''), doc, day.isoformat() if day else '', m,
+                           text(cell(r, 'BGT popis'))[:80], text(cell(r, 'Firma'))[:80], text(cell(r, 'Popis'))[:140], r0(amount)])
+    return dict(out)
+
+
 def cz_date(d: str) -> str:
     return f'{int(d[8:10])}. {int(d[5:7])}. {d[:4]}'
 
@@ -743,7 +777,13 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
         known[key] = {'revenue': last_year.get(key, revenue), 'plan': plans.get(key, logged_plan),
                       'sessions': visits.get(key) if counted else None, 'orders': orders.get(key) if counted else None}
 
-    costs, cost_years = read_costs(load(paths['finplan']))
+    finplan = load(paths['finplan'])
+    costs, cost_years = read_costs(finplan)
+    try:                                                       # the dashboard does not depend on the invoices
+        invoices = read_invoices(finplan)
+    except LayoutError as e:
+        invoices = None
+        notes.append(f'the invoices were not read ({e.message})')
     # ad spend so far of the months read from the daily sheet, next to what the finance plan has booked for them
     booked = {}
     for c in costs:
@@ -767,7 +807,7 @@ def build(paths: dict[str, str], names: dict[str, str] | None = None, updated: d
     daily_from = min(d['d'] for d in days)
     dataset = {
         'asOf': as_of, 'closedThrough': closed_through, 'lastMonth': last_month, 'runningThrough': running_through,
-        'months': month_rows, 'channels': channels, 'costs': costs, 'days': days,
+        'months': month_rows, 'channels': channels, 'costs': costs, 'days': days, 'invoices': invoices,
         'sources': [
             source('data', 'Power BI: tržby bez DPH, fakturované objednávky a návštěvy (odhad všech návštěv) po měsících pro Růžový Slon CZ a SK, rozpad na kanály',
                    f'{cz_month(pbi[0])}–{cz_month(pbi[-1])}' if pbi else 'bez dat'),
