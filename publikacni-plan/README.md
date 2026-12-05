@@ -74,6 +74,11 @@ rs-publikacni-plan.netlify.app.
 - **Konkurence**: samostatná položka v hlavním menu (`?v=konkurence`), dřív záložka uvnitř
   Marketingového plánu. Čte stejnou Google Tabulku, takže se při přepnutí nenačítá znovu.
   Staré odkazy `?v=marketing#konkurence` vedou na novou stránku.
+  Panel „Objednávky e-shopů“ bere měsíční počty z listů zkušebních objednávek CZ a SK tabulky
+  „Sledování konkurence“. Ukazuje graf (počet nebo meziroční změna) a tabulku: poslední měsíc a
+  období od ledna proti stejnému období loni. Naše e-shopy (Růžový slon, Kondomshop, Flagranti)
+  jsou sečtené jako „Naše skupina“ a stojí proti konkurenci celkem. Výpočty jsou
+  v `src/marketing/lib/competitorReport.ts`.
 - **Kdo vidí peníze**: náklady, výsledky a dashboard vidí jen lidé ze seznamu v Nastavení
   (`plan_access/finance`), ne celá firma. Hlídají to pravidla ve Firestore.
 - **Nastavení**: seznamy domén, kanálů, prodejen a typů akcí, šablony publikací, významné dny na

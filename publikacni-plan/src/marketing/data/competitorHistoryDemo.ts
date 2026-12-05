@@ -1,5 +1,5 @@
 import { addDays, formatDate, iso, mondayOf, monthOf, todayISO, yearOf, type ISODate } from '../lib/dates'
-import { PROMO_TABS, SOV_NOTES_TAB, SOV_TABS, type HistoryReader } from './competitorHistory'
+import { ORDER_TABS, PROMO_TABS, SOV_NOTES_TAB, SOV_TABS, type HistoryReader } from './competitorHistory'
 import { SheetError } from './sheets'
 
 /**
@@ -125,6 +125,41 @@ const NOTES = [
   ['Země mezi sebou nejdou srovnávat, každá má vlastní měřítko. Poslední měsíc bývá neúplný.'],
 ]
 
+/** Shops of the example order tabs: address, orders in an average month, growth a year. */
+/** Shop, orders a month at the start, growth a year, and for a shop that started later the months it has been tracked. */
+const ORDER_SHOPS: Record<string, [string, number, number, number?][]> = {
+  CZ: [['konkurent-a.cz', 17500, 0.08], [OWN, 19000, 0.05], ['flagranti.cz', 3100, 0.02], ['konkurent-b.cz', 4800, -0.07], ['konkurent-c.cz', 320, 0.2], ['kondomshop.cz', 150, 0.6, 16]],
+  SK: [['konkurent-d.sk', 5600, 0.06], ['ruzovyslon.sk', 2600, 0.12], ['flagranti.sk', 1500, -0.03], ['konkurent-e.sk', 1700, 0.01], ['kondomshop.sk', 60, 0.5, 17]],
+}
+/** More orders before Christmas, fewer after it. */
+const SEASON_ORDERS = [0.95, 0.9, 0.88, 0.9, 0.92, 0.95, 1.02, 1.05, 0.95, 1.02, 1.1, 1.35]
+
+/**
+ * A test-orders tab like the real one: each shop's order number and the orders of the month beside it, the day the
+ * numbers were read in the first column (one without a year), a year row, a shop that changed its numbering.
+ */
+function orders(today: ISODate, market: string): string[][] {
+  const shops = ORDER_SHOPS[market] ?? []
+  const rows: string[][] = [['', ...shops.flatMap(([name]) => [name, 'Objednáno kusů']), 'Podíl trhu']]
+  const number = shops.map((_, i) => 100000 * (i + 2))
+  const last = iso(yearOf(today), monthOf(today), 0)
+  for (let k = 35; k >= 0; k--) {
+    const end = iso(yearOf(last), monthOf(last) - k + 1, 0)
+    const y = yearOf(end), m = monthOf(end)
+    const row = [k === 16 ? `${end.slice(8, 10).replace(/^0/, '')}.${m + 1}` : `${end.slice(8, 10).replace(/^0/, '')}.${m + 1}.${y}`]
+    shops.forEach(([, base, growth, tracked], i) => {
+      if (tracked != null && k >= tracked) { row.push('', ''); return }
+      const n = Math.round(base * SEASON_ORDERS[m] * (1 + growth) ** ((35 - k) / 12) * (0.94 + rnd(i, k, market.length) * 0.12))
+      number[i] += n
+      if (i === 3 && k === 9) { row.push(String(number[i] + 7_000_000), 'nová číselná řada'); return }
+      row.push(String(number[i]), n >= 10000 && k % 3 === 0 ? n.toLocaleString('cs-CZ') : String(n))
+    })
+    rows.push(row)
+    if (m === 11) rows.push([`ROK ${y}`, ...shops.flatMap(() => ['', String(between(10, 900, rnd(y, m)))])])
+  }
+  return rows
+}
+
 /** Answers like the live reader, from example sheets built around today. */
 export function demoHistoryReader(today: ISODate = todayISO()): HistoryReader {
   const sheets: Record<string, string[][]> = {
@@ -133,6 +168,7 @@ export function demoHistoryReader(today: ISODate = todayISO()): HistoryReader {
     [`shareOfVoice!${SOV_NOTES_TAB}`]: NOTES,
   }
   for (const t of SOV_TABS) sheets[`shareOfVoice!${t.tab}`] = shareOfVoice(today, t.market)
+  for (const t of ORDER_TABS) sheets[`tracking!${t.tab}`] = orders(today, t.market)
   return async (sheet, range) => {
     const tab = /^'((?:[^']|'')+)'!/.exec(range)?.[1].replace(/''/g, "'") ?? ''
     const rows = sheets[`${sheet}!${tab}`]

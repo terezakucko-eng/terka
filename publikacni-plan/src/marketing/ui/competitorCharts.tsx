@@ -231,21 +231,42 @@ const lonely = (values: (number | null)[]): number[] => values.flatMap((v, i) =>
 
 const lastIndex = (values: (number | null)[]): number => { for (let i = values.length - 1; i >= 0; i--) if (values[i] != null) return i; return -1 }
 
-export function SovLines({ chart, colorOf, label }: { chart: SovChart; colorOf: (s: SovSeries) => string; label: string }) {
+/** Round steps for an axis that is not a share: 1, 2, 2.5 or 5 times a power of ten. */
+export function niceStep(span: number, ticks = 4): number {
+  const raw = Math.max(span, 1e-9) / ticks
+  const p = 10 ** Math.floor(Math.log10(raw))
+  return ([1, 2, 2.5, 5, 10].find((k) => k * p >= raw) ?? 10) * p
+}
+
+/**
+ * Lines over months. 'share' is a percentage from 0 to at most 100 (share of voice); 'count' starts at zero
+ * (orders); 'change' can go below zero and keeps the zero line (change against a year earlier).
+ */
+export function SovLines({ chart, colorOf, label, scale = 'share', format = share, tick }: { chart: SovChart; colorOf: (s: SovSeries) => string; label: string; scale?: 'share' | 'count' | 'change'; format?: (v: number) => string; tick?: (v: number) => string }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const [at, setAt] = useState<number | null>(null)
   const n = chart.months.length
   const series = [...(chart.rest ? [chart.rest] : []), ...[...chart.others].reverse(), ...(chart.hero ? [chart.hero] : [])]
   const wide = width >= 640
   const height = width < 520 ? 240 : 300
-  const ml = 40, mt = 10, mb = 24, mr = wide ? 160 : 12
+  const numbers = series.flatMap((s) => s.values.filter((v): v is number => v != null))
+  let yMin = 0, yMax: number, step: number
+  if (scale === 'share') {
+    const top = Math.max(1, ...numbers)
+    step = top <= 20 ? 5 : top <= 50 ? 10 : 20
+    yMax = Math.min(100, Math.ceil(top / step) * step) || step
+  } else {
+    const hi = Math.max(0, ...numbers), lo = scale === 'change' ? Math.min(0, ...numbers) : 0
+    step = niceStep(hi - lo)
+    yMin = Math.floor(lo / step) * step
+    yMax = Math.max(yMin + step, Math.ceil(hi / step) * step)
+  }
+  const yTicks = Array.from({ length: Math.round((yMax - yMin) / step) + 1 }, (_, i) => yMin + i * step)
+  const tickText = (t: number): string => (tick ? tick(t) : scale === 'share' ? `${t} %` : format(t))
+  const ml = scale === 'share' ? 40 : 14 + 6.5 * Math.max(...yTicks.map((t) => tickText(t).length)), mt = 10, mb = 24, mr = wide ? 160 : 12
   const plotW = Math.max(10, width - ml - mr), plotH = height - mt - mb
-  const top = Math.max(1, ...series.flatMap((s) => s.values.map((v) => v ?? 0)))
-  const step = top <= 20 ? 5 : top <= 50 ? 10 : 20
-  const yMax = Math.min(100, Math.ceil(top / step) * step) || step
   const x = (i: number): number => ml + (n <= 1 ? plotW / 2 : (i * plotW) / (n - 1))
-  const y = (v: number): number => mt + plotH * (1 - v / yMax)
-  const yTicks = Array.from({ length: Math.round(yMax / step) + 1 }, (_, i) => i * step)
+  const y = (v: number): number => mt + plotH * (1 - (v - yMin) / (yMax - yMin))
   const januaries = chart.months.flatMap((m, i) => (m.endsWith('-01') ? [i] : []))
   const firstLabelled = januaries[0] ?? n
   const startLabel = n > 0 && firstLabelled > 0 && x(firstLabelled) - x(0) > 56
@@ -279,7 +300,7 @@ export function SovLines({ chart, colorOf, label }: { chart: SovChart; colorOf: 
           {yTicks.map((t) => (
             <g key={t}>
               <line className={t ? 'grid' : 'base'} x1={ml} x2={ml + plotW} y1={y(t)} y2={y(t)} />
-              <text x={ml - 8} y={y(t) + 4} textAnchor="end">{t} %</text>
+              <text x={ml - 8} y={y(t) + 4} textAnchor="end">{tickText(t)}</text>
             </g>
           ))}
           {januaries.map((i) => (
@@ -302,7 +323,7 @@ export function SovLines({ chart, colorOf, label }: { chart: SovChart; colorOf: 
           {ends.map(({ s, v, ty }) => (
             <g key={s.key}>
               <circle className="ring" cx={x(n - 1)} cy={y(v)} r={s === chart.hero ? 5 : 4} fill={colorOf(s)} />
-              <text className="end" x={x(n - 1) + 12} y={ty + 4}>{cut(s.label, 15)} <tspan className="v">{share(v)}</tspan></text>
+              <text className="end" x={x(n - 1) + 12} y={ty + 4}>{cut(s.label, 15)} <tspan className="v">{format(v)}</tspan></text>
             </g>
           ))}
           {!ends.length && chart.hero && lastIndex(chart.hero.values) >= 0 && (
@@ -320,7 +341,7 @@ export function SovLines({ chart, colorOf, label }: { chart: SovChart; colorOf: 
                 <tr key={s.key}>
                   <td><span className="sw" style={{ background: colorOf(s) }} /></td>
                   <td className="n">{s.label}</td>
-                  <td className="v">{v != null ? share(v) : 'bez dat'}</td>
+                  <td className="v">{v != null ? format(v) : 'bez dat'}</td>
                 </tr>
               ))}
             </tbody>

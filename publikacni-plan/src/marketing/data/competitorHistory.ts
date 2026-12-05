@@ -1,4 +1,4 @@
-import { parsePromoGrid, parseShareOfVoice, type GridReport, type Promo, type SovPoint, type SovReport } from '../lib/competitorHistory'
+import { parseOrderTab, parsePromoGrid, parseShareOfVoice, type GridReport, type OrderPoint, type OrderReport, type Promo, type SovPoint, type SovReport } from '../lib/competitorHistory'
 import { sheetRef } from '../lib/parse'
 import { SheetError } from './sheets'
 
@@ -24,6 +24,9 @@ export const PROMO_TABS = [
   { tab: 'týdenní mktg akce', channel: 'Web, týdenní přehled', range: 'A1:AZ3000' },
 ] as const
 
+/** Monthly test orders of the e-shops, one tab per country, in the tracking sheet. */
+export const ORDER_TABS = [{ tab: 'Zkušeb.obj.CZ-měs.', market: 'CZ' }, { tab: 'Zkušeb.obj.SK-měs.', market: 'SK' }] as const
+
 /** One tab per country in the share-of-voice sheet. */
 export const SOV_TABS = [{ tab: 'ČR', market: 'CZ' }, { tab: 'SK', market: 'SK' }] as const
 
@@ -38,6 +41,8 @@ export interface CompetitorHistory {
   sovNotes: string[]
   grids: GridReport[]
   sovTabs: SovReport[]
+  orders: OrderPoint[]
+  orderTabs: OrderReport[]
   /** Why a sheet or tab is missing from the report; everything else still works. */
   problems: HistoryProblem[]
 }
@@ -46,7 +51,7 @@ const text = (rows: string[][]): string[][] => rows.map((r) => r.map((c) => Stri
 
 /** Reads both sheets tab by tab. A tab that cannot be read or has changed shape becomes a note, never an error. */
 export async function loadCompetitorHistory(read: HistoryReader): Promise<CompetitorHistory> {
-  const out: CompetitorHistory = { promos: [], sov: [], sovNotes: [], grids: [], sovTabs: [], problems: [] }
+  const out: CompetitorHistory = { promos: [], sov: [], sovNotes: [], grids: [], sovTabs: [], orders: [], orderTabs: [], problems: [] }
   const problem = (sheet: HistorySheet, tab: string, why: string) => {
     const same = out.problems.find((p) => p.sheet === sheet && p.text === why)
     if (same) same.tabs.push(tab)
@@ -61,10 +66,11 @@ export async function loadCompetitorHistory(read: HistoryReader): Promise<Compet
     }
   }
 
-  const [grids, sovs, notes] = await Promise.all([
+  const [grids, sovs, notes, orders] = await Promise.all([
     Promise.all(PROMO_TABS.map((t) => tab('tracking', t.tab, t.range))),
     Promise.all(SOV_TABS.map((t) => tab('shareOfVoice', t.tab, 'A1:AZ600'))),
     tab('shareOfVoice', SOV_NOTES_TAB, 'A1:A60', true),
+    Promise.all(ORDER_TABS.map((t) => tab('tracking', t.tab, 'A1:CZ600'))),
   ])
 
   grids.forEach((matrix, i) => {
@@ -84,5 +90,13 @@ export async function loadCompetitorHistory(read: HistoryReader): Promise<Compet
     out.sov.push(...points)
   })
   out.sovNotes = (notes ?? []).map((r) => (r[0] ?? '').trim()).filter(Boolean)
+  orders.forEach((matrix, i) => {
+    if (!matrix) return
+    const t = ORDER_TABS[i]
+    const { points, report } = parseOrderTab(matrix, t)
+    out.orderTabs.push(report)
+    if (!report.found) problem('tracking', t.tab, 'List vypadá jinak než dřív: chybí v něm řádek s adresami e-shopů a sloupci „Objednáno kusů“, proto se z něj nic nenačetlo.')
+    out.orders.push(...points)
+  })
   return out
 }

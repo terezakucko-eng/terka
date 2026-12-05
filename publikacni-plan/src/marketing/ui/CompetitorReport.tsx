@@ -1,11 +1,11 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { HISTORY_SHEETS, loadCompetitorHistory, sheetUrl, SOV_TABS, type CompetitorHistory, type HistoryReader, type HistorySheet } from '../data/competitorHistory'
+import { HISTORY_SHEETS, loadCompetitorHistory, ORDER_TABS, sheetUrl, SOV_TABS, type CompetitorHistory, type HistoryReader, type HistorySheet } from '../data/competitorHistory'
 import { isOwnBrand, manualPromos, type Promo } from '../lib/competitorHistory'
 import {
-  byName, discountCoverage, discountPeriods, filterLog, heatBounds, heatmap, marketsOf, MIN_FOR_MEDIAN, monthsText, pct, plural, profiles, shorten,
-  sovChart, sovMarkets, sovSlots, sovTable, summarize, yearsOf, type SovSeries,
+  byName, discountCoverage, discountPeriods, filterLog, heatBounds, heatmap, marketsOf, MIN_FOR_MEDIAN, monthRange, monthsText, orderChart, ORDER_LINES, orderMarkets, orderTable, OUR_GROUP, pct, plural,
+  profiles, shorten, sovChart, sovMarkets, sovSlots, sovTable, summarize, withOurGroup, yearsOf, type OrderRow, type SovSeries,
 } from '../lib/competitorReport'
-import { formatDate, formatRange, yearOf, type ISODate } from '../lib/dates'
+import { formatDate, formatRange, MONTHS, yearOf, type ISODate } from '../lib/dates'
 import { Empty, Toggle } from './common'
 import { DepthBars, heatLegend, HeatMap, Legend, monthLong, oneDecimal, share, SovLines } from './competitorCharts'
 import { type Ctx } from './ctx'
@@ -114,11 +114,12 @@ export function CompetitorReport({ ctx }: { ctx: Ctx }) {
           <button type="button" className="chip" aria-pressed={current === ''} onClick={() => setMarket('')}>Všechny</button>
           {markets.map((m) => <button key={m} type="button" className="chip" aria-pressed={current === m} title={COUNTRY[m]} onClick={() => setMarket(current === m ? '' : m)}>{m}</button>)}
           {unplaced && <button type="button" className="chip" aria-pressed={current === NO_MARKET} title="Z názvu konkurenta nejde poznat zemi" onClick={() => setMarket(current === NO_MARKET ? '' : NO_MARKET)}>neurčená</button>}
-          <span className="hint">Platí pro celý report kromě podílu hlasu, ten má vlastní přepínač.</span>
+          <span className="hint">Platí pro celý report kromě objednávek e-shopů a podílu hlasu, ty mají vlastní přepínač.</span>
         </div>
       )}
 
       <SummaryPanel promos={scoped} today={ctx.today} where={where} source={source} />
+      <OrdersPanel key={`orders-${current}`} history={history} brands={brands} market={current} noReader={ctx.history == null} />
       <ProfilesPanel promos={scoped} watch={watch} where={where} source={source} span={span} />
       <CalendarPanel promos={scoped} today={ctx.today} where={where} source={source} onPick={pick} />
       <DepthPanel promos={scoped} where={where} source={source} span={span} />
@@ -281,6 +282,198 @@ function DepthPanel({ promos, where, source, span }: { promos: Promo[]; where: s
         Medián ukazujeme, jen když má období aspoň {MIN_FOR_MEDIAN} zápisy se slevou.
       </p>
       <Scope period={span} where={where} source={source} />
+    </div>
+  )
+}
+
+// ---------- orders of the e-shops ----------
+
+const whole = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 0 })
+const count = (n: number): string => whole.format(n)
+/** '+5,6 %', '−12,0 %' */
+const signedPct = (n: number): string => `${n > 0 ? '+' : n < 0 ? '−' : ''}${oneDecimal(Math.abs(n))}\u00a0%`
+
+/** Axis ticks of the change chart: '+40 %', '−20 %' */
+const wholePct = (n: number): string => `${n > 0 ? '+' : n < 0 ? '−' : ''}${whole.format(Math.abs(n))}\u00a0%`
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
+
+function Change({ value }: { value: number | null }) {
+  return value != null ? <b>{signedPct(value)}</b> : <span className="faint">–</span>
+}
+
+function OrdersPanel({ history, brands, market, noReader }: { history: CompetitorHistory | null; brands: string[]; market: string; noReader: boolean }) {
+  const isOwn = useMemo(() => (shop: string) => shop === OUR_GROUP || isOwnBrand(shop, brands), [brands])
+  const points = useMemo(() => withOurGroup(history?.orders ?? [], isOwn), [history, isOwn])
+  const available = useMemo(() => orderMarkets(points), [points])
+  const [chosen, setChosen] = useState<string | null>(null)
+  const [mode, setMode] = useState<'orders' | 'yoy'>('orders')
+  const shown = chosen && available.includes(chosen) ? chosen : available.includes(market) ? market : available[0]
+  const chart = useMemo(() => orderChart(points, shown ?? '', isOwn, mode), [points, shown, isOwn, mode])
+  const table = useMemo(() => orderTable(points, shown ?? '', isOwn), [points, shown, isOwn])
+  const monthly = useMemo(() => {
+    const mine = points.filter((p) => p.market === shown)
+    if (!mine.length) return { months: [] as string[], shops: [] as string[], value: new Map<string, number>() }
+    const sorted = mine.map((p) => p.month).sort()
+    const total = new Map<string, number>()
+    for (const p of mine) total.set(p.shop, (total.get(p.shop) ?? 0) + p.orders)
+    return {
+      months: monthRange(sorted[0], sorted[sorted.length - 1]).reverse(),
+      shops: [...total.keys()].sort((a, b) => total.get(b)! - total.get(a)! || byName(a, b)),
+      value: new Map(mine.map((p) => [`${p.shop}|${p.month}`, p.orders])),
+    }
+  }, [points, shown])
+
+  if (!available.length || !shown || !table.month) {
+    if (noReader || history?.problems.some((p) => p.sheet === 'tracking' && p.tabs.some((t) => ORDER_TABS.some((o) => o.tab === t)))) return null
+    return <p className="cr-skip"><b>Objednávky e-shopů tu nejsou.</b> V listech {ORDER_TABS.map((t) => `„${t.tab}“`).join(' a ')} tabulky „{HISTORY_SHEETS.tracking.name}“ nejsou žádné měsíce, které by šly přečíst.</p>
+  }
+
+  const month = table.month
+  const lines = [...(chart.hero ? [chart.hero] : []), ...chart.others]
+  const colorOf = (s: SovSeries): string => (s === chart.hero ? 'var(--cr-hero)' : `var(--cr-s${chart.others.indexOf(s) + 1})`)
+  const colorOfShop = (shop: string): string | null => { const s = lines.find((l) => l.key === shop); return s ? colorOf(s) : null }
+  const hero = table.group ?? table.rows.find((r) => r.shop === chart.hero?.key) ?? table.rows.find((r) => r.own)
+  const rivals = table.rivals
+  const months = chart.months
+  const period = months.length ? `${monthLong(months[0])} – ${monthLong(months[months.length - 1])}` : ''
+  const year = Number(month.slice(0, 4))
+  const monthName = MONTHS[Number(month.slice(5, 7)) - 1]
+  const ytd = table.ytdMonths > 1
+  const ytdName = ytd ? `leden–${MONTHS[table.ytdMonths - 1]}` : ''
+  const tabOf = ORDER_TABS.find((t) => t.market === shown)?.tab
+  const label = `${mode === 'orders' ? 'Objednávky e-shopů za měsíc' : 'Meziroční změna objednávek e-shopů'}, ${COUNTRY[shown] ?? shown}, ${period}.`
+  const ours = table.rows.filter((r) => r.own)
+  const theirs = table.rows.filter((r) => !r.own)
+  /** Competitors with numbers this year or last that cannot be compared in the latest month. */
+  const unknown = theirs.filter((r) => (r.latest == null || r.yearAgo == null) && (r.latest != null || r.ytd != null)).length
+  const partial = (r: OrderRow) => r.ytdChange != null && r.ytdMonths < table.ytdMonths
+  const ytdMark = (r: OrderRow) => partial(r) && <sup className="faint" title={`Jen ${r.ytdMonths} ${plural(r.ytdMonths, 'měsíc', 'měsíce', 'měsíců')}, které jsou v obou letech.`}>*</sup>
+  // The full table has both years side by side; the narrow one (phones) keeps this year and the changes, and leaves
+  // out the country ending of the shops, the country switch already says it.
+  const ending = `.${shown.toLowerCase()}`
+  const name = (shop: string, narrow: boolean): string => (narrow && shop.toLowerCase().endsWith(ending) ? shop.slice(0, -ending.length) : shop)
+  const row = (r: OrderRow, kind: 'group' | 'ours' | 'sub' | 'rival', narrow: boolean) => (
+    <tr key={r.shop} className={kind === 'group' ? 'group' : kind === 'sub' ? 'sub' : undefined}>
+      <td>
+        <span className="cr-brand"><span className={`sw${colorOfShop(r.shop) ? '' : ' off'}`} style={{ background: colorOfShop(r.shop) ?? undefined }} />{kind === 'group' || kind === 'ours' ? <b>{name(r.shop, narrow)}</b> : name(r.shop, narrow)}</span>
+      </td>
+      <td className="r num">{r.latest != null ? count(r.latest) : <span className="faint" title="V tomhle měsíci tabulka číslo nemá.">{r.last ? `naposledy ${monthNumber(r.last)}` : '–'}</span>}</td>
+      {!narrow && <td className="r num">{r.yearAgo != null ? count(r.yearAgo) : <span className="faint">–</span>}</td>}
+      <td className="r num nowrap"><Change value={r.change} /></td>
+      {ytd && !narrow && (
+        <>
+          <td className="r num start">{r.ytd != null ? count(r.ytd) : <span className="faint">–</span>}</td>
+          <td className="r num">{r.ytdBefore != null ? count(r.ytdBefore) : <span className="faint">–</span>}</td>
+        </>
+      )}
+      {ytd && <td className="r num nowrap"><Change value={r.ytdChange} />{ytdMark(r)}</td>}
+    </tr>
+  )
+  const body = (narrow: boolean) => (
+    <>
+      <tbody>
+        {table.group && row(table.group, 'group', narrow)}
+        {ours.map((r) => row(r, table.group ? 'sub' : 'ours', narrow))}
+        {theirs.map((r) => row(r, 'rival', narrow))}
+      </tbody>
+      {rivals && <tfoot>{row({ ...rivals, shop: `Konkurence celkem (${rivals.shops})` }, 'rival', narrow)}</tfoot>}
+    </>
+  )
+
+  return (
+    <div className="panel">
+      <div className="head">
+        <h2>Objednávky e-shopů</h2>
+        {available.length > 1 && <Toggle label="Země" value={shown} onChange={setChosen} options={available.map((m): [string, string] => [m, COUNTRY[m] ?? m])} />}
+        <Toggle label="Graf" value={mode} onChange={setMode} options={[['orders', 'Počet za měsíc'], ['yoy', 'Meziroční změna']]} />
+      </div>
+      {(hero || rivals) && (
+        <div className="cr-orders-kpi">
+          {hero && (
+            <div className="ours">
+              <span className="muted">{hero.shop === OUR_GROUP ? <><b>Naše skupina</b> ({ours.length} {plural(ours.length, 'e-shop', 'e-shopy', 'e-shopů')})</> : <b>{hero.shop}</b>}, {monthName} {year}</span>
+              <b>{hero.change != null ? signedPct(hero.change) : '–'}</b>
+              <span>{hero.latest != null ? `${count(hero.latest)} objednávek` : 'letos bez dat'}{hero.change == null && hero.latest != null && ', loni bez dat'}{ytd && hero.ytdChange != null && <>, od ledna <Change value={hero.ytdChange} />{ytdMark(hero)}</>}</span>
+            </div>
+          )}
+          {rivals && (
+            <div>
+              <span className="muted"><b>Konkurence</b> ({rivals.shops} {plural(rivals.shops, 'e-shop', 'e-shopy', 'e-shopů')}{unknown > 0 && `, ${unknown} bez srovnání`}), {monthName} {year}</span>
+              <b>{rivals.change != null ? signedPct(rivals.change) : '–'}</b>
+              <span>{count(rivals.latest!)} objednávek{ytd && rivals.ytdChange != null && <>, od ledna <Change value={rivals.ytdChange} />{ytdMark(rivals)}</>}</span>
+            </div>
+          )}
+        </div>
+      )}
+      <Legend items={lines.map((s) => ({ key: s.key, label: s === chart.hero ? <b>{s.label}</b> : s.label, color: colorOf(s) }))} />
+      {months.length ? (
+        <SovLines
+          chart={chart} colorOf={colorOf} label={label}
+          scale={mode === 'orders' ? 'count' : 'change'}
+          format={mode === 'orders' ? count : signedPct}
+          tick={mode === 'orders' ? count : wholePct}
+        />
+      ) : <Empty title="Meziroční změna zatím nejde spočítat">Žádný e-shop nemá číslo ve stejném měsíci dvou let po sobě.</Empty>}
+      <p className="hint">{mode === 'orders' ? `V grafu je ${table.group ? 'naše skupina' : 'náš největší e-shop'} a ${ORDER_LINES} největších konkurentů, všichni jsou v tabulce.` : 'Změna proti stejnému měsíci loni. Nula = stejně jako loni.'}</p>
+      <div className="scroll-x cr-orders-wide">
+        <table className="t cr-orders">
+          <thead>
+            <tr>
+              <th rowSpan={2}>E-shop</th>
+              <th colSpan={3} className="c grp">{capital(monthName)}</th>
+              {ytd && <th colSpan={3} className="c grp">{capital(ytdName)}</th>}
+            </tr>
+            <tr>
+              <th className="r">{year}</th><th className="r">{year - 1}</th><th className="r">Změna</th>
+              {ytd && <><th className="r start">{year}</th><th className="r">{year - 1}</th><th className="r">Změna</th></>}
+            </tr>
+          </thead>
+          {body(false)}
+        </table>
+      </div>
+      <div className="scroll-x cr-orders-narrow">
+        <table className="t cr-orders">
+          <thead>
+            <tr>
+              <th>E-shop</th>
+              <th className="r">{monthNumber(month)}</th>
+              <th className="r">Změna</th>
+              {ytd && <th className="r" title={`${capital(ytdName)} ${year} proti ${year - 1}`}>Od ledna</th>}
+            </tr>
+          </thead>
+          {body(true)}
+        </table>
+      </div>
+      <p className="hint">
+        Změna = proti stejnému období loni.{table.group && ` Naše skupina = ${ours.map((r) => r.shop).join(' + ')}.`}
+        {[table.group, rivals, ...table.rows].some((r) => r && partial(r)) && ' * Jen měsíce, které jsou v obou letech.'}
+      </p>
+      <details className="more">
+        <summary>Jak se to počítá</summary>
+        <p className="hint">
+          Čísla jsou počty objednávek za měsíc ze sloupců „Objednáno kusů“. U konkurence jde o odhad ze zkušebních objednávek: o kolik za měsíc narostlo číslo objednávky.
+          Prázdná buňka nebo text (třeba „nová číselná řada“, když e-shop změnil číslování) znamená bez dat. Nic nedopočítáváme, v grafu je na tom místě mezera.
+          Od ledna srovnáváme jen měsíce, které má e-shop v obou letech. Konkurence celkem sčítá e-shopy, které mají číslo v obou porovnávaných měsících.
+          Naše skupina sčítá naše e-shopy v zemi. Každý se počítá od svého prvního čísla v tabulce. Když pak některému z nich v měsíci číslo chybí, skupina ten měsíc číslo nemá.
+        </p>
+      </details>
+      <details className="more">
+        <summary>Celá tabulka po měsících</summary>
+        <div className="scroll-x">
+          <table className="t">
+            <thead><tr><th>Měsíc</th>{monthly.shops.map((shop) => <th key={shop} className="r">{isOwn(shop) ? <b>{shop}</b> : shop}</th>)}</tr></thead>
+            <tbody>
+              {monthly.months.map((m) => (
+                <tr key={m}>
+                  <td className="num" style={{ whiteSpace: 'nowrap' }}>{monthLong(m)}</td>
+                  {monthly.shops.map((shop) => { const v = monthly.value.get(`${shop}|${m}`); return <td key={shop} className={`r num${v == null ? ' none' : ''}`}>{v != null ? count(v) : '–'}</td> })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <Scope period={period} where={COUNTRY[shown] ?? shown} source={`tabulka „${HISTORY_SHEETS.tracking.name}“${tabOf ? `, list „${tabOf}“` : ''}`} />
     </div>
   )
 }
@@ -484,6 +677,19 @@ function AboutPanel({ history, manual, own, trackingDown, reload }: { history: C
                   {g.noDate > 0 && `; vynecháno pro nečitelné datum: ${g.noDate}`}
                   {g.yearGuessed > 0 && `; rok chyběl a doplnil se podle sousedních řádků: ${g.yearGuessed}×`}
                   {g.yearFixed > 0 && `; zjevný překlep v roce opravený podle sousedních řádků: ${g.yearFixed}×`}
+                </li>
+              ))}
+            </ul>
+          )}
+          {history && history.orderTabs.length > 0 && (
+            <ul>
+              {history.orderTabs.map((t) => (
+                <li key={t.tab}>
+                  list „{t.tab}“: {t.found ? `${t.months} ${plural(t.months, 'měsíc', 'měsíce', 'měsíců')} objednávek, ${t.shops} ${plural(t.shops, 'e-shop', 'e-shopy', 'e-shopů')}` : 'nepodařilo se v něm najít řádek s adresami e-shopů'}
+                  {t.skipped > 0 && `; vynecháno, protože datum nejde přečíst nebo je měsíc tam dvakrát: ${t.skipped}`}
+                  {t.yearGuessed > 0 && `; rok chyběl a doplnil se podle řádku nad ním: ${t.yearGuessed}×`}
+                  {t.doubled.length > 0 && `; ${t.doubled.join(', ')} ${t.doubled.length === 1 ? 'má' : 'mají'} víc sloupců, čte se ten plnější`}
+                  {t.odd > 0 && `; vynecháno ${t.odd} ${plural(t.odd, 'číslo', 'čísla', 'čísel')} víc než desetkrát vyšší, než má e-shop obvykle (spíš číslo objednávky než počet)`}
                 </li>
               ))}
             </ul>

@@ -1,5 +1,5 @@
 import { addDays, diffDays, formatDate, formatRange, monthOf, MONTHS_SHORT, overlaps, shiftYears, yearOf, type ISODate } from './dates'
-import { type Promo, type SovPoint } from './competitorHistory'
+import { type OrderPoint, type Promo, type SovPoint } from './competitorHistory'
 import { norm } from './parse'
 
 /**
@@ -399,6 +399,157 @@ export function sovTable(points: SovPoint[], market: string, isOwn: (brand: stri
 
 /** '2026-11' → 'listopad 2026' style label in short form: 'lis 2026'. */
 export const monthLabel = (month: string): string => `${MONTHS_SHORT[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`
+
+// ---------- orders of the e-shops ----------
+
+export const orderMarkets = (points: OrderPoint[]): string[] => [...new Set(points.map((p) => p.market))]
+
+/** The same month a year earlier: '2026-11' → '2025-11'. */
+export const yearBefore = (month: string): string => `${Number(month.slice(0, 4)) - 1}${month.slice(4)}`
+
+/** Change in percent, one decimal; null when either side is missing. */
+export const changePct = (now: number | null, before: number | null): number | null =>
+  now != null && before != null && before > 0 ? Math.round((now / before - 1) * 1000) / 10 : null
+
+/** Shops that get a line of their own besides ours. */
+export const ORDER_LINES = 5
+
+/** The line and the row that add up our own e-shops of one country (Růžový slon, Kondomshop, Flagranti). */
+export const OUR_GROUP = 'Naše skupina'
+
+/**
+ * Adds OUR_GROUP to every market with at least two of our shops: their orders summed per month. A shop counts from
+ * its first number on (before that it did not run or was not tracked yet). A later month where one of them has no
+ * number leaves the group without a number too, so the sum never drops just because a cell is empty.
+ */
+export function withOurGroup(points: OrderPoint[], isOwn: (shop: string) => boolean): OrderPoint[] {
+  const added: OrderPoint[] = []
+  for (const market of orderMarkets(points)) {
+    const mine = points.filter((p) => p.market === market && isOwn(p.shop))
+    const shops = [...new Set(mine.map((p) => p.shop))]
+    if (shops.length < 2) continue
+    const value = new Map(mine.map((p) => [`${p.shop}|${p.month}`, p.orders]))
+    const first = new Map(shops.map((shop) => [shop, mine.filter((p) => p.shop === shop).reduce((a, p) => (p.month < a ? p.month : a), '9999')]))
+    const months = mine.map((p) => p.month).sort()
+    for (const month of monthRange(months[0], months[months.length - 1])) {
+      const running = shops.filter((shop) => first.get(shop)! <= month)
+      if (running.some((shop) => !value.has(`${shop}|${month}`))) continue
+      added.push({ month, market, shop: OUR_GROUP, orders: running.reduce((a, shop) => a + value.get(`${shop}|${month}`)!, 0) })
+    }
+  }
+  return added.length ? [...points, ...added] : points
+}
+
+/**
+ * Monthly orders of one market as lines. The hero is OUR_GROUP when the market has it (then our single shops stay in
+ * the table), otherwise our biggest shop. The biggest others by orders get a line each, the rest stays in the table.
+ * 'yoy' turns every point into the change against the same month a year earlier. Months with nothing at all at either
+ * end are cut off.
+ */
+export function orderChart(points: OrderPoint[], market: string, isOwn: (shop: string) => boolean, mode: 'orders' | 'yoy' = 'orders'): SovChart {
+  const mine = points.filter((p) => p.market === market)
+  if (!mine.length) return { months: [], hero: null, others: [], rest: null }
+  const sorted = mine.map((p) => p.month).sort()
+  const all = monthRange(sorted[0], sorted[sorted.length - 1])
+  const value = new Map(mine.map((p) => [`${p.shop}|${p.month}`, p.orders]))
+  const shops = [...new Set(mine.map((p) => p.shop))]
+  const valuesOf = (shop: string): (number | null)[] => all.map((m) => {
+    const now = value.get(`${shop}|${m}`) ?? null
+    return mode === 'orders' ? now : changePct(now, value.get(`${shop}|${yearBefore(m)}`) ?? null)
+  })
+  const total = (shop: string): number => mine.filter((p) => p.shop === shop).reduce((a, p) => a + p.orders, 0)
+  const series = shops.map((shop): SovSeries => ({ key: shop, label: shop, own: shop === OUR_GROUP || isOwn(shop), folded: [], values: valuesOf(shop) }))
+    .filter((s) => s.values.some((v) => v != null))
+    .sort((a, b) => total(b.key) - total(a.key) || byName(a.label, b.label))
+  const group = series.find((s) => s.key === OUR_GROUP) ?? null
+  const hero = group ?? series.find((s) => s.own) ?? null
+  const others = series.filter((s) => s !== hero && !(group && s.own)).slice(0, ORDER_LINES)
+  const shown = [...(hero ? [hero] : []), ...others]
+  const used = all.map((_, i) => shown.some((s) => s.values[i] != null))
+  const from = used.indexOf(true), to = used.lastIndexOf(true)
+  if (from < 0) return { months: [], hero: null, others: [], rest: null }
+  const cut = (s: SovSeries): SovSeries => ({ ...s, values: s.values.slice(from, to + 1) })
+  return { months: all.slice(from, to + 1), hero: hero && cut(hero), others: others.map(cut), rest: null }
+}
+
+export interface OrderRow {
+  shop: string
+  own: boolean
+  /** Orders in the latest month of the market and in the same month a year earlier. */
+  latest: number | null
+  yearAgo: number | null
+  change: number | null
+  /** From January to the latest month, against the same months a year earlier; only months that both years have. */
+  ytd: number | null
+  ytdBefore: number | null
+  ytdChange: number | null
+  /** How many months the January-to-date comparison has; fewer than the full count means some are missing. */
+  ytdMonths: number
+  /** The last month the shop has a number for. */
+  last: string
+}
+
+export interface OrderTable {
+  /** The latest month of the market; null when it has no orders at all. */
+  month: string | null
+  yearAgo: string | null
+  /** Months from January to the latest month. */
+  ytdMonths: number
+  /** Single shops, ours first. OUR_GROUP is never among them. */
+  rows: OrderRow[]
+  /** OUR_GROUP, when the market has it. */
+  group: OrderRow | null
+  /** Competitors that can be compared (both months there), added up; null when there are none. */
+  rivals: OrderTotal | null
+}
+
+export type OrderTotal = OrderRow & { shops: number }
+
+/**
+ * Latest month and January-to-date of one market against a year earlier, per shop. Shops with nothing this year
+ * or last year are left out; they are history only.
+ */
+export function orderTable(points: OrderPoint[], market: string, isOwn: (shop: string) => boolean): OrderTable {
+  const mine = points.filter((p) => p.market === market)
+  const month = mine.reduce<string | null>((a, p) => (a == null || p.month > a ? p.month : a), null)
+  if (!month) return { month: null, yearAgo: null, ytdMonths: 0, rows: [], group: null, rivals: null }
+  const year = Number(month.slice(0, 4))
+  const ytdMonths = Number(month.slice(5, 7))
+  const value = new Map(mine.map((p) => [`${p.shop}|${p.month}`, p.orders]))
+  const get = (shop: string, m: string): number | null => value.get(`${shop}|${m}`) ?? null
+  const ytdKeys = Array.from({ length: ytdMonths }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`)
+  const shops = [...new Set(mine.filter((p) => Number(p.month.slice(0, 4)) >= year - 1).map((p) => p.shop))]
+  const rows = shops.map((shop): OrderRow => {
+    const latest = get(shop, month), yearAgo = get(shop, yearBefore(month))
+    const paired = ytdKeys.filter((m) => get(shop, m) != null && get(shop, yearBefore(m)) != null)
+    const ytd = paired.length ? paired.reduce((a, m) => a + get(shop, m)!, 0) : null
+    const ytdBefore = paired.length ? paired.reduce((a, m) => a + get(shop, yearBefore(m))!, 0) : null
+    const last = mine.filter((p) => p.shop === shop).reduce((a, p) => (p.month > a ? p.month : a), '')
+    return { shop, own: shop === OUR_GROUP || isOwn(shop), latest, yearAgo, change: changePct(latest, yearAgo), ytd, ytdBefore, ytdChange: changePct(ytd, ytdBefore), ytdMonths: paired.length, last }
+  }).sort((a, b) => (b.latest ?? -1) - (a.latest ?? -1) || (b.ytd ?? -1) - (a.ytd ?? -1) || b.last.localeCompare(a.last) || byName(a.shop, b.shop))
+  const group = rows.find((r) => r.shop === OUR_GROUP) ?? null
+  const single = rows.filter((r) => r !== group)
+  const ours = single.filter((r) => r.own)
+  return {
+    month, yearAgo: mine.some((p) => p.month === yearBefore(month)) ? yearBefore(month) : null, ytdMonths,
+    rows: [...ours, ...single.filter((r) => !r.own)], group,
+    rivals: addUp(single.filter((r) => !r.own), 'Konkurence celkem', month),
+  }
+}
+
+/** Latest month: shops with both months. January to date: every shop with paired months. */
+function addUp(rows: OrderRow[], name: string, month: string): OrderTotal | null {
+  const both = rows.filter((r) => r.latest != null && r.yearAgo != null)
+  if (!both.length) return null
+  const sum = (xs: (number | null)[]): number => xs.reduce<number>((a, x) => a + (x ?? 0), 0)
+  const withYtd = rows.filter((r) => r.ytd != null)
+  const latest = sum(both.map((r) => r.latest)), yearAgo = sum(both.map((r) => r.yearAgo))
+  const ytd = withYtd.length ? sum(withYtd.map((r) => r.ytd)) : null, ytdBefore = withYtd.length ? sum(withYtd.map((r) => r.ytdBefore)) : null
+  return {
+    shop: name, own: false, shops: both.length, last: month, latest, yearAgo, change: changePct(latest, yearAgo),
+    ytd, ytdBefore, ytdChange: changePct(ytd, ytdBefore), ytdMonths: Math.max(0, ...withYtd.map((r) => r.ytdMonths)),
+  }
+}
 
 // ---------- the full log ----------
 

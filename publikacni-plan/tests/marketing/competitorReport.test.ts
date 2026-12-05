@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { type Promo, type SovPoint } from '../../src/marketing/lib/competitorHistory'
+import { type OrderPoint, type Promo, type SovPoint } from '../../src/marketing/lib/competitorHistory'
 import {
-  discountCoverage, discountPeriods, filterLog, heatBounds, heatmap, heatStep, marketsOf, median, MIN_FOR_DEPTH, monthLabel, monthRange, monthsText, pct, profiles,
-  shorten, sovChart, sovSlots, sovTable, summarize, windowSentence, windowStats, yearsOf,
+  changePct, discountCoverage, discountPeriods, filterLog, heatBounds, heatmap, heatStep, marketsOf, median, MIN_FOR_DEPTH, monthLabel, monthRange, monthsText, orderChart, orderMarkets, orderTable, OUR_GROUP, pct, profiles,
+  shorten, sovChart, sovSlots, sovTable, summarize, windowSentence, windowStats, withOurGroup, yearsOf,
 } from '../../src/marketing/lib/competitorReport'
 
 // Made-up competitors and numbers throughout.
@@ -255,5 +255,101 @@ describe('small helpers', () => {
     expect(cut.endsWith('…')).toBe(true)
     expect(cut.length).toBeLessThanOrEqual(41)
     expect(cut).toBe('velký výprodej všeho možného zboží na…')
+  })
+})
+
+describe('orders of the e-shops', () => {
+  const own = (shop: string) => shop.startsWith('ruzovyslon')
+  const o = (shop: string, month: string, orders: number, market = 'CZ'): OrderPoint => ({ shop, month, orders, market })
+  // two years of a made-up market: ours grows, A shrinks, B stopped being tracked, C has a gap
+  const points: OrderPoint[] = [
+    ...['01', '02', '03'].flatMap((m, i) => [
+      o('ruzovyslon.cz', `2025-${m}`, 1000 + i * 100), o('ruzovyslon.cz', `2026-${m}`, 1100 + i * 100),
+      o('obchod-a.cz', `2025-${m}`, 2000), o('obchod-a.cz', `2026-${m}`, 1800),
+      o('obchod-c.cz', `2025-${m}`, 100),
+    ]),
+    o('obchod-c.cz', '2026-01', 150), o('obchod-c.cz', '2026-03', 120),
+    o('obchod-b.cz', '2025-01', 500),
+    o('obchod-x.cz', '2023-05', 999),
+    o('ruzovyslon.sk', '2026-03', 300, 'SK'),
+  ]
+
+  it('works out the change in percent, never against nothing', () => {
+    expect(changePct(110, 100)).toBe(10)
+    expect(changePct(90, 120)).toBe(-25)
+    expect(changePct(1, 3)).toBe(-66.7)
+    expect([changePct(null, 100), changePct(100, null), changePct(100, 0)]).toEqual([null, null, null])
+  })
+
+  it('compares the latest month and January to date with a year earlier, shop by shop', () => {
+    const t = orderTable(points, 'CZ', own)
+    expect([t.month, t.yearAgo, t.ytdMonths]).toEqual(['2026-03', '2025-03', 3])
+    // ours first, then the others by the latest month
+    expect(t.rows.map((r) => r.shop)).toEqual(['ruzovyslon.cz', 'obchod-a.cz', 'obchod-c.cz', 'obchod-b.cz'])
+    expect(t.group).toBeNull()
+    const ours = t.rows.find((r) => r.own)!
+    expect([ours.latest, ours.yearAgo, ours.change]).toEqual([1300, 1200, 8.3])
+    expect([ours.ytd, ours.ytdBefore, ours.ytdChange, ours.ytdMonths]).toEqual([3600, 3300, 9.1, 3])
+    // a gap: January to date only counts the months both years have
+    const c = t.rows.find((r) => r.shop === 'obchod-c.cz')!
+    expect([c.ytd, c.ytdBefore, c.ytdChange, c.ytdMonths]).toEqual([270, 200, 35, 2])
+    // no longer tracked: no numbers, but when it was last seen
+    const b = t.rows.find((r) => r.shop === 'obchod-b.cz')!
+    expect([b.latest, b.change, b.ytdChange, b.last]).toEqual([null, null, null, '2025-01'])
+    // the competitors' total leaves us out and adds up only shops with both months
+    expect(t.rivals).toMatchObject({ shops: 2, latest: 1800 + 120, yearAgo: 2000 + 100, ytd: 5400 + 270, ytdBefore: 6000 + 200 })
+    expect(t.rivals!.change).toBe(changePct(1920, 2100))
+  })
+
+  it('has nothing to compare in a market without data', () => {
+    expect(orderTable(points, 'HU', own)).toEqual({ month: null, yearAgo: null, ytdMonths: 0, rows: [], group: null, rivals: null })
+    expect(orderMarkets(points)).toEqual(['CZ', 'SK'])
+  })
+
+  it('draws our shop as the hero and the biggest others, as counts or as the change against a year earlier', () => {
+    const c = orderChart(points, 'CZ', own)
+    expect(c.hero?.key).toBe('ruzovyslon.cz')
+    expect(c.others.map((s) => s.key)).toEqual(['obchod-a.cz', 'obchod-x.cz', 'obchod-c.cz', 'obchod-b.cz'])
+    expect(c.months[0]).toBe('2023-05')
+    expect(c.months[c.months.length - 1]).toBe('2026-03')
+    const y = orderChart(points, 'CZ', own, 'yoy')
+    // only months with a year-earlier number to compare are drawn
+    expect(y.months).toEqual(['2026-01', '2026-02', '2026-03'])
+    expect(y.hero?.values).toEqual([10, 9.1, 8.3])
+    expect(y.others.find((s) => s.key === 'obchod-c.cz')?.values).toEqual([50, null, 20])
+    expect(y.others.map((s) => s.key)).not.toContain('obchod-b.cz')
+  })
+
+  describe('our group', () => {
+    const ours = (shop: string) => /^(ruzovyslon|flagranti|kondomshop)\./.test(shop)
+    // flagranti has no number in January, kondomshop only starts in December
+    const group: OrderPoint[] = [
+      ...['2025-11', '2025-12', '2026-01', '2026-02'].flatMap((m, i) => [o('ruzovyslon.cz', m, 100 + i * 10), o('obchod-a.cz', m, 80)]),
+      o('flagranti.cz', '2025-11', 50), o('flagranti.cz', '2025-12', 50), o('flagranti.cz', '2026-02', 60),
+      o('kondomshop.cz', '2025-12', 5), o('kondomshop.cz', '2026-01', 7), o('kondomshop.cz', '2026-02', 9),
+      o('ruzovyslon.sk', '2026-02', 40, 'SK'), o('obchod-s.sk', '2026-02', 30, 'SK'),
+    ]
+    const sum = (points: OrderPoint[], market: string) => points.filter((p) => p.shop === OUR_GROUP && p.market === market).map((p) => [p.month, p.orders])
+
+    it('adds up our shops per month, each from its first number, and leaves a month with a missing one empty', () => {
+      const all = withOurGroup(group, ours)
+      expect(sum(all, 'CZ')).toEqual([['2025-11', 150], ['2025-12', 165], ['2026-02', 199]])
+      // one shop of ours in a country is no group
+      expect(sum(all, 'SK')).toEqual([])
+      const single = group.filter((p) => p.market === 'SK')
+      expect(withOurGroup(single, ours)).toBe(single)
+    })
+
+    it('makes the group the hero and keeps our single shops out of the chart and out of the competitors', () => {
+      const all = withOurGroup(group, ours)
+      const c = orderChart(all, 'CZ', ours)
+      expect(c.hero?.key).toBe(OUR_GROUP)
+      expect(c.others.map((s) => s.key)).toEqual(['obchod-a.cz'])
+      const t = orderTable(all, 'CZ', ours)
+      expect(t.group).toMatchObject({ shop: OUR_GROUP, own: true, latest: 199, yearAgo: null })
+      expect(t.rows.map((r) => r.shop)).toEqual(['ruzovyslon.cz', 'flagranti.cz', 'kondomshop.cz', 'obchod-a.cz'])
+      expect(t.rows.map((r) => r.shop)).not.toContain(OUR_GROUP)
+      expect(t.rivals).toBeNull() // nothing a year earlier to compare
+    })
   })
 })
