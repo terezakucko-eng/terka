@@ -100,7 +100,9 @@ odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publika
   token) předá appce přímo; Firebase se pak přihlásí tímhle tokenem a stejně se připojují i Google
   Tabulky. Okno patří OAuth klientovi projektu (`googleClientId` v `src/config.ts`, veřejný údaj
   jako API klíč), který zná jen adresu `publikacni-plan.web.app`; jinde (náhled, vývoj) zůstává okno
-  Firebase. Přesměrování je pod tlačítkem přihlášení jako záložní odkaz. Kdyby se ztratilo i tak,
+  Firebase. Na Androidu je přesměrování pod tlačítkem přihlášení jako záložní odkaz. Na iPhonu a
+  iPadu se nenabízí vůbec (ani dřív zvolené), protože tam končí právě na „missing initial state“
+  (`isIos` v `src/google/signInWay.ts`). Kdyby se přesměrování ztratilo i tak,
   appka to při dalším otevření pozná podle značky z odchodu na Google (do 15 minut), napíše to a
   vrátí se k oknu Googlu (`src/google/signInWay.ts`).
 - Kolekce: `plan_akce` (roční plán), `plan_publikace`, `plan_settings`. Staré kolekce `campaigns` a
