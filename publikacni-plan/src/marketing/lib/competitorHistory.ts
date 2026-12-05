@@ -278,3 +278,131 @@ export function parseShareOfVoice(matrix: string[][], opts: { tab: string; marke
   report.months = seen.size
   return { points, report }
 }
+
+// ---------- orders of the e-shops (test orders) ----------
+
+/** Orders one e-shop took in one month, as the tracking sheet has it. */
+export interface OrderPoint {
+  /** 'YYYY-MM': the month the orders were taken in. */
+  month: string
+  market: string
+  /** The shop's address in small letters, without 'www.'. */
+  shop: string
+  orders: number
+}
+
+export interface OrderReport {
+  tab: string
+  market: string
+  /** False when the tab has no header row with 'Objednáno kusů' columns any more. */
+  found: boolean
+  /** Rows under the header with a readable date. */
+  rows: number
+  months: number
+  shops: number
+  /** Rows left out: a date that cannot be read, or a month that is already there. */
+  skipped: number
+  /** Dates written without a year; the year comes from the row above. */
+  yearGuessed: number
+  /** Shops that have more than one column: only the fuller one is read. */
+  doubled: string[]
+  /** Counts left out for being far above what the shop usually has (an order number, not a count). */
+  odd: number
+}
+
+const SHOP = /^(?:www\.)?([a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.[a-z]{2,4})$/i
+const ORDERS_HEAD = /objedn/i
+/** More than this in a month is an order number that slipped into the count column, not a count. */
+const MAX_ORDERS = 1_000_000
+/** A count this many times the shop's usual (median) month is a slip too; checked once a shop has a few months. */
+const ODD_TIMES = 10
+const ODD_FROM = 4
+
+/** '19 196' → 19196. Text ('nová číselná řada', 'odhadnuto'), zero and anything that is not a whole number are missing. */
+export function orderCount(raw: string | undefined): number | null {
+  const s = (raw ?? '').replace(/[\s\u00a0\u202f]/g, '')
+  if (!/^\d+$/.test(s)) return null
+  const n = Number(s)
+  return n > 0 && n < MAX_ORDERS ? n : null
+}
+
+/**
+ * The month a row stands for. The sheet writes the day the order numbers were read: at the end of the month
+ * ('31.1.2025') or on one of the first days of the next one ('1.10.2020', '2.11.2020'). Either way the count is the
+ * orders of the month that just ended. A date without a year ('31.7') takes the year of the row above.
+ */
+export function orderMonth(raw: string, above: string | null): { month: string; yearGuessed: boolean } | null {
+  const all = [...raw.matchAll(/(\d{1,2})\s*\.\s*(\d{1,2})\.?(?:\s*(\d{4}))?/g)]
+  const last = all[all.length - 1]
+  if (!last) return null
+  const d = Number(last[1]), m0 = Number(last[2])
+  if (d < 1 || d > 31 || m0 < 1 || m0 > 12) return null
+  let y = last[3] ? Number(last[3]) : null
+  let yearGuessed = false
+  if (y == null) {
+    if (!above) return null
+    const ay = Number(above.slice(0, 4)), am = Number(above.slice(5, 7))
+    y = m0 >= am ? ay : ay + 1
+    yearGuessed = true
+  }
+  let m = m0
+  if (d <= 5) { m -= 1; if (m === 0) { m = 12; y -= 1 } }
+  return { month: `${y}-${String(m).padStart(2, '0')}`, yearGuessed }
+}
+
+/**
+ * One market's tab of test orders: a header row with each shop's address ('flagranti.cz') and its 'Objednáno kusů'
+ * column right after it, then one row per month with the day in the first column. Year rows ('ROK 2025') and the
+ * columns computed from the others (shares, differences) are not read.
+ */
+export function parseOrderTab(matrix: string[][], opts: { tab: string; market: string }): { points: OrderPoint[]; report: OrderReport } {
+  const report: OrderReport = { tab: opts.tab, market: opts.market, found: false, rows: 0, months: 0, shops: 0, skipped: 0, yearGuessed: 0, doubled: [], odd: 0 }
+  const headerRow = matrix.findIndex((r) => r.some((c) => ORDERS_HEAD.test(c ?? '')))
+  if (headerRow < 0) return { points: [], report }
+  const header = matrix[headerRow]
+  const columns: { shop: string; col: number }[] = []
+  header.forEach((h, col) => {
+    const m = SHOP.exec(tidy(h))
+    const next = tidy(header[col + 1])
+    if (m && (next === '' || ORDERS_HEAD.test(next))) columns.push({ shop: m[1].toLowerCase(), col: col + 1 })
+  })
+  if (!columns.length) return { points: [], report }
+  report.found = true
+
+  const rows: { month: string; row: string[] }[] = []
+  const seen = new Set<string>()
+  let above: string | null = null
+  for (const row of matrix.slice(headerRow + 1)) {
+    const first = tidy(row[0])
+    if (!row.some((c) => tidy(c) !== '') || /^rok\b/i.test(first)) continue
+    const at = orderMonth(first, above)
+    if (!at || seen.has(at.month)) { report.skipped++; continue }
+    report.rows++
+    if (at.yearGuessed) report.yearGuessed++
+    seen.add(at.month)
+    above = at.month
+    rows.push({ month: at.month, row })
+  }
+
+  // A shop with two columns (one started again later) is read from the one with more counts in it.
+  const best = new Map<string, { col: number; filled: number }>()
+  for (const c of columns) {
+    const filled = rows.filter((r) => orderCount(r.row[c.col]) != null).length
+    const had = best.get(c.shop)
+    if (!had || filled > had.filled) best.set(c.shop, { col: c.col, filled })
+    if (had && !report.doubled.includes(c.shop)) report.doubled.push(c.shop)
+  }
+  const points: OrderPoint[] = []
+  for (const [shop, { col }] of best) {
+    const read = rows.flatMap((r) => { const orders = orderCount(r.row[col]); return orders != null ? [{ month: r.month, orders }] : [] })
+    const sorted = read.map((r) => r.orders).sort((a, b) => a - b)
+    const usual = sorted.length >= ODD_FROM ? sorted[Math.floor((sorted.length - 1) / 2)] : Infinity
+    for (const r of read) {
+      if (r.orders > usual * ODD_TIMES) { report.odd++; continue }
+      points.push({ month: r.month, market: opts.market, shop, orders: r.orders })
+    }
+  }
+  report.months = new Set(points.map((p) => p.month)).size
+  report.shops = new Set(points.map((p) => p.shop)).size
+  return { points, report }
+}

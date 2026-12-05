@@ -179,6 +179,27 @@
 .mp .cr details.more > div { display: grid; gap: 10px; padding-top: 6px; }
 .mp .cr details.more ul { margin: 0; padding-left: 18px; color: var(--muted); display: grid; gap: 3px; }
 
+/* orders of the e-shops */
+.mp .cr .cr-orders-kpi { display: flex; flex-wrap: wrap; gap: 10px; }
+.mp .cr .cr-orders-kpi > div { flex: 1 1 220px; display: grid; gap: 2px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.mp .cr .cr-orders-kpi .muted { font-size: 12px; }
+.mp .cr .cr-orders-kpi > div > b { font-size: 26px; line-height: 1.15; color: var(--ink); font-variant-numeric: tabular-nums; }
+.mp .cr .cr-orders-kpi > div > span:last-child { font-size: 13px; color: var(--muted); }
+.mp .cr table.cr-orders th.c { text-align: center; }
+.mp .cr table.cr-orders th.grp { border-bottom: 1px solid var(--line); }
+.mp .cr table.cr-orders th.start, .mp .cr table.cr-orders td.start, .mp .cr table.cr-orders th.grp + th.grp { border-left: 1px solid var(--line); }
+.mp .cr table.cr-orders td.nowrap { white-space: nowrap; }
+.mp .cr table.cr-orders tfoot td { border-top: 1px solid var(--line-strong); }
+.mp .cr table.cr-orders td:first-child { white-space: nowrap; }
+.mp .cr table.cr-orders tfoot td:first-child { white-space: normal; }
+.mp .cr table.cr-orders tr.sub td:first-child { padding-left: 22px; }
+.mp .cr .cr-orders-narrow { display: none; }
+@media (max-width: 600px) {
+  .mp .cr .cr-orders-wide { display: none; }
+  .mp .cr .cr-orders-narrow { display: block; }
+  .mp .cr .cr-orders-narrow table.cr-orders tr.sub td:first-child { padding-left: 14px; }
+}
+
 /* tables and the log */
 .mp .cr .cr-table { margin: 0 -14px; padding: 0 4px; }
 .mp .cr table.t th.r { text-align: right; }

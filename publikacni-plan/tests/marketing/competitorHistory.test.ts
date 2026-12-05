@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { HISTORY_SHEETS, loadCompetitorHistory, PROMO_TABS, sheetUrl, SOV_NOTES_TAB, SOV_TABS, type HistoryReader } from '../../src/marketing/data/competitorHistory'
+import { HISTORY_SHEETS, loadCompetitorHistory, ORDER_TABS, PROMO_TABS, sheetUrl, SOV_NOTES_TAB, SOV_TABS, type HistoryReader } from '../../src/marketing/data/competitorHistory'
 import { demoHistoryReader } from '../../src/marketing/data/competitorHistoryDemo'
 import { SheetError } from '../../src/marketing/data/sheets'
-import { discountDepth, isOwnBrand, manualPromos, marketOf, parsePromoGrid, parseShareOfVoice, readPromoDate } from '../../src/marketing/lib/competitorHistory'
+import { discountDepth, isOwnBrand, manualPromos, marketOf, orderCount, orderMonth, parseOrderTab, parsePromoGrid, parseShareOfVoice, readPromoDate } from '../../src/marketing/lib/competitorHistory'
 
 // Every name, date and number in this file is made up; only the layouts copy the real sheets.
 
@@ -179,6 +179,63 @@ describe('the share-of-voice tab', () => {
   })
 })
 
+describe('the test-orders tab', () => {
+  /** Laid out like the real monthly tab: shop, its count beside it, computed columns, year rows. */
+  const TAB: string[][] = [
+    ['', 'obchod-a.cz', 'Objednáno kusů', 'www.obchod-b.cz', 'Objednáno kusů', 'obchod-c.cz', '', 'ruzovyslon.cz', 'Objednáno kusů', 'rozdíl A mínus slon', 'Slon podíl trhu', 'obchod-a.cz', 'Objednáno kusů'],
+    ['24.4.-24.5.2020', '', '', '', '', '', '', '', '', '', '', '500100', '9'],
+    ['1.10.2020', '1000', '', '200', '', '', '', '5000', '', '', '', '', ''],
+    ['2.11.2020', '1500', '500', '230', '30', '', '', '5600', '600', '-100', '40 %', '', ''],
+    [],
+    ['ROK 2020', '', '41', '', '2', '', '', '', '55'],
+    ['31.12.2020', '2100', '12 600', '260', 'nová číselná řada', '7', '7', '6300', '700', '', '', '', ''],
+    ['31.1', '2400', '300', '2021000123', '2021000123', '9', '2', '6900', '600', '', '', '', ''],
+    ['31.1.2021', '2500', '100', '', '', '', '', '', '', '', '', '', ''],
+    ['nevím kdy', '2600', '100'],
+  ]
+  const OPTS_O = { tab: 'Zkušeb.obj.XX-měs.', market: 'CZ' }
+
+  it('reads the counts as numbers and leaves out text, zero and order numbers', () => {
+    expect([orderCount('4712'), orderCount('19 196'), orderCount('2\u00a0791')]).toEqual([4712, 19196, 2791])
+    expect([orderCount(''), orderCount('0'), orderCount('-4 789'), orderCount('nová číselná řada'), orderCount('2026001106'), orderCount('12,5')]).toEqual([null, null, null, null, null, null])
+  })
+
+  it('takes the month that just ended from the day the numbers were read', () => {
+    expect(orderMonth('1.10.2020', null)).toEqual({ month: '2020-09', yearGuessed: false })
+    expect(orderMonth('2.11.2020', null)?.month).toBe('2020-10')
+    expect(orderMonth('31.1.2025', null)?.month).toBe('2025-01')
+    expect(orderMonth('1.1.2025', null)?.month).toBe('2024-12')
+    expect(orderMonth('24.4.-24.5.2020', null)?.month).toBe('2020-05')
+    expect(orderMonth('31.7', '2026-06')).toEqual({ month: '2026-07', yearGuessed: true })
+    expect(orderMonth('31.1', '2025-12')).toEqual({ month: '2026-01', yearGuessed: true })
+    expect(orderMonth('31.7', null)).toBeNull()
+    expect(orderMonth('ROK 2024', null)).toBeNull()
+  })
+
+  it('reads every shop column, skips year rows and computed columns, and keeps the fuller of two columns', () => {
+    const { points, report } = parseOrderTab(TAB, OPTS_O)
+    expect(report).toEqual({ tab: OPTS_O.tab, market: 'CZ', found: true, rows: 5, months: 3, shops: 4, skipped: 2, yearGuessed: 1, doubled: ['obchod-a.cz'], odd: 0 })
+    const of = (shop: string) => points.filter((p) => p.shop === shop).map((p) => [p.month, p.orders])
+    expect(of('obchod-a.cz')).toEqual([['2020-10', 500], ['2020-12', 12600], ['2021-01', 300]])
+    expect(of('obchod-b.cz')).toEqual([['2020-10', 30]])
+    expect(of('obchod-c.cz')).toEqual([['2020-12', 7], ['2021-01', 2]])
+    expect(of('ruzovyslon.cz')).toEqual([['2020-10', 600], ['2020-12', 700], ['2021-01', 600]])
+    expect(points.every((p) => p.market === 'CZ')).toBe(true)
+  })
+
+  it('leaves out a count far above what the shop usually has', () => {
+    const tab = [['', 'obchod-a.cz', 'Objednáno kusů'], ...['31.1.2025', '28.2.2025', '31.3.2025', '30.4.2025', '31.5.2025'].map((d, i) => [d, '', String([200, 74957, 180, 260, 240][i])])]
+    const { points, report } = parseOrderTab(tab, OPTS_O)
+    expect(points.map((p) => p.orders)).toEqual([200, 180, 260, 240])
+    expect(report.odd).toBe(1)
+  })
+
+  it('says so when the tab has changed shape', () => {
+    expect(parseOrderTab([['Datum', 'obchod-a.cz'], ['1.1.2024', '5']], OPTS_O).report.found).toBe(false)
+    expect(parseOrderTab([['', 'Objednáno kusů']], OPTS_O).report.found).toBe(false)
+  })
+})
+
 describe('loading both sheets', () => {
   it('reads the example history through the same parsers', async () => {
     const h = await loadCompetitorHistory(demoHistoryReader('2026-12-05'))
@@ -196,6 +253,11 @@ describe('loading both sheets', () => {
     expect(new Set(h.sov.map((p) => p.market))).toEqual(new Set(['CZ', 'SK']))
     expect(h.sov.every((p) => p.share == null || (p.share >= 0 && p.share <= 100))).toBe(true)
     expect(h.sovNotes).toHaveLength(3)
+    expect(h.orderTabs.map((t) => [t.tab, t.found, t.months, t.yearGuessed, t.skipped])).toEqual(ORDER_TABS.map((t) => [t.tab, true, 36, 1, 0]))
+    expect(h.orderTabs.map((t) => t.shops)).toEqual([6, 5])
+    expect(h.orders.every((p) => p.orders > 0 && p.month <= '2026-11')).toBe(true)
+    // the month where one shop changed its numbering is missing, not zero
+    expect(h.orders.filter((p) => p.shop === 'konkurent-b.cz')).toHaveLength(35)
   })
 
   it('only ever asks for the tabs it knows, in both sheets', async () => {
@@ -203,7 +265,7 @@ describe('loading both sheets', () => {
     const read: HistoryReader = async (sheet, range) => { asked.push(`${sheet} ${range.split('!')[0]}`); return [] }
     await loadCompetitorHistory(read)
     expect(asked.sort()).toEqual([
-      ...PROMO_TABS.map((t) => `tracking '${t.tab}'`), ...SOV_TABS.map((t) => `shareOfVoice '${t.tab}'`), `shareOfVoice '${SOV_NOTES_TAB}'`,
+      ...PROMO_TABS.map((t) => `tracking '${t.tab}'`), ...ORDER_TABS.map((t) => `tracking '${t.tab}'`), ...SOV_TABS.map((t) => `shareOfVoice '${t.tab}'`), `shareOfVoice '${SOV_NOTES_TAB}'`,
     ].sort())
   })
 
@@ -215,7 +277,8 @@ describe('loading both sheets', () => {
     }
     const h = await loadCompetitorHistory(read)
     expect(h.promos).toEqual([])
-    expect(h.problems).toEqual([{ sheet: 'tracking', tabs: PROMO_TABS.map((t) => t.tab), text: 'K téhle tabulce nemáš přístup.' }])
+    expect(h.problems).toEqual([{ sheet: 'tracking', tabs: [...PROMO_TABS, ...ORDER_TABS].map((t) => t.tab), text: 'K téhle tabulce nemáš přístup.' }])
+    expect(h.orders).toEqual([])
     expect(h.sov.length).toBeGreaterThan(0)
   })
 
@@ -226,9 +289,10 @@ describe('loading both sheets', () => {
     }
     const h = await loadCompetitorHistory(read)
     expect(h.promos).toHaveLength(1)
-    expect(h.problems.map((p) => [p.sheet, p.tabs])).toEqual([['shareOfVoice', SOV_TABS.map((t) => t.tab)], ['tracking', [PROMO_TABS[0].tab]]])
+    expect(h.problems.map((p) => [p.sheet, p.tabs])).toEqual([['shareOfVoice', SOV_TABS.map((t) => t.tab)], ['tracking', [PROMO_TABS[0].tab]], ['tracking', ORDER_TABS.map((t) => t.tab)]])
     expect(h.problems[0].text).toBe('Tabulku se nepodařilo načíst. Zkus to znovu.')
     expect(h.problems[1].text).toContain('vypadá jinak')
+    expect(h.problems[2].text).toContain('Objednáno kusů')
     expect(h.sovNotes).toEqual([])
   })
 
