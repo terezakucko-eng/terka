@@ -154,4 +154,20 @@ describe.skipIf(!host)('firestore.rules', () => {
     await assertSucceeds(setDoc(doc(db, 'campaigns/c1'), { name: 'x' }))
     await assertSucceeds(getDoc(doc(db, 'yearlyPlans/2026')))
   })
+
+  it('keeps the commentary of the monthly report to people who see money', async () => {
+    const as = (email: string) => env.authenticatedContext(email, { email, email_verified: true }).firestore()
+    const notes = { what: 'Black Friday', why: 'Vyšší konverze', next: 'Zopakovat', updatedAt: 1, updatedBy: { uid: 'u', name: 'Test', email: 'tereza@ruzovyslon.cz' } }
+    await assertFails(setDoc(doc(as('tereza@ruzovyslon.cz'), 'plan_reports/2026-11__eshopy'), notes))
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'plan_access/finance'), { admins: ['tereza@ruzovyslon.cz'], viewers: ['ppc@ruzovyslon.cz'] }))
+    for (const db of [as('tereza@ruzovyslon.cz'), as('PPC@RuzovySlon.cz')]) {
+      await assertSucceeds(setDoc(doc(db, 'plan_reports/2026-11__eshopy'), notes))
+      await assertSucceeds(setDoc(doc(db, 'plan_reports/2026-11__Růžový Slon CZ'), notes))
+      await assertSucceeds(getDoc(doc(db, 'plan_reports/2026-11__eshopy')))
+    }
+    for (const db of [as('prodejna@ruzovyslon.cz'), env.unauthenticatedContext().firestore(), as('tereza@gmail.com')]) {
+      await assertFails(getDoc(doc(db, 'plan_reports/2026-11__eshopy')))
+      await assertFails(setDoc(doc(db, 'plan_reports/2026-11__eshopy'), notes))
+    }
+  })
 })

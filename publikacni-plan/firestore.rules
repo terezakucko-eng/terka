@@ -88,6 +88,12 @@ service cloud.firestore {
       allow read: if isFinanceAdmin();
     }
 
+    // Komentář k měsíčnímu reportu (co se stalo, proč, co dál); id dokumentu = <měsíc>__<výběr trhů>.
+    // Report stojí na stejných číslech jako dashboard, proto ho čtou a píšou jen lidé, kteří vidí peníze.
+    match /plan_reports/{id} {
+      allow read, write: if canSeeFinance();
+    }
+
     // Stará appka (rs-publikacni-plan.netlify.app) se nepřihlašuje, proto ji zatím nechávám beze změny.
     // Po přechodu na nový plán přepni na:   allow read: if isTeam();   allow write: if false;
     match /campaigns/{id} {

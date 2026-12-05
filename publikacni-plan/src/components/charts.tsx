@@ -111,7 +111,7 @@ export function LineChart({ series, labels, ticks, format, axisFormat, label, he
     <div>
       <div ref={ref} className="relative">
         {width > 0 && (
-          <svg width={w} height={height} role="img" aria-label={label} className="block touch-pan-y select-none">
+          <svg width={w} height={height} viewBox={`0 0 ${w} ${height}`} role="img" aria-label={label} className="block touch-pan-y select-none">
             {gridValues.map((v) => (
               <g key={v}>
                 <line x1={PAD.left} x2={w - PAD.right} y1={y(v)} y2={y(v)} stroke="var(--line)" strokeWidth="1" />

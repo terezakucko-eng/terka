@@ -11,11 +11,12 @@ import { type AutoResults, cleanFinance, type Finance, type FinanceAccess, NO_AC
 import { type Invoice, normalizeInvoices } from '../lib/invoices'
 import { type Metrics, normalizeMetrics } from '../lib/metrics'
 import { type Akce, type AkceInput, DEFAULT_LISTS, DEFAULT_TEMPLATES, type Lists, type Person, type Publikace, type PublikaceInput, type Template, emptyLinks } from '../lib/model'
+import { cleanReportNotes, normalizeReportNotes, type ReportNotes } from '../lib/report'
 import { normalizeTemplates } from '../lib/templates'
 import { type Migrated } from '../lib/migrate'
 import { auth, db } from './firebase'
 
-export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', finance: 'plan_finance', access: 'plan_access', metrics: 'plan_metrics', invoices: 'plan_invoices', export: 'plan_export', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
+export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', finance: 'plan_finance', access: 'plan_access', metrics: 'plan_metrics', invoices: 'plan_invoices', export: 'plan_export', reports: 'plan_reports', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
 
 // ---------- přihlášení ----------
 
@@ -322,3 +323,15 @@ export async function readEverything(withFinance = false) {
   const all = (s: QuerySnapshot) => s.docs.map((d) => ({ id: d.id, ...d.data() }))
   return { exportedAt: new Date().toISOString(), akce: all(akce), publikace: all(publikace), settings: all(settings), ...(finance ? { finance: all(finance) } : {}) }
 }
+
+// ---------- report ----------
+
+/** Commentary people write under the monthly report (document plan_reports/<month>__<markets>); only for people with finance access. */
+export function useReportNotes(id: string, enabled: boolean): Live<ReportNotes> {
+  return useLive<ReportNotes>((ok, fail) => {
+    if (!enabled || !id) return () => {}
+    return onSnapshot(doc(db, COL.reports, id), (s) => ok(normalizeReportNotes(s.data())), fail)
+  }, [id, enabled])
+}
+
+export const saveReportNotes = (id: string, notes: ReportNotes, by: Person) => setDoc(doc(db, COL.reports, id), { ...cleanReportNotes(notes), ...stamp(by) })

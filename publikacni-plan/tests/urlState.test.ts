@@ -45,3 +45,21 @@ describe('dashboard period in the address', () => {
     expect(serialize(parse('?v=dashboard'))).not.toMatch(/obdobi|od=|do=/)
   })
 })
+
+describe('report in the address', () => {
+  it('keeps the month and the markets, and only those', () => {
+    const s = parse('?v=report&dm=2026-11&trh=R%C5%AF%C5%BEov%C3%BD%20Slon%20CZ')
+    expect(s.view).toBe('report')
+    expect(s.dash).toMatchObject({ month: '2026-11', scope: 'Růžový Slon CZ' })
+    expect(parse(serialize(s)).dash).toEqual(s.dash)
+    // what only the dashboard uses stays out of the report's address
+    const fromDashboard = serialize({ ...parse('?v=dashboard&obdobi=rok&dm=2026-10&trh=eshopy&metrika=pno'), view: 'report' })
+    expect(fromDashboard).toMatch(/dm=2026-10/)
+    expect(fromDashboard).toMatch(/trh=eshopy/)
+    expect(fromDashboard).not.toMatch(/obdobi|metrika/)
+  })
+
+  it('stays quiet about the default month', () => {
+    expect(serialize(parse('?v=report'))).not.toMatch(/dm=|trh=/)
+  })
+})

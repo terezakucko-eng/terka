@@ -12,10 +12,11 @@ import { type Invoice, normalizeInvoices } from '../lib/invoices'
 import { emptyMetrics, type Metrics, normalizeMetrics } from '../lib/metrics'
 import { type Migrated, migrateCampaign, migrateYearly, type OldCampaign, type OldYearDoc } from '../lib/migrate'
 import { type Akce, type AkceInput, DEFAULT_LISTS, DEFAULT_TEMPLATES, type Lists, type Person, type Publikace, type PublikaceInput, type Template } from '../lib/model'
+import { cleanReportNotes, normalizeReportNotes, type ReportNotes } from '../lib/report'
 import { normalizeTemplates } from '../lib/templates'
 import type { AuthState, Live } from './store'
 
-export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', finance: 'plan_finance', access: 'plan_access', metrics: 'plan_metrics', invoices: 'plan_invoices', export: 'plan_export', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
+export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', finance: 'plan_finance', access: 'plan_access', metrics: 'plan_metrics', invoices: 'plan_invoices', export: 'plan_export', reports: 'plan_reports', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
 
 const KEY = 'publikacni-plan-ukazka-v1'
 const DEMO_PERSON: Person = { uid: 'ukazka', name: 'Ukázkový uživatel', email: 'ukazka@ruzovyslon.cz' }
@@ -280,4 +281,19 @@ export async function readEverything(withFinance = false) {
   const settings = [...(db.lists ? [{ id: 'lists', ...db.lists }] : []), ...(db.templates ? [{ id: 'templates', items: db.templates }] : [])]
   const finance = Object.entries(db.finance).map(([id, f]) => ({ id, ...f }))
   return { exportedAt: new Date().toISOString(), akce: db.akce, publikace: db.publikace, settings, ...(withFinance ? { finance } : {}) }
+}
+
+// ---------- report ----------
+
+/** The stored data with the commentaries of the monthly reports; data saved by an older version have none. */
+type WithReports = DB & { reports?: Record<string, ReportNotes> }
+
+export function useReportNotes(id: string, enabled: boolean): Live<ReportNotes> {
+  const { reports } = useDb() as WithReports
+  return useMemo(() => ({ data: enabled && id ? normalizeReportNotes(reports?.[id]) : null, error: null }), [reports, id, enabled])
+}
+
+export async function saveReportNotes(id: string, notes: ReportNotes, by: Person) {
+  const next: WithReports = { ...db, reports: { ...(db as WithReports).reports, [id]: { ...cleanReportNotes(notes), ...stamp(by) } } }
+  commit(next)
 }

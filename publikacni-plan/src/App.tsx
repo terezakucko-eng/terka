@@ -11,6 +11,7 @@ import { groupByMonth, ListView, type Row } from './components/ListView'
 import { Login } from './components/Login'
 import { MonthCalendar, pubHue } from './components/MonthCalendar'
 import { PublikaceModal, type PublikaceDraft } from './components/PublikaceModal'
+import { Report } from './components/Report'
 import { SettingsView } from './components/SettingsView'
 import { Logo, Sidebar } from './components/Sidebar'
 import { Button, cx, inputClass, Segmented, Spinner, toggle, useToast } from './components/ui'
@@ -66,13 +67,13 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
   const akceLive = useAkce(true)
   const lists = useLists(true)
   const templates = useTemplates(true)
-  // Costs, results and the dashboard are only for people listed in the finance access.
+  // Costs, results, the dashboard and the report are only for people listed in the finance access.
   const access = useFinanceAccess(true)
   const money = access !== null && canSeeFinance(access, person.email)
   const financeLive = useFinance(money)
   const finance = financeLive.data ?? NO_FINANCE
   const counted = useAutoResults(money)
-  const metricsLive = useMetrics(money && view === 'dashboard')
+  const metricsLive = useMetrics(money && (view === 'dashboard' || view === 'report'))
   const [dialog, setDialog] = useState<Dialog | null>(null)
   // Approved invoices are offered in a campaign's window; they name suppliers, so only finance admins get them.
   const invoiceAdmin = access !== null && isFinanceAdmin(access, person.email)
@@ -219,17 +220,17 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
 
   return (
     <div className="min-h-screen bg-canvas text-ink lg:grid lg:grid-cols-[272px_minmax(0,1fr)]">
-      <div className="hidden border-r border-line lg:sticky lg:top-0 lg:block lg:h-screen">{sidebar()}</div>
+      <div className="app-chrome hidden border-r border-line lg:sticky lg:top-0 lg:block lg:h-screen">{sidebar()}</div>
 
       {menuOpen && (
-        <div className="fade-in fixed inset-0 z-40 bg-ink/30 lg:hidden" onMouseDown={(e) => e.target === e.currentTarget && setMenuOpen(false)}>
+        <div className="app-chrome fade-in fixed inset-0 z-40 bg-ink/30 lg:hidden" onMouseDown={(e) => e.target === e.currentTarget && setMenuOpen(false)}>
           <div className="h-full w-[296px] max-w-[88vw] border-r border-line shadow-panel">{sidebar(() => setMenuOpen(false))}</div>
         </div>
       )}
 
       <div className="min-w-0">
         {isDemo && (
-          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-accent-soft px-4 py-2 text-center text-xs text-ink">
+          <div className="app-chrome flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-accent-soft px-4 py-2 text-center text-xs text-ink">
             <span><strong>Ukázka</strong> s daty ze staré appky. Změny se ukládají jen v tomto prohlížeči, ostatní je neuvidí.</span>
             <button type="button" className="rounded-md px-2 py-0.5 font-bold text-accent ring-1 ring-accent/40 hover:bg-accent/10" onClick={() => { resetDemo(); toast('Ukázka je zase na začátku') }}>
               Začít znovu
@@ -237,7 +238,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
           </div>
         )}
 
-        <div className="sticky top-[env(safe-area-inset-top,0px)] z-30 flex items-center gap-3 border-b border-line bg-surface/90 px-4 py-2.5 backdrop-blur lg:hidden">
+        <div className="app-chrome sticky top-[env(safe-area-inset-top,0px)] z-30 flex items-center gap-3 border-b border-line bg-surface/90 px-4 py-2.5 backdrop-blur lg:hidden">
           <button type="button" onClick={() => setMenuOpen(true)} className="rounded-lg p-1.5 text-muted hover:bg-raised" aria-label="Menu a filtry">
             <Menu className="size-5" />
           </button>
@@ -249,7 +250,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
         <main className="space-y-6 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
           {view === 'nastaveni' ? (
             <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Nastavení</h1>
-          ) : view === 'dashboard' || view === 'avengers' || view === 'marketing' ? null : (
+          ) : view === 'dashboard' || view === 'report' || view === 'avengers' || view === 'marketing' ? null : (
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
               <div className="min-w-0">
                 <h1 className="font-display text-3xl leading-tight font-semibold tracking-tight text-ink tabular-nums sm:text-4xl">
@@ -343,6 +344,31 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                 />
               )}
             </>
+          ) : view === 'report' ? (
+            access === null || (money && metricsLive.data === null && !metricsLive.error) ? (
+              <Spinner />
+            ) : !money ? (
+              <div className="rounded-2xl bg-surface px-5 py-6 text-sm text-muted ring-1 ring-line">
+                <p className="font-semibold text-ink">Report je jen pro lidi s přístupem k financím.</p>
+                <p className="mt-1">Přístup přidává správce v Nastavení, v části „Kdo vidí peníze“.</p>
+              </div>
+            ) : metricsLive.error ? (
+              <div className="rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">Data pro report se nepodařilo načíst: {metricsLive.error}</div>
+            ) : metricsLive.data && (
+              <Report
+                metrics={metricsLive.data}
+                akce={allAkce}
+                finance={finance}
+                auto={auto}
+                pending={pendingIds}
+                templates={templates}
+                lists={lists}
+                person={person}
+                dash={state.dash}
+                onDash={(patch) => update({ dash: { ...state.dash, ...patch } })}
+                onOpenAkce={openAkce}
+              />
+            )
           ) : (
             <>
               {allPubs.length === 0 && allAkce.length === 0 && !error && (

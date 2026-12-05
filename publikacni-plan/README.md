@@ -54,6 +54,17 @@ rs-publikacni-plan.netlify.app.
   systémech) proti oběma plánům. U vlastního období kanály a náklady nejsou; stránka to napíše
   a nabídne poslední celý měsíc. Výběr trhu, období a metriky
   je v adrese stránky. Výpočty jsou v `src/lib/metrics.ts`, grafy v `src/components/charts.tsx`.
+- **Report**: měsíční marketingový report na jedné stránce, připravený k tisku na A4 (tlačítko
+  „Vytisknout / uložit PDF“; do tisku nejde menu ani ovládání a barvy jsou vždy světlé). Měsíc
+  a trhy sdílí s dashboardem a jsou v adrese (`?v=report&dm=2026-11&trh=…`), výchozí je poslední
+  celý měsíc. Obsah: shrnutí s hlavními čísly proti plánu a loňsku a s větami „Jak měsíc dopadl“,
+  plnění plánu za měsíc a od ledna, rozklad meziroční změny tržeb (návštěvy → konverze → průměrná
+  objednávka, vždy v tomto pořadí), kanály, Brand a Performance, trhy, kampaně měsíce, počty
+  publikací, komentář (Co se stalo / Proč / Co dál) a příloha s denními tržbami a slovníčkem.
+  Čísla bere ze stejných výpočtů jako dashboard (`src/lib/metrics.ts`); co je navíc (věty, rozklad
+  změny tržeb, výběr plánu nákladů), je v `src/lib/report.ts`, grafy v
+  `src/components/reportCharts.tsx`, tisk v `src/components/report.css`. Vidí ho jen lidé
+  s přístupem k penězům.
 - **Kdo vidí peníze**: náklady, výsledky a dashboard vidí jen lidé ze seznamu v Nastavení
   (`plan_access/finance`), ne celá firma. Hlídají to pravidla ve Firestore.
 - **Nastavení**: seznamy domén, kanálů, prodejen a typů akcí, šablony publikací, významné dny na
@@ -89,6 +100,9 @@ odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publika
   Repozitář je veřejný: zdrojové tabulky, odkazy na ně ani čísla z nich do něj nepatří.
 - Export do Google tabulky (`plan_export/state`: kam se zapisuje a jak dopadl poslední běh) zapisuje
   jen úloha, která exportuje, číst ho smí správci. Viz *Export do Google tabulky*.
+- Komentář k měsíčnímu reportu je v `plan_reports/{měsíc}__{výběr trhů}` (například
+  `2026-11__eshopy`; pole `what`, `why`, `next`, `updatedAt`, `updatedBy`). Číst i psát ho smí lidé
+  s přístupem k penězům. V záloze z Nastavení zatím není.
 - Stav (V přípravě / Ke spuštění / Aktivní / Ukončená) se počítá z data. Ručně se nastavuje jen
   „Vše připraveno“.
 
