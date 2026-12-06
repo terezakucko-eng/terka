@@ -7,11 +7,12 @@ import {
   columnRange, idCheckRanges, idWrites, LINK_RANGES, longLinks, parsePlan, PLAN_RANGES, type PlanData, shortLinkRequest, sheetUrl, stillLong, type Tab, TABS,
   withLinks,
 } from '../lib/sheetPlan'
+import { PLAN_SHEET_ID, relayFresh, type RelayPlan } from '../lib/relay'
 import { MemorySheets } from './memorySheets'
 import { planExampleSeed } from './planExample'
+import { type RelayDoc, readRelay } from './planRelay'
 
-/** The spreadsheet that holds the plan. Its address is not a secret; who may open it is decided by Google sharing. */
-export const PLAN_SHEET_ID = '1yxZsKDEdiimM7EjpYKb6mjRwLlYYR2P0MDaStclsSRU'
+export { PLAN_SHEET_ID }
 
 /**
  * What the app needs from the spreadsheet: read several ranges at once, write a range, and the tab numbers for links.
@@ -35,23 +36,37 @@ export function memorySource(sheets: MemorySheets): PlanSource {
 let source: PlanSource | null = null
 const getSource = (): PlanSource => (source ??= isDemo ? memorySource(new MemorySheets(planExampleSeed())) : restSheets(PLAN_SHEET_ID, sheetsToken))
 
+/**
+ * Where the plan on screen comes from: the copy the Apps Script "Plán do appky" keeps in Firestore (no Google Sheets
+ * permission needed), or the spreadsheet itself, read with the person's Sheets permission.
+ */
+export type PlanVia = 'relay' | 'sheet'
+
 export interface PlanState {
   data: PlanData | null
-  /** When the plan was last read successfully. */
+  /** When the spreadsheet was last read (by the app, or by the script for its copy). */
   at: number | null
+  /** Null until the first reading decides. */
+  via: PlanVia | null
+  /** The script's copy exists but the script stopped: when it last looked at the spreadsheet. */
+  relayStaleSince: number | null
   error: string | null
   loading: boolean
   /** Tab numbers of the spreadsheet (for links that open a tab); empty until known. */
   gids: Record<string, number>
 }
 
-let state: PlanState = { data: null, at: null, error: null, loading: false, gids: {} }
+let state: PlanState = { data: null, at: null, via: null, relayStaleSince: null, error: null, loading: false, gids: {} }
 let raw = ''
+/** When this page last got the plan, for the timers that read it again. */
+let readAt: number | null = null
 const listeners = new Set<() => void>()
 const set = (patch: Partial<PlanState>) => {
   state = { ...state, ...patch }
   listeners.forEach((l) => l())
 }
+/** The plan as it is now, outside React (tests). */
+export const currentPlan = (): PlanState => state
 const subscribe = (l: () => void) => {
   listeners.add(l)
   return () => { listeners.delete(l) }
@@ -111,12 +126,55 @@ const message = (e: unknown) => (e instanceof SheetsError ? e.message : 'Plán s
 
 let running: Promise<void> | null = null
 
-/** Reads the plan from the spreadsheet; one reading at a time. What was read before stays on screen if this one fails. */
+/** Puts a plan read from the spreadsheet on screen; the same plan as before keeps the same records (no redraw). */
+function show(read: Pick<RelayPlan, 'publikace' | 'akce' | 'seznamy' | 'links' | 'gids'>, patch: Partial<PlanState>) {
+  const publikace = withLinks(read.publikace, read.links[0]), akce = withLinks(read.akce, read.links[1])
+  const text = JSON.stringify([publikace, akce, read.seznamy])
+  const data = text === raw && state.data ? state.data : parsePlan({ publikace, akce, seznamy: read.seznamy })
+  raw = text
+  readAt = Date.now()
+  set({ data, gids: read.gids, error: null, loading: false, ...patch })
+  return { data, publikace, akce }
+}
+
+/**
+ * The script's copy if it is there and recent. A failure to reach Firestore keeps a plan that came from the copy on
+ * screen (with an error) instead of asking for the Sheets permission because of a short network outage.
+ */
+async function relay(): Promise<{ doc: RelayDoc | null; keep: boolean }> {
+  try {
+    return { doc: await readRelay(), keep: false }
+  } catch {
+    return { doc: null, keep: state.via === 'relay' }
+  }
+}
+
+/**
+ * Reads the plan: the script's copy first, the spreadsheet itself when there is none (or it is old) and the person
+ * connected Google Sheets. One reading at a time. What was read before stays on screen if this one fails.
+ */
 export function loadPlan(): Promise<void> {
   if (running) return running
   set({ loading: true })
   running = (async () => {
+    let staleSince: number | null = null
     try {
+      if (!isDemo) {
+        const { doc, keep } = await relay()
+        if (keep) {
+          set({ loading: false, error: 'Appka to za chvíli zkusí znovu sama.' })
+          return
+        }
+        if (doc && relayFresh(doc.checkedAt)) {
+          show(doc.plan, { via: 'relay', at: doc.checkedAt, relayStaleSince: null })
+          return
+        }
+        staleSince = doc ? doc.checkedAt : null
+        if (!sheetsToken()) {
+          set({ via: 'sheet', relayStaleSince: staleSince, loading: false })
+          return
+        }
+      }
       const src = getSource()
       const needIds = !Object.keys(state.gids).length && src.sheetIds
       const [[publikaceRaw, akceRaw, seznamy], links, gids] = await Promise.all([
@@ -125,12 +183,10 @@ export function loadPlan(): Promise<void> {
         src.hyperlinks ? src.hyperlinks(LINK_RANGES).catch(() => null) : Promise.resolve(null),
         needIds ? src.sheetIds!().catch(() => state.gids) : Promise.resolve(state.gids),
       ])
-      const publikace = withLinks(publikaceRaw, links?.[0]), akce = withLinks(akceRaw, links?.[1])
-      const text = JSON.stringify([publikace, akce, seznamy])
-      // Nothing changed in the sheet: the screens keep the same records and do not redraw.
-      const data = text === raw && state.data ? state.data : parsePlan({ publikace, akce, seznamy })
-      raw = text
-      set({ data, gids, at: Date.now(), error: null, loading: false })
+      const { data, publikace, akce } = show(
+        { publikace: publikaceRaw, akce: akceRaw, seznamy, links: [links?.[0] ?? null, links?.[1] ?? null], gids },
+        { via: 'sheet', at: Date.now(), relayStaleSince: staleSince },
+      )
       if (!writeRefused) {
         const tidy = async () => {
           if (data.fills.length) await writeIds(src, data, { Publikace: publikace[0] ?? [], Akce: akce[0] ?? [] })
@@ -144,7 +200,7 @@ export function loadPlan(): Promise<void> {
       // An expired permission is shown by the Sheets gate as "connect again", not as an error.
       if (e instanceof SheetsError && e.code === 'needs_reauth') {
         dropSheetsToken()
-        set({ loading: false })
+        set({ loading: false, via: 'sheet', relayStaleSince: staleSince })
       } else set({ loading: false, error: message(e) })
     } finally {
       running = null
@@ -160,17 +216,18 @@ export const REFRESH_MS = 60_000
 /** Coming back to the page reads the plan again if the last reading is older than this. */
 const BACK_MS = 10_000
 
-const olderThan = (ms: number) => state.at === null || Date.now() - state.at >= ms
+const olderThan = (ms: number) => readAt === null || Date.now() - readAt >= ms
 
 /**
  * The plan as the spreadsheet has it, read again every minute while the page is visible and whenever the person
- * comes back to it. `active` is false on screens that do not show the plan.
+ * comes back to it. `active` is false on screens that do not show the plan. The script's copy needs no Sheets
+ * permission, so reading starts right away; connecting Sheets later reads again at once.
  */
 export function usePlan(active: boolean): PlanState & { refresh: () => void } {
   const snapshot = useSyncExternalStore(subscribe, () => state)
   const connected = useSyncExternalStore(onSheetsToken, () => isDemo || sheetsToken() !== null)
   useEffect(() => {
-    if (!active || !connected) return
+    if (!active) return
     if (olderThan(FRESH_MS)) void loadPlan()
     const visible = () => document.visibilityState === 'visible'
     const timer = setInterval(() => { if (visible() && olderThan(REFRESH_MS - 2000)) void loadPlan() }, REFRESH_MS)

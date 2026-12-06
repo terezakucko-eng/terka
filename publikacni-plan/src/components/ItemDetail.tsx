@@ -90,7 +90,7 @@ export function ItemDetail({ target, lists, today, akceById, publikace, editHref
   const note = isAkce ? target.item.info : target.item.description
   const parent = !isAkce && target.item.akceId ? akceById.get(target.item.akceId) : undefined
   const pubs = isAkce ? linkedTo(item.id, publikace) : []
-  const costs = isAkce && !isDay ? costLines(target.item.costs) : null
+  const costs = isAkce && !isDay && target.item.costs ? costLines(target.item.costs) : null
   const fact = (label: string, value: ReactNode) => (
     <>
       <dt className="text-muted">{label}</dt>

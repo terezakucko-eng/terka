@@ -69,6 +69,17 @@ service cloud.firestore {
       allow read, write: if canSeeFinance();
     }
 
+    // Plán z Google Tabulky, jak ho po každé změně posílá skript „Plán do appky“ (Apps Script pod účtem správce
+    // plánu, scripts/apps-script/). Zapisuje jen skript přes Google Cloud (pravidla se na něj nevztahují),
+    // appka ho jen čte, takže nemusí chtít připojení Google Tabulek. Plán bez peněz vidí celý tým, list Akce
+    // se sloupci nákladů jen lidé ze seznamu pro peníze, stejně jako plan_finance.
+    match /plan_sheet/current {
+      allow read: if isTeam();
+    }
+    match /plan_sheet/naklady {
+      allow read: if canSeeFinance();
+    }
+
     // Čísla pro dashboard (tržby, náklady, návštěvy po trzích a kanálech) a výsledky kampaní z denních dat.
     // Obnovuje je ranní úloha přes servisní účet (pravidla se na něj nevztahují), ručně je nahrají jen správci.
     match /plan_metrics/{id} {

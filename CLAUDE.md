@@ -112,4 +112,4 @@ Ke každé kampani (bannery na HP) rovnou udělat i tyhle dva formáty, bez ptan
 - Publikační plán (`publikacni-plan/`) je jen plán publikací a akcí s náklady kampaní. Dashboard, report, Avengers, Konkurence a výsledky kampaní z něj odešly do další appky (dashboard pro Avengers, „co nejjednodušší na obsluhu a na čtení přehledné“).
 - Marketingový plán (stránka i jeho vrstvy Marketingový plán a Konkurence v kalendáři) Tereza z plánu odebrala jako zbytečný. Tabulka „Marketingový plán – data“ zůstala.
 - Co kde bylo, jak to vrátit a jaká data zůstala: `publikacni-plan/docs/dalsi-appka.md`.
-- Plán se píše do Google Tabulky „Publikační plán“ (listy Publikace, Akce s náklady, Seznamy; ID v `publikacni-plan/src/data/planSheet.ts`). Appka ji jen čte, každou minutu. Firestore `plan_*` je ve stavu ze 6. 12. 2026.
+- Plán se píše do Google Tabulky „Publikační plán“ (listy Publikace, Akce s náklady, Seznamy; ID v `publikacni-plan/src/data/planSheet.ts`). Do appky ji po každé změně posílá Apps Script „Plán do appky“ (kopie ve Firestore `plan_sheet/current`, appka ji čte každou minutu; bez skriptu čte tabulku přímo). Firestore `plan_*` je ve stavu ze 6. 12. 2026.

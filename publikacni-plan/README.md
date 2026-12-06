@@ -3,9 +3,12 @@
 Plán kampaní a publikací pro Růžový Slon, Kondomshop a Flagranti. Nahrazuje starou appku na
 rs-publikacni-plan.netlify.app.
 
-**Plán se píše do Google Tabulky „Publikační plán“, appka ho jen ukazuje** (od 6. 12. 2026). Co se
-v tabulce změní, appka ukáže do minuty sama: čte ji znovu každou minutu, když je stránka otevřená,
-a hned, když se k ní člověk vrátí. Tlačítko s šipkami vedle „z tabulky v 10:42“ ji načte hned.
+**Plán se píše do Google Tabulky „Publikační plán“, appka ho jen ukazuje** (od 6. 12. 2026). Po
+každé změně v tabulce ho skript *Plán do appky* (Google Apps Script) pošle do appky. Appka si ho
+načte každou minutu, když je stránka otevřená, a hned, když se k ní člověk vrátí, takže změna je
+v appce do dvou minut. Stačí přihlášení firemním účtem, Google Tabulky se v appce připojovat nemusí.
+Tlačítko s šipkami vedle „z tabulky v 10:42“ plán načte hned. Když skript neběží, appka čte tabulku
+přímo a chce „Připojit Google Tabulky“ (viz *Plán do appky bez připojování*).
 
 - **Tabulka** má tři listy:
   - *Publikace*: jeden řádek na publikaci (newsletter, IG post, banner, SMS). Sloupce Od, Do, Název,
@@ -84,12 +87,20 @@ poslat odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní 
   (`isIos` v `src/google/signInWay.ts`). Kdyby se přesměrování ztratilo i tak,
   appka to při dalším otevření pozná podle značky z odchodu na Google (do 15 minut), napíše to a
   vrátí se k oknu Googlu (`src/google/signInWay.ts`).
-- **Plán čte appka z Google Tabulky** přímo v prohlížeči, pod účtem přihlášeného člověka
-  (`src/data/planSheet.ts`, převod buněk v `src/lib/sheetPlan.ts`). Kdo tabulku nevidí, nevidí ani
-  plán; o přístupu rozhoduje sdílení tabulky v Googlu. Přístup k Tabulkám se povoluje jedním
-  tlačítkem „Připojit Google Tabulky“ a platí zhruba hodinu, pak se obnoví dalším klepnutím. ID tabulky je `PLAN_SHEET_ID` v `src/data/planSheet.ts`; není tajné,
-  obsah chrání sdílení.
-- Firestore appka už nepoužívá. Kolekce z dřívějška (`plan_akce`, `plan_publikace`, `plan_settings`,
+- **Plán čte appka z kopie ve Firestore** (dokument `plan_sheet/current`), kterou posílá skript
+  *Plán do appky* pod účtem toho, kdo ho nastavil (`scripts/apps-script/plan-do-appky/`, v appce
+  `src/data/planRelay.ts`). Kopii smí číst každý přihlášený s ověřeným e-mailem firemní domény
+  (pravidla `plan_sheet` ve `firestore.rules`), i když tabulku sdílenou nemá; zapsat ji přes appku
+  nesmí nikdo. **Náklady** (sloupce Náklady Brand, Náklady Performance, Z toho vedlejší, Za co v listu
+  Akce) jsou ve zvláštním dokumentu `plan_sheet/naklady`, který vidí jen lidé ze seznamu pro peníze
+  (`plan_access/finance`, stejně jako `plan_finance`). Ostatním appka náklady neukáže vůbec. Skript
+  tabulku čte stejně jako appka a stejně jako ona doplňuje ID a zkracuje odkazy.
+- Když kopie chybí nebo je starší než 20 minut (skript přestal běžet), appka čte **tabulku přímo**
+  v prohlížeči, pod účtem přihlášeného člověka (`src/data/planSheet.ts`, převod buněk
+  v `src/lib/sheetPlan.ts`), a napíše, odkdy skript neposlal nic nového. Pak rozhoduje sdílení
+  tabulky a přístup se povoluje tlačítkem „Připojit Google Tabulky“ (platí zhruba hodinu). ID tabulky
+  je `PLAN_SHEET_ID` v `src/lib/relay.ts`; není tajné, obsah chrání sdílení.
+- Jinak appka Firestore nepoužívá. Kolekce z dřívějška (`plan_akce`, `plan_publikace`, `plan_settings`,
   `plan_finance`, `plan_access`, `plan_metrics`, `plan_invoices`, `plan_export`, `plan_reports`,
   staré `campaigns` a `yearlyPlans`) zůstaly beze změny i s pravidly; plán v nich je ve stavu
   ze 6. 12. 2026, kdy se přenesl do tabulky. Data dashboardu (`plan_metrics`) dál obnovuje ranní
@@ -116,7 +127,8 @@ zase ruční.
      *Firebase Rules Admin* a *Service Usage Viewer*; jiný servisní účet potřebuje i *Firebase
      Hosting Admin*); workflow `deploy-publikacni-plan.yml` pak nasazuje sám.
 3. **Data**: plán je v Google Tabulce „Publikační plán“ (přenesený z Firestore 6. 12. 2026). Kdo ho
-   má v appce vidět, musí mít tabulku nasdílenou aspoň pro čtení; kdo ho má psát, pro úpravy.
+   má psát, musí mít tabulku nasdílenou pro úpravy. Do appky ho posílá skript *Plán do appky*
+   (nastavení níže); bez něj ho v appce uvidí jen ti, kdo mají tabulku nasdílenou aspoň pro čtení.
 
 Na Netlify jde appka nasadit taky (`netlify.toml`, Base directory `publikacni-plan`); pak je
 potřeba přidat její adresu do Authentication → Settings → Authorized domains.
@@ -129,6 +141,48 @@ Po přechodu na nový plán přepnout v `firestore.rules` staré kolekce na „j
 Když se má přihlašovat i jiná doména (např. `kondomshop.cz`), přidej ji na obě místa:
 - `firestore.rules`: `matches('.*@(ruzovyslon[.]cz|kondomshop[.]cz)$')`
 - při buildu: `VITE_ALLOWED_DOMAINS=ruzovyslon.cz,kondomshop.cz`
+
+## Plán do appky bez připojování
+
+Skript *Plán do appky* běží v Google Apps Scriptu pod vaším účtem. Po každé změně v tabulce
+a nejpozději každých 5 minut přečte plán, doplní chybějící ID, zkrátí dlouhé odkazy a pošle plán do
+Firestore: plán bez nákladů pro celý tým a list Akce s náklady jen pro seznam lidí, kteří smí vidět
+peníze (`plan_access/finance`; kdo na něm není, náklady v appce nevidí). Appka si ho odtud bere jen s přihlášením, takže nikdo nemusí „Připojit Google Tabulky“
+a na iPadu se při přihlášení otevře jen jedno okno Googlu. Když se v plánu nic nezměnilo, skript
+každých 5 minut jen zapíše čas kontroly; podle něj appka pozná, že skript běží.
+
+Zdroj je v `scripts/apps-script/plan-do-appky/` (převod tabulky je společný s appkou,
+`src/lib/sheetPlan.ts`). Do Apps Scriptu se vkládá vyrobený soubor
+`scripts/apps-script/plan-do-appky.gs` (`npm run build:apps-script`; test hlídá, že odpovídá kódu).
+
+### Nastavení (jednou)
+
+Účet, pod kterým skript poběží, musí smět tabulku upravovat a zapisovat do Firestore projektu
+`publikacni-plan`. Vlastník projektu (kdo ho založil) smí obojí; jinému účtu přidejte v Google Cloud
+Console → IAM a správa → IAM role *Cloud Datastore User* a *Service Usage Consumer*.
+
+1. **Projekt**: script.google.com → Nový projekt, pojmenujte ho *Plán do appky*. Samostatný projekt,
+   ne skript v tabulce.
+2. ⚙ Nastavení projektu → zaškrtněte *Zobrazit v editoru soubor manifestu „appsscript.json“*.
+3. V Editoru otevřete `appsscript.json` a nahraďte jeho obsah obsahem
+   `scripts/apps-script/plan-do-appky.appsscript.json`. Obsah `Kód.gs` (anglicky `Code.gs`) nahraďte
+   obsahem `scripts/apps-script/plan-do-appky.gs` (na GitHubu tlačítko *Copy raw file*). Uložte.
+4. Nahoře vyberte funkci `odeslat` → Spustit. Google se zeptá na oprávnění (tabulky, Firestore,
+   připojení k externí službě, časovače); u hlášky, že aplikace není ověřená, Rozšířené → Přejít na
+   projekt. V protokolu má být „Hotovo, plán je v appce“ s počtem řádků.
+5. Vyberte funkci `nastavit` → Spustit. V levém menu *Spouštěče* (budík) mají být dva: `poZmene`
+   (při změně tabulky) a `kontrola` (každých 5 minut). U obou jde nastavit, ať Google pošle e-mail,
+   když spuštění selže.
+
+Po nové verzi skriptu (změna v `plan-do-appky.gs`) stačí znovu vložit `Kód.gs` a uložit.
+
+### Když něco nejde
+
+- Protokol (Spuštění v levém menu) vypíše, co se stalo a co udělat, třeba která role v IAM chybí.
+  Píše jen počty řádků, nikdy obsah plánu.
+- Když skript 20 minut nic nepošle, appka čte tabulku přímo a napíše, odkdy skript nic neposlal.
+  Plán pořád uvidí každý, kdo má tabulku nasdílenou a připojí Google Tabulky.
+- `zastavit` smaže oba časovače. Appka se pak po 20 minutách sama vrátí ke čtení tabulky.
 
 ## Automatické obnovení dat dashboardu
 
