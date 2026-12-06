@@ -112,6 +112,8 @@ Záměrně NEnastaveno: `skipWebFetchPreflight` (ušetří jen odeslání názvu
 Repozitář běží v kontejneru spravovaném Anthropicem; odchozí provoz jde přes bezpečnostní proxy. Co kontejner smí oslovit, určuje **Network access** v nastavení prostředí (https://code.claude.com/docs/en/cloud-environments#network-access). Doporučení: úroveň Limited a v Allowed domains jen to, co práce skutečně potřebuje. Smazání session smaže i její data.
 
 ### Mimo Claude Code
+Postup krok za krokem: `KONTROLNI-SEZNAM-claude-ai.md`.
+
 Hooky a `settings.json` platí jen pro Claude Code v tomto repozitáři. Neplatí pro chat na claude.ai, desktopovou aplikaci ani Cowork. Tam zbývá jen:
 
 - firemní plán (Team/Enterprise) nebo API místo osobního účtu,
@@ -178,6 +180,7 @@ Když krok 2 nefunguje (v kontextu jsou skutečné adresy), hook nemá na výstu
 | `scrubber.py` | detekce, tokenizace, mapa, obnova (jen standardní knihovna) |
 | `pravidla.json` | obecná pravidla, id klíče, které se nemění |
 | `pravidla.local.example.json` | vzor pro lokální seznam jmen (skutečný soubor je mimo git) |
+| `KONTROLNI-SEZNAM-claude-ai.md` | kroky pro Claude na webu, v aplikaci a v Cowork (bez hooků, jen nastavení účtu) |
 | `exporty.py` | očištění CSV exportů po sloupcích (výstup do `data-cisty/`) |
 | `prehled.py` | přehled událostí a rizik z logu |
 | `test_scrubber.py`, `test_hooks.py`, `test_exporty.py` | testy |
