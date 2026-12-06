@@ -1,8 +1,8 @@
 import { Check, Store } from 'lucide-react'
-import { useRef, useState, type DragEvent } from 'react'
+import { useState } from 'react'
 import { type CalendarOverlay, type LayerBar, NO_OVERLAY } from '../lib/calendarLayers'
 import { hue, NEUTRAL_HUE, tint } from '../lib/colors'
-import { addDays, diffDays, formatRange, monthOf, monthWeeks, WEEKDAYS, yearOf, type ISODate } from '../lib/dates'
+import { formatRange, monthOf, monthWeeks, WEEKDAYS, yearOf, type ISODate } from '../lib/dates'
 import { domainSummary, storeSummary } from '../lib/format'
 import { DEFAULT_LAYERS, type Layers, LAYERS } from '../lib/layers'
 import { layoutLanes, type Placed } from '../lib/layout'
@@ -24,10 +24,9 @@ interface Props {
   colorBy: ColorBy
   onOpenPublikace: (id: string) => void
   onOpenAkce: (id: string) => void
-  /** The pencil on a campaign or publication: straight to the form, past the overview a click opens. */
-  onEdit?: (kind: 'akce' | 'publikace', id: string) => void
-  onNew: (date: ISODate) => void
-  onMove: (p: Publikace, dateFrom: ISODate, dateTo: ISODate) => void
+  /** The pencil on a campaign or publication: straight to its row in the spreadsheet, past the overview a click opens. */
+  editHref?: (kind: 'akce' | 'publikace', id: string) => string | undefined
+  onNoSheet?: () => void
   onLegend?: (key: string) => void
   activeLegend?: string[]
   /** Which layers are on; left out, the calendar shows the plan and its significant days as it always did. */
@@ -62,16 +61,13 @@ function tracks(markers: number, bands: number, pubs: number, extra = 0, more = 
   return ['30px', ...Array(markers).fill('18px'), ...Array(bands).fill('22px'), ...Array(pubs).fill('24px'), ...Array(extra).fill('20px'), ...Array(more).fill('16px'), 'minmax(24px, 1fr)'].join(' ')
 }
 
-export function MonthCalendar({ year, month0, today, publikace: allPublikace, akce, allDomains, allStores, colorBy, onOpenPublikace, onOpenAkce, onEdit, onNew, onMove, onLegend, activeLegend = [], layers = DEFAULT_LAYERS, overlay = NO_OVERLAY, onOpenMarketing = () => {} }: Props) {
+export function MonthCalendar({ year, month0, today, publikace: allPublikace, akce, allDomains, allStores, colorBy, onOpenPublikace, onOpenAkce, editHref, onNoSheet, onLegend, activeLegend = [], layers = DEFAULT_LAYERS, overlay = NO_OVERLAY, onOpenMarketing = () => {} }: Props) {
   const weeks = monthWeeks(year, month0)
   const akceById = new Map(akce.map((a) => [a.id, a]))
   const publikace = layers.plan ? allPublikace : []
   const dayMarkers = layers.dny ? akce.filter((a) => a.type === SIGNIFICANT_DAY && a.dateFrom === a.dateTo) : []
   // Significant days longer than a day are ribbons too, but they belong to their own layer.
   const bands = akce.filter((a) => (a.type === SIGNIFICANT_DAY ? layers.dny && a.dateFrom !== a.dateTo : layers.plan))
-  const drag = useRef<{ id: string; grabbed: ISODate } | null>(null)
-  const [dragging, setDragging] = useState(false)
-  const [over, setOver] = useState<ISODate | null>(null)
   const [detail, setDetail] = useState<LayerDetailData | null>(null)
   const [openWeek, setOpenWeek] = useState<ISODate | null>(null)
 
@@ -90,30 +86,6 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
   }
   const marketing = overlay.marketing ?? []
   const rivals = overlay.rivals ?? []
-
-  const startDrag = (e: DragEvent, p: Publikace, weekStart: ISODate, start: number, end: number) => {
-    const rect = e.currentTarget.getBoundingClientRect()
-    const col = start + Math.min(end - start, Math.floor(((e.clientX - rect.left) / rect.width) * (end - start + 1)))
-    drag.current = { id: p.id, grabbed: addDays(weekStart, col) }
-    e.dataTransfer.effectAllowed = 'move'
-    e.dataTransfer.setData('text/plain', p.id)
-    setTimeout(() => setDragging(true))
-  }
-
-  const endDrag = () => {
-    drag.current = null
-    setDragging(false)
-    setOver(null)
-  }
-
-  const drop = (day: ISODate) => {
-    const d = drag.current
-    endDrag()
-    const p = d && publikace.find((x) => x.id === d.id)
-    if (!d || !p) return
-    const delta = diffDays(d.grabbed, day)
-    if (delta !== 0) onMove(p, addDays(p.dateFrom, delta), addDays(p.dateTo, delta))
-  }
 
   return (
     <div className="space-y-3">
@@ -159,25 +131,12 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
                     <div
                       key={day}
                       data-day={day}
-                      onClick={() => onNew(day)}
-                      onDragOver={(e) => {
-                        if (!drag.current) return
-                        e.preventDefault()
-                        setOver(day)
-                      }}
-                      onDragLeave={() => setOver((o) => (o === day ? null : o))}
-                      onDrop={(e) => {
-                        e.preventDefault()
-                        drop(day)
-                      }}
                       className={cx(
-                        'group/day cursor-pointer border-r border-line/70 transition-colors last:border-r-0',
+                        'border-r border-line/70 last:border-r-0',
                         !inMonth && 'bg-raised/60',
                         inMonth && i >= 5 && 'bg-raised/30',
-                        over === day ? 'bg-accent-soft' : 'hover:bg-accent-soft/40',
                       )}
                       style={{ gridColumn: i + 1, gridRow: `1 / span ${rows}` }}
-                      title="Klikni pro novou publikaci"
                     />
                   )
                 })}
@@ -197,7 +156,7 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
                         <button
                           type="button"
                           onClick={() => setDetail({ kind: 'svatky', title: dayTitle(day), holidays: free, dated: false })}
-                          className={cx(HOLIDAY_TAG, 'ml-1.5 flex min-w-0 items-center gap-1 px-1.5 text-[10px] leading-[18px] hover:text-ink', dragging ? 'pointer-events-none' : 'pointer-events-auto')}
+                          className={cx(HOLIDAY_TAG, 'ml-1.5 flex min-w-0 items-center gap-1 px-1.5 text-[10px] leading-[18px] hover:text-ink', 'pointer-events-auto')}
                           title={free.map((h) => `${holidayWhere(h)} · Státní svátek: ${h.name}`).join('\n')}
                           aria-label={free.map((h) => `Státní svátek: ${h.name}, ${holidayWhere(h)}`).join('; ')}
                         >
@@ -217,7 +176,7 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
                         e.stopPropagation()
                         onOpenAkce(m.id)
                       }}
-                      className={cx('z-10 mx-2 truncate text-left text-[11px] leading-[18px] font-semibold text-info hover:underline', dragging && 'pointer-events-none')}
+                      className={cx('z-10 mx-2 truncate text-left text-[11px] leading-[18px] font-semibold text-info hover:underline')}
                       style={{ gridColumn: i + 1, gridRow: 2 + j }}
                       title={`${m.name}${m.info ? ` – ${m.info}` : ''}`}
                     >
@@ -230,7 +189,7 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
                   return (
                     <div
                       key={`${a.id}-${weekStart}`}
-                      className={cx('group/chip relative z-10 my-[2px] flex min-w-0', cutStart ? 'ml-0' : 'ml-1.5', cutEnd ? 'mr-0' : 'mr-1.5', dragging && 'pointer-events-none')}
+                      className={cx('group/chip relative z-10 my-[2px] flex min-w-0', cutStart ? 'ml-0' : 'ml-1.5', cutEnd ? 'mr-0' : 'mr-1.5')}
                       style={{ gridColumn: `${start + 1} / ${end + 2}`, gridRow: headRows + 1 + lane }}
                     >
                       <button
@@ -246,11 +205,11 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
                           statusOf(a, today) === 'ukoncena' && 'opacity-60',
                         )}
                         style={{ background: tint(h, 20), boxShadow: cutStart ? undefined : `inset 3px 0 0 ${h}` }}
-                        title={[`${a.type}: ${a.name}`, a.benefit, a.stores.length ? `Prodejny: ${storeSummary(a.stores, allStores)}` : '', 'Klikni pro přehled, tužkou rovnou upravíš'].filter(Boolean).join('\n')}
+                        title={[`${a.type}: ${a.name}`, a.benefit, a.stores.length ? `Prodejny: ${storeSummary(a.stores, allStores)}` : '', 'Klikni pro přehled, tužkou otevřeš řádek v tabulce'].filter(Boolean).join('\n')}
                       >
                         {a.name}
                       </button>
-                      {onEdit && <EditPencil name={a.name} onClick={() => onEdit('akce', a.id)} className={CHIP_PENCIL} />}
+                      {editHref && <EditPencil name={a.name} href={editHref('akce', a.id)} onMissing={onNoSheet} className={CHIP_PENCIL} />}
                     </div>
                   )
                 })}
@@ -262,15 +221,12 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
                   return (
                     <div
                       key={`${p.id}-${weekStart}`}
-                      className={cx('group/chip relative z-10 my-[1px] flex min-w-0', cutStart ? 'ml-0' : 'ml-1', cutEnd ? 'mr-0' : 'mr-1', dragging && 'pointer-events-none')}
+                      className={cx('group/chip relative z-10 my-[1px] flex min-w-0', cutStart ? 'ml-0' : 'ml-1', cutEnd ? 'mr-0' : 'mr-1')}
                       style={{ gridColumn: `${start + 1} / ${end + 2}`, gridRow: headRows + bandLayout.lanes + 1 + lane }}
                     >
                       <button
                         type="button"
-                        draggable
                         data-pub={p.id}
-                        onDragStart={(e) => startDrag(e, p, weekStart, start, end)}
-                        onDragEnd={endDrag}
                         onClick={(e) => {
                           e.stopPropagation()
                           onOpenPublikace(p.id)
@@ -289,7 +245,7 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
                           p.channels.join(', '),
                           domainSummary(p.domains, allDomains),
                           p.stores.length ? `Prodejny: ${storeSummary(p.stores, allStores)}` : '',
-                          'Klikni pro přehled, tužkou rovnou upravíš',
+                          'Klikni pro přehled, tužkou otevřeš řádek v tabulce',
                         ].filter(Boolean).join('\n')}
                       >
                         <Dot hue={h} status={status} />
@@ -297,7 +253,7 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
                         {p.stores.length > 0 && <Store className="size-3 shrink-0 text-faint" aria-label="pro prodejny" />}
                         {status === 'kespusteni' && <Check className="size-3 shrink-0 text-info" aria-label="připraveno" />}
                       </button>
-                      {onEdit && <EditPencil name={p.name} onClick={() => onEdit('publikace', p.id)} className={CHIP_PENCIL} />}
+                      {editHref && <EditPencil name={p.name} href={editHref('publikace', p.id)} onMissing={onNoSheet} className={CHIP_PENCIL} />}
                     </div>
                   )
                 })}
@@ -314,7 +270,6 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
                       barClass(b, cutStart, cutEnd),
                       cutStart ? 'ml-0' : 'ml-1.5',
                       cutEnd ? 'mr-0' : 'mr-1.5',
-                      dragging && 'pointer-events-none',
                     )}
                     style={{ ...barStyle(b), gridColumn: `${start + 1} / ${end + 2}`, gridRow: row }}
                     title={barTitle(b)}
@@ -336,7 +291,7 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
                       aria-expanded={expanded}
                       aria-label={n > 0 ? `Dalších ${n} z vrstev, rozbalit týden` : 'Sbalit vrstvy v týdnu'}
                       title={n > 0 ? 'Ukázat všechno v tomto týdnu' : undefined}
-                      className={cx('z-10 mx-2 text-left text-[10.5px] leading-4 font-bold text-muted hover:text-ink hover:underline', dragging && 'pointer-events-none')}
+                      className={cx('z-10 mx-2 text-left text-[10.5px] leading-4 font-bold text-muted hover:text-ink hover:underline')}
                       style={{ gridColumn: i + 1, gridRow: rows - 1 }}
                     >
                       {n > 0 ? `+${n}` : 'Sbalit'}

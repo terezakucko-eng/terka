@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { EMPTY_FILTERS, type Filters } from './filters'
 import { DEFAULT_LAYERS, type Layers, LAYERS_PARAM, layersFor, parseLayers, serializeLayers } from './layers'
 
-export type View = 'kalendar' | 'rok' | 'seznam' | 'marketing' | 'nastaveni'
-export type Mode = 'akce' | 'publikace' | 'vse'
+export type View = 'kalendar' | 'rok' | 'marketing'
+export type Mode = 'akce' | 'publikace'
 export type ColorBy = 'kanal' | 'akce' | 'znacka'
 
 export interface ViewState {
@@ -20,8 +20,8 @@ export interface ViewState {
   layers: Layers
 }
 
-// Links to the pages that moved out of the plan (dashboard, report, Avengers, competition) open the calendar.
-const VIEWS: View[] = ['kalendar', 'rok', 'seznam', 'marketing', 'nastaveni']
+// Links to pages that are no longer here (dashboard, report, Avengers, competition, list, settings) open the calendar.
+const VIEWS: View[] = ['kalendar', 'rok', 'marketing']
 const list = (v: string | null) => (v ? v.split(',').filter(Boolean) : [])
 
 export function parse(search: string, now = new Date()): ViewState {
@@ -34,7 +34,7 @@ export function parse(search: string, now = new Date()): ViewState {
     view: VIEWS.includes(view) ? view : 'kalendar',
     year: m ? Number(m[1]) : now.getFullYear(),
     month0: m ? Math.min(11, Math.max(0, Number(m[2]) - 1)) : now.getMonth(),
-    mode: ['akce', 'publikace', 'vse'].includes(mode) ? mode : 'akce',
+    mode: mode === 'publikace' ? mode : 'akce',
     group: p.get('skupiny') ?? '',
     colors: ['kanal', 'akce', 'znacka'].includes(colors) ? colors : 'kanal',
     filters: { ...EMPTY_FILTERS, brands: list(p.get('znacka')), countries: list(p.get('zeme')), channels: list(p.get('kanal')), stores: list(p.get('prodejna')), q: p.get('q') ?? '' },

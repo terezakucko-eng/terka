@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_FILTERS, matchAkce, matchPublikace } from '../src/lib/filters'
-import { significantDays } from '../src/lib/holidays'
 import { type Akce, type Publikace, SIGNIFICANT_DAY, brandsOf, emptyLinks, isWebLink, splitDomain, statusOf } from '../src/lib/model'
 
 const pub = (over: Partial<Publikace> = {}): Publikace => ({
@@ -57,19 +56,6 @@ describe('filters', () => {
     expect(matchAkce(akce(), f)).toBe(false)
     expect(matchAkce(akce({ type: SIGNIFICANT_DAY }), f)).toBe(true)
     expect(matchAkce(akce({ domains: [] }), f)).toBe(true)
-  })
-})
-
-describe('significant days', () => {
-  it('works out the 2027 dates', () => {
-    const days = Object.fromEntries(significantDays(2027).map((d) => [d.name, d]))
-    expect(days['Velikonoce']).toMatchObject({ dateFrom: '2027-03-26', dateTo: '2027-03-29' })
-    expect(days['Den matek CZ, SK, HR'].dateFrom).toBe('2027-05-09')
-    expect(days['Den matek HU, RO'].dateFrom).toBe('2027-05-02')
-    expect(days['Den otců'].dateFrom).toBe('2027-06-20')
-    expect(days['Black Friday 2027'].dateFrom).toBe('2027-11-26')
-    expect(days['Cyber Monday 2027'].dateFrom).toBe('2027-11-29')
-    expect(significantDays(2027).every((d) => d.type === SIGNIFICANT_DAY && d.dateFrom <= d.dateTo)).toBe(true)
   })
 })
 

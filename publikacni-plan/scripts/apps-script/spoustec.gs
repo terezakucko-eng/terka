@@ -2,7 +2,8 @@
  * Spouštěč úloh publikačního plánu – Google Apps Script.
  *
  * GitHub své plánované běhy zpožďuje o hodiny nebo je úplně vynechá. Tenhle skript proto v pevný čas
- * řekne GitHubu „spusť“ (workflow_dispatch) a export do tabulky i data dashboardu běží včas.
+ * řekne GitHubu „spusť“ (workflow_dispatch) a data dashboardu se obnoví včas. (Export plánu do tabulky už
+ * není: plán se od 6. 12. 2026 píše přímo do Google Tabulky.)
  * Návod na nastavení: publikacni-plan/README.md, oddíl „Spouštění z Google Apps Scriptu“.
  *
  * Token GitHubu patří do Nastavení projektu → Vlastnosti skriptu, pod název GITHUB_TOKEN. Do kódu ho nepište.
@@ -10,28 +11,26 @@
 
 const REPO = 'terezakucko-eng/terka'
 
-// The jobs and what to send them. The export marks the run as planned, so the app and the sheet show it as automatic.
+// The jobs and what to send them.
 const JOBS = {
-  export: { file: 'export-publikacni-plan.yml', inputs: { planovane: 'true' } },
   dashboard: { file: 'dashboard-publikacni-plan.yml', inputs: null },
 }
 
 // Prague time. Google runs a daily trigger within about 15 minutes either side of the given time,
 // and nearMinute takes only 0, 15, 30 or 45.
 const TIMES = [
-  { fn: 'spustitExport', hour: 5, minute: 45 },
-  { fn: 'spustitExport', hour: 12, minute: 45 },
   { fn: 'spustitDashboard', hour: 7, minute: 30 },
   { fn: 'spustitDashboard', hour: 10, minute: 30 },
   { fn: 'spustitDashboard', hour: 14, minute: 30 },
 ]
 
-function spustitExport() { start_('export') }
 function spustitDashboard() { start_('dashboard') }
 
-/** Spustí obě úlohy hned teď, na vyzkoušení. */
+/** Časovač z dřívější verze (export plánu); úloha už není, nic se nespouští. Zmizí po „nastavitCasovace“. */
+function spustitExport() { console.log('Export plánu už není, plán je přímo v Google Tabulce. Spusťte nastavitCasovace.') }
+
+/** Spustí úlohu hned teď, na vyzkoušení. */
 function vyzkouset() {
-  start_('export')
   start_('dashboard')
 }
 
@@ -72,7 +71,6 @@ function start_(key) {
     401: 'Token neplatí: je špatně zkopírovaný nebo vypršel. Vytvořte nový a vložte ho do GITHUB_TOKEN.',
     403: 'Token nemá právo spouštět úlohy: u tokenu musí být Actions „Read and write“.',
     404: 'Token nevidí repozitář nebo úlohu: u tokenu musí být vybraný repozitář terka.',
-    422: 'GitHub nezná vstup úlohy: je sloučená změna, která do exportu přidala vstup „planovane“?',
   }[code] || 'Neznámá chyba GitHubu, zkuste to za chvíli znovu.'
   throw new Error(`${job.file} se nespustil (HTTP ${code}). ${hint}`)
 }

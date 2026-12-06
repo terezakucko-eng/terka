@@ -27,15 +27,8 @@ export interface Person {
   email: string
 }
 
-interface Tracked {
-  createdAt?: number
-  createdBy?: Person
-  updatedAt?: number
-  updatedBy?: Person
-}
-
 /** Concrete output: a newsletter, an IG post, an HP banner… */
-export interface Publikace extends Tracked {
+export interface Publikace {
   id: string
   name: string
   dateFrom: ISODate
@@ -49,11 +42,12 @@ export interface Publikace extends Tracked {
   links: Links
   /** Everything is prepared; before the start date the status reads "Ke spuštění". */
   ready: boolean
-  legacyId?: string
+  /** Row of the plan's spreadsheet the publication was read from; the pencil opens it there. */
+  row?: number
 }
 
 /** Item of the yearly plan: Black Friday, a vendor promo, a coupon, a significant day… */
-export interface Akce extends Tracked {
+export interface Akce {
   id: string
   name: string
   type: string
@@ -64,11 +58,25 @@ export interface Akce extends Tracked {
   benefit: string
   info: string
   links: Links
-  legacyKey?: string
+  /** Costs of the campaign as written in the spreadsheet, in CZK without VAT. */
+  costs?: Costs
+  row?: number
 }
 
-export type PublikaceInput = Omit<Publikace, 'id' | keyof Tracked>
-export type AkceInput = Omit<Akce, 'id' | keyof Tracked>
+/** Costs of a plan item: Brand and Performance are the two parts, `indirect` says how much of both is indirect. */
+export interface Costs {
+  brand: number
+  performance: number
+  indirect: number
+  /** What the money is for. */
+  note: string
+}
+
+export const NO_COSTS: Costs = { brand: 0, performance: 0, indirect: 0, note: '' }
+
+export const costTotal = (c: Costs | undefined): number => (c ? c.brand + c.performance : 0)
+
+export const hasCosts = (c: Costs | undefined): boolean => !!c && (costTotal(c) > 0 || c.indirect > 0 || c.note.trim() !== '')
 
 export interface Lists {
   domains: string[]
@@ -98,44 +106,6 @@ export const DEFAULT_LISTS: Lists = {
     'Bratislava – Danubia', 'Bratislava – Nivy',
   ],
 }
-
-/** Preset of the publication form: what one team fills in the same way every time. */
-export interface Template {
-  id: string
-  name: string
-  /** Who it is for (CRM, Sociální sítě…); groups the presets in the form. */
-  team: string
-  channels: string[]
-  domains: string[]
-  stores: string[]
-  /** Length in days; 1 = the publication starts and ends the same day. */
-  days: number
-  /** Outline copied into the description of a new publication. */
-  description: string
-}
-
-const RS = (...countries: string[]) => countries.map((c) => `Růžový Slon ${c}`)
-const preset = (id: string, team: string, name: string, channel: string, domains: string[], days = 1): Template =>
-  ({ id, team, name, channels: [channel], domains, stores: [], days, description: '' })
-
-const HOME = ['CZ', 'SK']
-const ABROAD = ['HU', 'RO', 'SI', 'HR', 'BG']
-
-// Výchozí šablony podle toho, jak tým publikuje: newsletter a SMS jdou zvlášť na CZ + SK a zvlášť
-// na zahraničí, Instagram je jeden profil pro CZ i SK, banner na úvodní stránce platí pro všechny
-// země na týden. Tým si je upraví v Nastavení.
-export const DEFAULT_TEMPLATES: Template[] = [
-  preset('newsletter-cz-sk', 'CRM', 'Newsletter CZ + SK', 'Newsletter', RS(...HOME)),
-  preset('newsletter-zahranici', 'CRM', 'Newsletter zahraničí', 'Newsletter', RS(...ABROAD)),
-  preset('sms-cz-sk', 'CRM', 'SMS CZ + SK', 'SMS', RS(...HOME)),
-  preset('sms-zahranici', 'CRM', 'SMS zahraničí', 'SMS', RS(...ABROAD)),
-  preset('ig-post', 'Sociální sítě', 'IG post', 'IG - post', RS(...HOME)),
-  preset('ig-reels', 'Sociální sítě', 'IG reels', 'IG - reels', RS(...HOME)),
-  preset('ig-stories', 'Sociální sítě', 'IG stories', 'IG - stories', RS(...HOME)),
-  preset('ig-influenceri', 'Sociální sítě', 'Influenceři', 'IG - Influenceři', RS(...HOME)),
-  preset('hp-banner', 'Web', 'HP banner – všechny země', 'HP Banner', RS(...HOME, ...ABROAD), 7),
-  preset('magazin', 'Obsah', 'Článek v magazínu', 'Magazín - články', RS('CZ')),
-]
 
 /** 'Růžový Slon CZ' → { brand: 'Růžový Slon', country: 'CZ' } */
 export function splitDomain(domain: string): { brand: string; country: string } {

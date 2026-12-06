@@ -1,33 +1,30 @@
-import { ChevronLeft, ChevronRight, Download, Menu, Plus, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink, Menu, Plus, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Agenda } from './components/Agenda'
 import { MarketingView } from './marketing/MarketingView'
 import { ItemDetail } from './components/ItemDetail'
-import { AkceModal, type AkceDraft } from './components/AkceModal'
 import { LayerNote, LayersControl } from './components/Layers'
-import { groupByMonth, ListView, type Row } from './components/ListView'
 import { Login } from './components/Login'
 import { MonthCalendar, pubHue } from './components/MonthCalendar'
-import { PublikaceModal, type PublikaceDraft } from './components/PublikaceModal'
-import { SettingsView } from './components/SettingsView'
+import { PlanProblems, SheetStatus } from './components/SheetStatus'
 import { Logo, Sidebar } from './components/Sidebar'
-import { Button, cx, inputClass, Segmented, Spinner, toggle, useToast } from './components/ui'
+import { cx, inputClass, LinkButton, Segmented, Spinner, toggle, useToast } from './components/ui'
 import { type TimelineItem, YearTimeline } from './components/YearTimeline'
 import { isDemo } from './config'
+import { SheetsGate } from './google/SheetsGate'
+import { planUrl, usePlan } from './data/planSheet'
 import { useCalendarOverlay } from './data/sheetLayers'
-import { movePublikace, resetDemo, useAkce, useAuth, useFinance, useFinanceAccess, useInvoices, useLists, usePublikace, useTemplates } from './data/store'
+import { useAuth } from './data/store'
 import { hue } from './lib/colors'
-import { download, toCsv } from './lib/csv'
-import { addDays, daysInMonth, formatDate, formatRange, iso, monthOf, monthTitle, todayISO, yearOf, type ISODate } from './lib/dates'
+import { daysInMonth, formatRange, iso, todayISO, yearOf, monthOf, monthTitle, type ISODate } from './lib/dates'
 import { isFiltered, matchAkce, matchPublikace } from './lib/filters'
-import { canSeeFinance, costTotals, emptyFinance, type Finance, isFinanceAdmin } from './lib/finance'
-import { usedInvoices } from './lib/invoices'
 import { HELP } from './lib/help'
 import { type Layers, rememberLayers } from './lib/layers'
 import { domainSummary, storeSummary } from './lib/format'
-import { type Akce, brandsOf, emptyLinks, type Lists, type Person, type Publikace, SIGNIFICANT_DAY, splitDomain, STATUS, statusOf, uniq } from './lib/model'
-import { applyTemplate, rememberedTemplateId } from './lib/templates'
-import { type Mode, useUrlState } from './lib/urlState'
+import { type Akce, brandsOf, costTotal, DEFAULT_LISTS, type Lists, type Person, type Publikace, SIGNIFICANT_DAY, splitDomain, statusOf, uniq } from './lib/model'
+import { type Tab, TABS } from './lib/sheetPlan'
+import { money } from './marketing/lib/parse'
+import { useUrlState } from './lib/urlState'
 
 export default function App() {
   const auth = useAuth()
@@ -36,11 +33,8 @@ export default function App() {
   return <Planner person={auth.person} photo={auth.user.photoURL} />
 }
 
-type Dialog =
-  | { kind: 'p'; draft: PublikaceDraft; key: number; templateId?: string | null }
-  | { kind: 'a'; draft: AkceDraft; key: number }
-  /** Reading an item before changing it; the item itself is looked up live, so a save shows at once. */
-  | { kind: 'view'; target: 'akce' | 'publikace'; id: string; key: number }
+/** Reading an item: the item itself is looked up in every new reading of the sheet, so an edit there shows at once. */
+type Dialog = { target: 'akce' | 'publikace'; id: string; key: number }
 
 const GROUPS: Record<'akce' | 'publikace', [string, string][]> = {
   akce: [['typ', 'Typ'], ['znacka', 'Značka'], ['domena', 'Doména'], ['prodejna', 'Prodejna']],
@@ -55,59 +49,45 @@ let dialogKey = 0
 
 const plural = (n: number, one: string, few: string, many: string) => `${n} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`
 
-const NO_FINANCE = new Map<string, Finance>()
+const tabOf = (kind: 'akce' | 'publikace'): Tab => (kind === 'akce' ? TABS.akce : TABS.publikace)
+
+const NO_SHEET = 'V ukázce se tabulka neotevírá. V ostré appce se tady otevře Google Tabulka s plánem.'
 
 function Planner({ person, photo }: { person: Person; photo: string | null }) {
   const [state, update] = useUrlState()
   const toast = useToast()
   const today = todayISO()
   const { year, month0, view, filters } = state
-  const pubs = usePublikace(year, true)
-  const akceLive = useAkce(true)
-  const lists = useLists(true)
-  const templates = useTemplates(true)
-  // Costs of the campaigns are only for people listed in the finance access.
-  const access = useFinanceAccess(true)
-  const money = access !== null && canSeeFinance(access, person.email)
-  const financeLive = useFinance(money)
-  const finance = financeLive.data ?? NO_FINANCE
+  const calendarView = view === 'kalendar' || view === 'rok'
+  const plan = usePlan(calendarView)
+  const data = plan.data
+  const lists = data?.lists ?? DEFAULT_LISTS
   const [dialog, setDialog] = useState<Dialog | null>(null)
-  // Approved invoices are offered in a campaign's window; they name suppliers, so only finance admins get them.
-  const invoiceAdmin = access !== null && isFinanceAdmin(access, person.email)
-  const invoices = useInvoices(invoiceAdmin && dialog?.kind === 'a')
   const [menuOpen, setMenuOpen] = useState(false)
   // Read-only layers of the calendar and the timeline (public holidays, marketing plan, competition).
-  const { overlay, sheet } = useCalendarOverlay(state.layers, view === 'kalendar' || view === 'rok', filters, lists.domains, money, today)
+  const { overlay, sheet } = useCalendarOverlay(state.layers, calendarView, filters, lists.domains, true, today)
   const setLayers = (layers: Layers) => {
     rememberLayers(layers)
     update({ layers })
   }
   const openMarketing = () => update({ view: 'marketing' })
+  const noSheet = () => toast(NO_SHEET)
 
-  // "What goes out next" always looks at today, whatever month is on screen.
-  const agendaYears = [yearOf(today), yearOf(addDays(today, 13))]
-  const agendaA = usePublikace(agendaYears[0], view === 'kalendar')
-  const agendaB = usePublikace(agendaYears[1], view === 'kalendar' && agendaYears[1] !== agendaYears[0])
-
-  const allAkce = useMemo(() => akceLive.data ?? [], [akceLive.data])
-  const allPubs = useMemo(() => pubs.data ?? [], [pubs.data])
+  const allAkce = useMemo(() => data?.akce ?? [], [data])
+  const allPubs = useMemo(() => data?.publikace ?? [], [data])
   const akceById = useMemo(() => new Map(allAkce.map((a) => [a.id, a])), [allAkce])
+  const pubById = useMemo(() => new Map(allPubs.map((p) => [p.id, p])), [allPubs])
   const fa = useMemo(() => allAkce.filter((a) => matchAkce(a, filters)), [allAkce, filters])
   const fp = useMemo(() => allPubs.filter((p) => matchPublikace(p, filters)), [allPubs, filters])
-  const agendaPubs = useMemo(() => {
-    const byId = new Map([...(agendaA.data ?? []), ...(agendaB.data ?? [])].map((p) => [p.id, p]))
-    return [...byId.values()].filter((p) => matchPublikace(p, filters))
-  }, [agendaA.data, agendaB.data, filters])
-  const loading = pubs.data === null || akceLive.data === null
-  const error = pubs.error || akceLive.error
-  const invoiceUse = useMemo(() => usedInvoices(finance), [finance])
-  const invoicesUsedElsewhere = (akceId: string) => new Map([...invoiceUse].flatMap(([invoice, id]) => (id === akceId ? [] : [[invoice, akceById.get(id)?.name ?? 'jiná akce'] as const])))
+  const loading = data === null
 
   const periodFrom = view === 'kalendar' ? iso(year, month0, 1) : iso(year, 0, 1)
   const periodTo = view === 'kalendar' ? iso(year, month0, daysInMonth(year, month0)) : iso(year, 11, 31)
   const inPeriod = (x: { dateFrom: string; dateTo: string }) => x.dateFrom <= periodTo && x.dateTo >= periodFrom
   const pubCount = fp.filter(inPeriod).length
   const akceCount = fa.filter((a) => a.type !== SIGNIFICANT_DAY && inPeriod(a)).length
+  // A campaign's costs count in the year it starts, so one running over New Year is not counted twice.
+  const yearCosts = view === 'rok' ? fa.filter((a) => yearOf(a.dateFrom) === year).reduce((sum, a) => sum + costTotal(a.costs), 0) : 0
   const brandCounts = useMemo(() => {
     const counts = new Map<string, number>()
     for (const p of allPubs) {
@@ -117,24 +97,18 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
     return counts
   }, [allPubs, periodFrom, periodTo])
 
-  const openPublikace = (id: string) => {
-    const p = allPubs.find((x) => x.id === id) ?? agendaPubs.find((x) => x.id === id)
-    if (!p) return toast('Publikace nebyla nalezena (možná je v jiném roce).', 'error')
-    setDialog({ kind: 'p', draft: { ...p }, key: ++dialogKey })
-    update({ open: `p:${id}` })
+  /** The item's row in the spreadsheet; the tab when the row is not known. */
+  const rowUrl = (kind: 'akce' | 'publikace', id: string) => planUrl(tabOf(kind), (kind === 'akce' ? akceById.get(id) : pubById.get(id))?.row)
+  const sheetLinks = {
+    all: planUrl(),
+    publikace: planUrl(TABS.publikace, data?.nextRow.Publikace),
+    akce: planUrl(TABS.akce, data?.nextRow.Akce),
   }
-  const openAkce = (id: string) => {
-    const a = akceById.get(id)
-    if (!a) return toast('Akce nebyla nalezena.', 'error')
-    setDialog({ kind: 'a', draft: { ...a }, key: ++dialogKey })
-    update({ open: `a:${id}` })
-  }
-  const edit = (kind: 'akce' | 'publikace', id: string) => (kind === 'akce' ? openAkce(id) : openPublikace(id))
-  const findPublikace = (id: string) => allPubs.find((x) => x.id === id) ?? agendaPubs.find((x) => x.id === id)
-  /** A click in the plan shows what the item is about; the pencil there (or on the calendar) leads to the form. */
+
+  /** A click in the plan shows what the item is about; the pencil there (or on the calendar) opens its row in the sheet. */
   const open = (kind: 'akce' | 'publikace', id: string) => {
-    if (kind === 'akce' ? !akceById.has(id) : !findPublikace(id)) return toast(kind === 'akce' ? 'Akce nebyla nalezena.' : 'Publikace nebyla nalezena (možná je v jiném roce).', 'error')
-    setDialog({ kind: 'view', target: kind, id, key: ++dialogKey })
+    if (kind === 'akce' ? !akceById.has(id) : !pubById.has(id)) return toast(kind === 'akce' ? 'Akce v tabulce není.' : 'Publikace v tabulce není.', 'error')
+    setDialog({ target: kind, id, key: ++dialogKey })
     update({ open: `${kind === 'akce' ? 'a' : 'p'}:${id}` })
   }
   const closeDialog = () => {
@@ -142,7 +116,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
     update({ open: null })
   }
 
-  // A shared link opens its item once the data is in.
+  // A shared link opens its item once the plan is read.
   const deepLink = useRef(state.open)
   useEffect(() => {
     const target = deepLink.current
@@ -154,32 +128,6 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading])
 
-  const defaultDate = (): ISODate => (yearOf(today) === year && monthOf(today) === month0 ? today : iso(year, view === 'kalendar' ? month0 : 0, 1))
-
-  /** A new form starts from the preset this person used last; what the caller sets (dates, domains of a plan item) wins. */
-  const newPublikace = (date: ISODate = defaultDate(), over: Partial<PublikaceDraft> = {}) => {
-    const blank: PublikaceDraft = { id: null, name: '', dateFrom: date, dateTo: date, channels: [], domains: [], stores: [], akceId: null, description: '', links: emptyLinks(), ready: false, ...over }
-    const remembered = rememberedTemplateId()
-    const template = templates.find((t) => t.id === remembered)
-    setDialog({ kind: 'p', key: ++dialogKey, draft: template ? applyTemplate(blank, template, 'fill') : blank, templateId: template?.id ?? null })
-  }
-
-  const newAkce = () =>
-    setDialog({
-      kind: 'a',
-      key: ++dialogKey,
-      draft: { id: null, name: '', type: lists.akceTypes[0] ?? 'Hlavní kampaň', dateFrom: defaultDate(), dateTo: defaultDate(), domains: [], stores: [], benefit: '', info: '', links: emptyLinks() },
-    })
-
-  const move = async (p: Publikace, dateFrom: ISODate, dateTo: ISODate) => {
-    try {
-      await movePublikace(p.id, dateFrom, dateTo, person)
-      toast(`„${p.name}“ přesunuto na ${formatRange(dateFrom, dateTo)}`, 'ok', { label: 'Vrátit', run: () => void movePublikace(p.id, p.dateFrom, p.dateTo, person) })
-    } catch (e) {
-      toast(`Přesun se nepovedl: ${(e as Error).message}`, 'error')
-    }
-  }
-
   const shift = (step: number) => {
     if (view === 'kalendar') {
       const m = year * 12 + month0 + step
@@ -189,8 +137,8 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
 
   const goToday = () => update({ year: yearOf(today), month0: monthOf(today) })
 
-  const mode: Mode = view === 'rok' && state.mode === 'vse' ? 'akce' : state.mode
-  const groupKey = view === 'rok' && mode !== 'vse' ? (GROUPS[mode].some(([g]) => g === state.group) ? state.group : GROUPS[mode][0][0]) : ''
+  const mode = state.mode
+  const groupKey = view === 'rok' ? (GROUPS[mode].some(([g]) => g === state.group) ? state.group : GROUPS[mode][0][0]) : ''
 
   const legendClick = state.colors === 'kanal'
     ? (k: string) => update({ filters: { ...filters, channels: toggle(filters.channels, k) } })
@@ -209,10 +157,126 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
       brandCounts={brandCounts}
       person={person}
       photo={photo}
-      onNewPublikace={() => { onClose?.(); newPublikace() }}
-      onNewAkce={() => { onClose?.(); newAkce() }}
+      sheet={sheetLinks}
+      onNoSheet={noSheet}
       onClose={onClose}
     />
+  )
+
+  const header = (
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+      <div className="min-w-0">
+        <h1 className="font-display text-3xl leading-tight font-semibold tracking-tight text-ink tabular-nums sm:text-4xl">
+          {view === 'kalendar' ? monthTitle(year, month0) : year}
+        </h1>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="flex items-center rounded-lg bg-surface ring-1 ring-line">
+            <button type="button" onClick={() => shift(-1)} className="rounded-l-lg p-1.5 text-muted hover:bg-raised hover:text-ink" aria-label="Předchozí"><ChevronLeft className="size-5" /></button>
+            <button type="button" onClick={goToday} className="border-x border-line px-2.5 py-1 text-xs font-bold text-muted hover:bg-raised hover:text-ink">Dnes</button>
+            <button type="button" onClick={() => shift(1)} className="rounded-r-lg p-1.5 text-muted hover:bg-raised hover:text-ink" aria-label="Další"><ChevronRight className="size-5" /></button>
+          </div>
+          <p className="text-sm text-muted">
+            {plural(pubCount, 'publikace', 'publikace', 'publikací')} · {plural(akceCount, 'akce', 'akce', 'akcí')} v plánu
+            {yearCosts > 0 && <> · náklady {money(yearCosts)}</>}
+            {isFiltered(filters) && <span className="font-semibold text-accent"> · filtrováno</span>}
+          </p>
+          <SheetStatus at={plan.at} loading={plan.loading} onRefresh={plan.refresh} />
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Segmented label="Kalendář" value={view === 'rok' ? 'rok' : 'kalendar'} onChange={(v) => update({ view: v })} options={[['kalendar', 'Měsíc'], ['rok', 'Rok']]} />
+        {view === 'kalendar' && (
+          <Segmented label="Barvy podle" value={state.colors} onChange={(colors) => update({ colors })} options={[['kanal', 'Kanály'], ['znacka', 'Značky'], ['akce', 'Akce']]} />
+        )}
+        {view === 'rok' && (
+          <>
+            <Segmented label="Co zobrazit" value={mode} onChange={(m) => update({ mode: m, group: '' })} options={[['akce', 'Roční plán'], ['publikace', 'Publikace']]} hints={{ akce: HELP.akce, publikace: HELP.publikace }} />
+            <Segmented label="Řádky podle" value={groupKey} onChange={(group) => update({ group })} options={GROUPS[mode]} />
+          </>
+        )}
+        <LayersControl layers={state.layers} onChange={setLayers} />
+        {/* The timeline has the most controls; a shorter search keeps them on one line on a laptop. */}
+        <label className={cx('relative min-w-36 flex-1 sm:flex-none', view === 'rok' ? 'sm:w-36' : 'sm:w-56')}>
+          <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-faint" />
+          <input className={cx(inputClass, 'pl-8')} type="search" value={filters.q} onChange={(e) => update({ filters: { ...filters, q: e.target.value } })} placeholder="Hledat…" aria-label="Hledat" />
+        </label>
+      </div>
+    </div>
+  )
+
+  const calendar = (
+    <>
+      {header}
+      {plan.error && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+          <span className="flex-1">{data ? 'Plán se teď nepodařilo načíst znovu, vidíš poslední načtený stav. ' : ''}{plan.error}</span>
+          <LinkButton href={sheetLinks.all} onMissing={noSheet} variant="ghost" className="text-danger">Otevřít tabulku <ExternalLink className="size-3.5" aria-hidden /></LinkButton>
+        </div>
+      )}
+      {loading ? (
+        !plan.error && <Spinner label="Čtu plán z tabulky…" />
+      ) : (
+        <>
+          {allPubs.length === 0 && allAkce.length === 0 && (
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-accent-soft px-5 py-4 text-sm text-ink">
+              <Logo />
+              <span className="flex-1">Tabulka s plánem je zatím prázdná. Zapiš do ní první publikaci nebo akci, appka ji do minuty ukáže.</span>
+              <LinkButton variant="primary" href={sheetLinks.all} onMissing={noSheet}>Otevřít tabulku <ExternalLink className="size-4" aria-hidden /></LinkButton>
+            </div>
+          )}
+          <PlanProblems problems={data.problems} rowUrl={(p) => planUrl(p.tab, p.row || undefined)} />
+          <LayerNote sheet={sheet} onOpenMarketing={openMarketing} />
+          {view === 'kalendar' && (
+            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_300px]">
+              <MonthCalendar
+                year={year}
+                month0={month0}
+                today={today}
+                publikace={fp}
+                akce={fa}
+                allDomains={lists.domains}
+                allStores={lists.stores}
+                colorBy={state.colors}
+                onOpenPublikace={(id) => open('publikace', id)}
+                onOpenAkce={(id) => open('akce', id)}
+                editHref={rowUrl}
+                onNoSheet={noSheet}
+                onLegend={legendClick}
+                activeLegend={state.colors === 'kanal' ? filters.channels : state.colors === 'znacka' ? filters.brands : []}
+                layers={state.layers}
+                overlay={overlay}
+                onOpenMarketing={openMarketing}
+              />
+              <Agenda
+                className="max-md:order-first 2xl:sticky 2xl:top-6 2xl:max-h-[calc(100vh-3rem)] 2xl:overflow-y-auto 2xl:pr-1"
+                today={today}
+                publikace={fp}
+                akce={fa}
+                allDomains={lists.domains}
+                allStores={lists.stores}
+                onOpen={open}
+              />
+            </div>
+          )}
+          {view === 'rok' && (
+            <YearTimeline
+              year={year}
+              today={today}
+              items={timelineItems(mode, groupKey, fa, fp, akceById, today, lists)}
+              groupOrder={groupOrder(mode, groupKey, fa, fp, lists, akceById)}
+              groupHue={(g) => groupHue(groupKey, g)}
+              significant={fa.filter((a) => a.type === SIGNIFICANT_DAY)}
+              compact={mode === 'publikace'}
+              emptyText={groupKey === 'prodejna' ? 'V tomto roce zatím nic není přiřazené ke konkrétní prodejně. Prodejny se píšou do sloupce Prodejny v tabulce.' : undefined}
+              onOpen={open}
+              layers={state.layers}
+              overlay={overlay}
+              onOpenMarketing={openMarketing}
+            />
+          )}
+        </>
+      )}
+    </>
   )
 
   return (
@@ -227,11 +291,8 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
 
       <div className="min-w-0">
         {isDemo && (
-          <div className="app-chrome flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-accent-soft px-4 py-2 text-center text-xs text-ink">
-            <span><strong>Ukázka</strong> s daty ze staré appky. Změny se ukládají jen v tomto prohlížeči, ostatní je neuvidí.</span>
-            <button type="button" className="rounded-md px-2 py-0.5 font-bold text-accent ring-1 ring-accent/40 hover:bg-accent/10" onClick={() => { resetDemo(); toast('Ukázka je zase na začátku') }}>
-              Začít znovu
-            </button>
+          <div className="app-chrome bg-accent-soft px-4 py-2 text-center text-xs text-ink">
+            <strong>Ukázka</strong> s vymyšleným plánem. Ostrá appka čte plán z Google Tabulky a co se v ní změní, ukáže do minuty.
           </div>
         )}
 
@@ -241,139 +302,26 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
           </button>
           <span className="font-display font-semibold text-ink">Publikační plán</span>
           {isFiltered(filters) && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-bold text-accent">filtr</span>}
-          <Button variant="primary" className="ml-auto px-2.5" onClick={() => newPublikace()} aria-label="Nová publikace"><Plus className="size-4" /></Button>
+          <LinkButton variant="primary" className="ml-auto px-2.5" href={sheetLinks.publikace} onMissing={noSheet} aria-label="Nová publikace v tabulce" title="Nová publikace v tabulce">
+            <Plus className="size-4" />
+          </LinkButton>
         </div>
 
         <main className="space-y-6 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
-          {view === 'nastaveni' ? (
-            <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Nastavení</h1>
-          ) : view === 'marketing' ? null : (
-            <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-              <div className="min-w-0">
-                <h1 className="font-display text-3xl leading-tight font-semibold tracking-tight text-ink tabular-nums sm:text-4xl">
-                  {view === 'kalendar' ? monthTitle(year, month0) : year}
-                </h1>
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <div className="flex items-center rounded-lg bg-surface ring-1 ring-line">
-                    <button type="button" onClick={() => shift(-1)} className="rounded-l-lg p-1.5 text-muted hover:bg-raised hover:text-ink" aria-label="Předchozí"><ChevronLeft className="size-5" /></button>
-                    <button type="button" onClick={goToday} className="border-x border-line px-2.5 py-1 text-xs font-bold text-muted hover:bg-raised hover:text-ink">Dnes</button>
-                    <button type="button" onClick={() => shift(1)} className="rounded-r-lg p-1.5 text-muted hover:bg-raised hover:text-ink" aria-label="Další"><ChevronRight className="size-5" /></button>
-                  </div>
-                  <p className="text-sm text-muted">
-                    {plural(pubCount, 'publikace', 'publikace', 'publikací')} · {plural(akceCount, 'akce', 'akce', 'akcí')} v plánu
-                    {isFiltered(filters) && <span className="font-semibold text-accent"> · filtrováno</span>}
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {view === 'kalendar' && (
-                  <Segmented label="Barvy podle" value={state.colors} onChange={(colors) => update({ colors })} options={[['kanal', 'Kanály'], ['znacka', 'Značky'], ['akce', 'Akce']]} />
-                )}
-                {view === 'rok' && (
-                  <>
-                    <Segmented label="Co zobrazit" value={mode} onChange={(m) => update({ mode: m, group: '' })} options={[['akce', 'Roční plán'], ['publikace', 'Publikace']]} hints={HELP} />
-                    <Segmented label="Řádky podle" value={groupKey} onChange={(group) => update({ group })} options={GROUPS[mode as 'akce' | 'publikace']} />
-                  </>
-                )}
-                {view === 'seznam' && (
-                  <>
-                    <Segmented label="Co zobrazit" value={mode} onChange={(m) => update({ mode: m })} options={[['akce', 'Roční plán'], ['publikace', 'Publikace'], ['vse', 'Vše']]} hints={HELP} />
-                    <Button variant="ghost" onClick={() => (isDemo ? toast('V ukázce se soubory nestahují, v ostré verzi ano.') : exportCsv(listRows(mode, fa, fp), year, akceById, lists, today, money ? finance : undefined))}>
-                      <Download className="size-4" /> Excel
-                    </Button>
-                  </>
-                )}
-                {(view === 'kalendar' || view === 'rok') && <LayersControl layers={state.layers} onChange={setLayers} />}
-                {/* The timeline has the most controls; a shorter search keeps them on one line on a laptop. */}
-                <label className={cx('relative min-w-36 flex-1 sm:flex-none', view === 'rok' ? 'sm:w-36' : 'sm:w-56')}>
-                  <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-faint" />
-                  <input className={cx(inputClass, 'pl-8')} type="search" value={filters.q} onChange={(e) => update({ filters: { ...filters, q: e.target.value } })} placeholder="Hledat…" aria-label="Hledat" />
-                </label>
-              </div>
-            </div>
-          )}
-
-          {error && (
-            <div className="rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
-              Nemám přístup k datům: {error}. Pokud se to děje všem, zkontroluj, že jsou ve Firebase nasazená pravidla z <code>firestore.rules</code>.
-            </div>
-          )}
-
-          {view === 'nastaveni' ? (
-            <SettingsView key={JSON.stringify(lists)} lists={lists} templates={templates} akce={allAkce} person={person} year={year} access={access} money={money} />
-          ) : view === 'marketing' ? (
+          {view === 'marketing' ? (
             <MarketingView person={person} />
-          ) : loading && !error ? (
-            <Spinner />
+          ) : isDemo ? (
+            calendar
           ) : (
-            <>
-              {allPubs.length === 0 && allAkce.length === 0 && !error && (
-                <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-accent-soft px-5 py-4 text-sm text-ink">
-                  <Logo />
-                  <span className="flex-1">Plán je zatím prázdný. Začni importem dat ze staré appky a doplněním významných dnů.</span>
-                  <Button variant="primary" onClick={() => update({ view: 'nastaveni' })}>Otevřít nastavení</Button>
-                </div>
-              )}
-              <LayerNote sheet={sheet} onOpenMarketing={openMarketing} />
-              {view === 'kalendar' && (
-                <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_300px]">
-                  <MonthCalendar
-                    year={year}
-                    month0={month0}
-                    today={today}
-                    publikace={fp}
-                    akce={fa}
-                    allDomains={lists.domains}
-                    allStores={lists.stores}
-                    colorBy={state.colors}
-                    onOpenPublikace={(id) => open('publikace', id)}
-                    onOpenAkce={(id) => open('akce', id)}
-                    onEdit={edit}
-                    onNew={(d) => newPublikace(d)}
-                    onMove={move}
-                    onLegend={legendClick}
-                    activeLegend={state.colors === 'kanal' ? filters.channels : state.colors === 'znacka' ? filters.brands : []}
-                    layers={state.layers}
-                    overlay={overlay}
-                    onOpenMarketing={openMarketing}
-                  />
-                  <Agenda
-                    className="max-md:order-first 2xl:sticky 2xl:top-6 2xl:max-h-[calc(100vh-3rem)] 2xl:overflow-y-auto 2xl:pr-1"
-                    today={today}
-                    publikace={agendaPubs}
-                    akce={fa}
-                    allDomains={lists.domains}
-                    allStores={lists.stores}
-                    onOpen={open}
-                  />
-                </div>
-              )}
-              {view === 'rok' && (
-                <YearTimeline
-                  year={year}
-                  today={today}
-                  items={timelineItems(mode === 'publikace' ? 'publikace' : 'akce', groupKey, fa, fp, akceById, today, lists)}
-                  groupOrder={groupOrder(mode === 'publikace' ? 'publikace' : 'akce', groupKey, fa, fp, lists, akceById)}
-                  groupHue={(g) => groupHue(groupKey, g)}
-                  significant={fa.filter((a) => a.type === SIGNIFICANT_DAY)}
-                  compact={mode === 'publikace'}
-                  emptyText={groupKey === 'prodejna' ? 'V tomto roce zatím nic není přiřazené ke konkrétní prodejně. Prodejny vybereš ve formuláři publikace nebo akce.' : undefined}
-                  onOpen={open}
-                  layers={state.layers}
-                  overlay={overlay}
-                  onOpenMarketing={openMarketing}
-                />
-              )}
-              {view === 'seznam' && (
-                <ListView year={year} today={today} rows={listRows(mode, fa, fp)} akceById={akceById} allDomains={lists.domains} allStores={lists.stores} costs={money ? finance : undefined} onOpen={open} onEdit={edit} />
-              )}
-            </>
+            <SheetsGate email={person.email} what="Publikační plán se čte z Google Tabulky „Publikační plán“. Píše se přímo do ní, appka ho jen ukazuje.">
+              <div className="space-y-6">{calendar}</div>
+            </SheetsGate>
           )}
         </main>
       </div>
 
-      {dialog?.kind === 'view' && (() => {
-        const item = dialog.target === 'akce' ? akceById.get(dialog.id) : findPublikace(dialog.id)
+      {dialog && (() => {
+        const item = dialog.target === 'akce' ? akceById.get(dialog.id) : pubById.get(dialog.id)
         if (!item) return null
         return (
           <ItemDetail
@@ -383,50 +331,15 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
             today={today}
             akceById={akceById}
             publikace={allPubs}
-            onEdit={() => edit(dialog.target, dialog.id)}
+            editHref={rowUrl(dialog.target, dialog.id)}
+            onNoSheet={noSheet}
             onOpen={open}
             onClose={closeDialog}
           />
         )
       })()}
-      {dialog?.kind === 'p' && (
-        <PublikaceModal
-          key={dialog.key}
-          draft={dialog.draft}
-          lists={lists}
-          templates={templates}
-          templateId={dialog.templateId}
-          akce={allAkce}
-          person={person}
-          today={today}
-          onClose={closeDialog}
-          onDuplicate={(draft) => setDialog({ kind: 'p', draft, key: ++dialogKey })}
-          onOpenAkce={openAkce}
-        />
-      )}
-      {dialog?.kind === 'a' && (
-        <AkceModal
-          key={dialog.key}
-          draft={dialog.draft}
-          lists={lists}
-          publikace={allPubs}
-          person={person}
-          finance={money ? finance.get(dialog.draft.id ?? '') ?? emptyFinance() : undefined}
-          invoices={invoiceAdmin ? { invoices, usedElsewhere: invoicesUsedElsewhere(dialog.draft.id ?? '') } : undefined}
-          onClose={closeDialog}
-          onOpenPublikace={openPublikace}
-          onAddPublikace={(akceId, a) => newPublikace(a.dateFrom, { dateTo: a.dateTo, domains: a.domains, stores: a.stores, akceId })}
-        />
-      )}
     </div>
   )
-}
-
-function listRows(mode: Mode, akce: Akce[], pubs: Publikace[]): Row[] {
-  return [
-    ...(mode !== 'publikace' ? akce.map((item): Row => ({ kind: 'akce', item })) : []),
-    ...(mode !== 'akce' ? pubs.map((item): Row => ({ kind: 'publikace', item })) : []),
-  ]
 }
 
 function groupsOf(kind: 'akce' | 'publikace', group: string, item: Akce | Publikace, akceById: Map<string, Akce>): string[] {
@@ -477,36 +390,4 @@ function groupOrder(kind: 'akce' | 'publikace', group: string, akce: Akce[], pub
       : group === 'prodejna' ? lists.stores
       : [...akce].sort((a, b) => a.dateFrom.localeCompare(b.dateFrom)).map((a) => a.name).concat(NO_AKCE)
   return uniq([...base.filter((g) => used.includes(g)), ...used])
-}
-
-const MONEY_COLUMNS = ['Náklady Brand', 'Náklady Performance', 'Náklady přímé', 'Náklady vedlejší', 'Náklady celkem']
-
-/** Costs of a plan item as export cells; empty for publications and items without any. */
-function moneyCells(f: Finance | undefined): (string | number)[] {
-  if (!f) return MONEY_COLUMNS.map(() => '')
-  const t = costTotals(f.costs)
-  return [t.Brand || '', t.Performance || '', t.direct || '', t.indirect || '', t.total || '']
-}
-
-function exportCsv(rows: Row[], year: number, akceById: Map<string, Akce>, lists: Lists, today: ISODate, finance?: Map<string, Finance>) {
-  const header = ['Záznam', 'Stav', 'Název', 'Od', 'Do', 'Typ / kanály', 'Domény', 'Prodejny', 'Akce', 'Dárek / benefit', 'Popis / info', 'Basecamp', 'Soupis produktů', 'Rodný list', 'Grafika', 'SMS', ...(finance ? MONEY_COLUMNS : [])]
-  const body = groupByMonth(rows, year).flatMap(([, rs]) => rs).map((r) => {
-    const i = r.item
-    return [
-      r.kind === 'akce' ? 'Roční plán' : 'Publikace',
-      STATUS[statusOf(i, today)].label,
-      i.name,
-      formatDate(i.dateFrom),
-      formatDate(i.dateTo),
-      r.kind === 'akce' ? r.item.type : r.item.channels.join(', '),
-      domainSummary(i.domains, lists.domains),
-      storeSummary(i.stores, lists.stores),
-      r.kind === 'publikace' && r.item.akceId ? akceById.get(r.item.akceId)?.name ?? '' : '',
-      r.kind === 'akce' ? r.item.benefit : '',
-      r.kind === 'akce' ? r.item.info : r.item.description,
-      i.links.basecamp, i.links.products, i.links.birthSheet, i.links.graphics, i.links.sms,
-      ...(finance ? moneyCells(r.kind === 'akce' ? finance.get(i.id) : undefined) : []),
-    ]
-  })
-  download(`publikacni-plan-${year}.csv`, toCsv([header, ...body]))
 }
