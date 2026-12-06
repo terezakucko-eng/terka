@@ -53,6 +53,34 @@ describe('Sheets REST client', () => {
     expect(JSON.parse(init.body as string)).toEqual({ range: 'Aktivity!A5:C5', majorDimension: 'ROWS', values: [['x', null, 3]] })
   })
 
+  it('reads the links behind texts tab by tab, whatever order Google lists the tabs in', async () => {
+    const fetcher = vi.fn(async () => json({ sheets: [
+      { properties: { title: 'Publikace' }, data: [{ rowData: [{}, { values: [{}, { hyperlink: 'https://example.com/p' }] }] }] },
+      { properties: { title: 'Akce' }, data: [{ rowData: [{ values: [{ hyperlink: 'https://example.com/a' }] }] }] },
+    ] }))
+    const sheets = restSheets('S', () => 'tok', fetcher as unknown as typeof fetch)
+    expect(await sheets.hyperlinks(["'Akce'!A1:AZ", "'Publikace'!A1:AZ", 'Seznamy!A1:Z'])).toEqual([
+      [['https://example.com/a']],
+      [[], [null, 'https://example.com/p']],
+      [],
+    ])
+    const url = (fetcher.mock.calls[0] as unknown as [string])[0]
+    expect(url).toContain('fields=sheets.properties.title%2Csheets.data.rowData.values.hyperlink')
+    expect(url).toContain("?ranges='Akce'!A1%3AAZ&ranges='Publikace'!A1%3AAZ&")
+  })
+
+  it('sends changes of cells as one batch update', async () => {
+    const fetcher = vi.fn(async () => json({}))
+    const sheets = restSheets('S', () => 'tok', fetcher as unknown as typeof fetch)
+    await sheets.batchUpdate([{ updateCells: { fields: 'userEnteredValue' } }])
+    await sheets.batchUpdate([])
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('https://sheets.googleapis.com/v4/spreadsheets/S:batchUpdate')
+    expect(init.method).toBe('POST')
+    expect(JSON.parse(String(init.body))).toEqual({ requests: [{ updateCells: { fields: 'userEnteredValue' } }] })
+  })
+
   it('asks for a new connection when there is no token or Google refuses it', async () => {
     await expect(restSheets('S', () => null).get('A1')).rejects.toMatchObject({ code: 'needs_reauth' })
     const refused = restSheets('S', () => 'tok', (async () => json({ error: { message: 'bad token' } }, 401)) as unknown as typeof fetch)

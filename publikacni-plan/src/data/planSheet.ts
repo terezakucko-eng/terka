@@ -2,18 +2,27 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { isDemo } from '../config'
 import { dropSheetsToken, onSheetsToken, sheetsToken } from '../google/sheetsAuth'
 import { type Cell, restSheets, SheetsError } from '../google/sheetsRest'
-import { idCheckRanges, idWrites, parsePlan, PLAN_RANGES, type PlanData, sheetUrl, type Tab, TABS } from '../lib/sheetPlan'
+import { uniq } from '../lib/model'
+import {
+  columnRange, idCheckRanges, idWrites, LINK_RANGES, longLinks, parsePlan, PLAN_RANGES, type PlanData, shortLinkRequest, sheetUrl, stillLong, type Tab, TABS,
+  withLinks,
+} from '../lib/sheetPlan'
 import { MemorySheets } from './memorySheets'
 import { planExampleSeed } from './planExample'
 
 /** The spreadsheet that holds the plan. Its address is not a secret; who may open it is decided by Google sharing. */
 export const PLAN_SHEET_ID = '1yxZsKDEdiimM7EjpYKb6mjRwLlYYR2P0MDaStclsSRU'
 
-/** What the app needs from the spreadsheet: read several ranges at once, write a range, and the tab numbers for links. */
+/**
+ * What the app needs from the spreadsheet: read several ranges at once, write a range, and the tab numbers for links.
+ * The preview's sheet in memory has no links under texts, so it does without the last two.
+ */
 export interface PlanSource {
   batchGet(ranges: string[]): Promise<string[][][]>
   update(range: string, values: Cell[][]): Promise<void>
   sheetIds?(): Promise<Record<string, number>>
+  hyperlinks?(ranges: string[]): Promise<(string | null)[][][]>
+  batchUpdate?(requests: object[]): Promise<void>
 }
 
 export function memorySource(sheets: MemorySheets): PlanSource {
@@ -57,7 +66,7 @@ export function planUrl(tab?: Tab, row?: number): string | undefined {
   return sheetUrl(PLAN_SHEET_ID, tab ? state.gids[tab] : undefined, row)
 }
 
-/** Once Google refused a write (the person may only view the sheet), IDs are not tried again in this visit. */
+/** Once Google refused a write (the person may only view the sheet), IDs and links are not tried again in this visit. */
 let writeRefused = false
 
 /**
@@ -79,6 +88,25 @@ export async function writeIds(src: PlanSource, data: PlanData, headers: Record<
   return written
 }
 
+/**
+ * Link cells that show a whole address get the column's name instead, with the address behind it, so the sheet
+ * stays narrow. Each cell is checked again right before: only cells that still hold the same address change.
+ */
+export async function shortenLinks(src: PlanSource, grids: Record<Tab, string[][]>, gids: Record<string, number>): Promise<number> {
+  if (!src.batchUpdate) return 0
+  const requests: object[] = []
+  for (const tab of [TABS.akce, TABS.publikace]) {
+    const gid = gids[tab]
+    const long = gid == null ? [] : longLinks(tab, grids[tab])
+    if (!long.length) continue
+    const cols = uniq(long.map((l) => l.col))
+    const columns = await src.batchGet(cols.map((c) => columnRange(tab, c)))
+    requests.push(...stillLong(long, cols, columns).map((l) => shortLinkRequest(gid, l)))
+  }
+  if (requests.length) await src.batchUpdate(requests)
+  return requests.length
+}
+
 const message = (e: unknown) => (e instanceof SheetsError ? e.message : 'Plán se nepodařilo načíst z tabulky. Zkus to znovu.')
 
 let running: Promise<void> | null = null
@@ -91,17 +119,24 @@ export function loadPlan(): Promise<void> {
     try {
       const src = getSource()
       const needIds = !Object.keys(state.gids).length && src.sheetIds
-      const [[publikace, akce, seznamy], gids] = await Promise.all([
+      const [[publikaceRaw, akceRaw, seznamy], links, gids] = await Promise.all([
         src.batchGet(PLAN_RANGES),
+        // Without the addresses behind short texts the plan still shows, only those links are missing until the next reading.
+        src.hyperlinks ? src.hyperlinks(LINK_RANGES).catch(() => null) : Promise.resolve(null),
         needIds ? src.sheetIds!().catch(() => state.gids) : Promise.resolve(state.gids),
       ])
+      const publikace = withLinks(publikaceRaw, links?.[0]), akce = withLinks(akceRaw, links?.[1])
       const text = JSON.stringify([publikace, akce, seznamy])
       // Nothing changed in the sheet: the screens keep the same records and do not redraw.
       const data = text === raw && state.data ? state.data : parsePlan({ publikace, akce, seznamy })
       raw = text
       set({ data, gids, at: Date.now(), error: null, loading: false })
-      if (data.fills.length && !writeRefused) {
-        writeIds(src, data, { Publikace: publikace[0] ?? [], Akce: akce[0] ?? [] }).catch((e: unknown) => {
+      if (!writeRefused) {
+        const tidy = async () => {
+          if (data.fills.length) await writeIds(src, data, { Publikace: publikace[0] ?? [], Akce: akce[0] ?? [] })
+          await shortenLinks(src, { Publikace: publikaceRaw, Akce: akceRaw }, gids)
+        }
+        tidy().catch((e: unknown) => {
           if (e instanceof SheetsError && e.code === 'forbidden') writeRefused = true
         })
       }

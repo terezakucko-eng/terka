@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { AKCE_HEADERS, planExampleSeed, PUBLIKACE_HEADERS } from '../src/data/planExample'
-import { memorySource, writeIds } from '../src/data/planSheet'
+import { memorySource, shortenLinks, writeIds } from '../src/data/planSheet'
 import { costLines } from '../src/lib/itemDetail'
 import { DEFAULT_LISTS } from '../src/lib/model'
-import { akceFor, findColumn, parseLists, parsePlan, PLAN_RANGES, sheetDate, sheetUrl, toTable } from '../src/lib/sheetPlan'
+import { akceFor, findColumn, longLinks, parseLists, parsePlan, PLAN_RANGES, sheetDate, sheetUrl, toTable, withLinks } from '../src/lib/sheetPlan'
 import { MemorySheets } from '../src/data/memorySheets'
 
 /** A row of a tab, filled by header; everything else empty. */
@@ -214,5 +214,76 @@ describe('links to the sheet', () => {
     expect(sheetUrl('abc')).toBe('https://docs.google.com/spreadsheets/d/abc/edit')
     expect(sheetUrl('abc', 7, 15)).toBe('https://docs.google.com/spreadsheets/d/abc/edit#gid=7&range=A15')
     expect(sheetUrl('abc', 7)).toBe('https://docs.google.com/spreadsheets/d/abc/edit#gid=7')
+  })
+})
+
+describe('links under a short text', () => {
+  const headers = ['Od', 'Název', 'Basecamp', 'Grafika', 'Popis']
+  const grid = [headers, ['1. 12. 2026', 'Vánoce', 'Basecamp', 'https://example.com/g', 'viz https://example.com/x'], ['2. 12. 2026', 'Advent']]
+
+  it('are read as their address, only in link columns', () => {
+    const links = [[null], [null, 'https://example.com/nazev', 'https://example.com/b', 'https://example.com/g', 'https://example.com/x']]
+    const out = withLinks(grid, links)
+    expect(out[1]).toEqual(['1. 12. 2026', 'Vánoce', 'https://example.com/b', 'https://example.com/g', 'viz https://example.com/x'])
+    expect(out[0]).toBe(grid[0])
+    expect(out[2]).toBe(grid[2])
+    expect(withLinks(grid, null)).toBe(grid)
+  })
+
+  it('end up in the calendar item like a typed address', () => {
+    const p = parsePlan({
+      akce: [AKCE_HEADERS],
+      publikace: withLinks([PUBLIKACE_HEADERS, row(PUBLIKACE_HEADERS, { Od: '3. 12. 2026', Název: 'N', Basecamp: 'Basecamp', ID: 'P-1' })],
+        [[], PUBLIKACE_HEADERS.map((h) => (h === 'Basecamp' ? 'https://example.com/bc' : null))]),
+      seznamy: LISTS,
+    })
+    expect(p.publikace[0].links.basecamp).toBe('https://example.com/bc')
+  })
+
+  it('a cell with a whole address is found, with its column name as the new text', () => {
+    expect(longLinks('Publikace', grid)).toEqual([{ tab: 'Publikace', row: 2, col: 3, url: 'https://example.com/g', label: 'Grafika' }])
+  })
+})
+
+describe('shortening long links in the sheet', () => {
+  const sheet = () => new MemorySheets({
+    Publikace: [PUBLIKACE_HEADERS, row(PUBLIKACE_HEADERS, { Od: '3. 12. 2026', Název: 'A', Basecamp: 'https://example.com/a', Grafika: 'https://example.com/g' }), row(PUBLIKACE_HEADERS, { Od: '4. 12. 2026', Název: 'B', Basecamp: 'https://example.com/b' })],
+    Akce: [AKCE_HEADERS, row(AKCE_HEADERS, { Od: '1. 12. 2026', Název: 'Vánoce', Grafika: 'https://example.com/v' })],
+    Seznamy: LISTS,
+  })
+  const grids = async (sheets: MemorySheets) => {
+    const [Publikace, Akce] = await memorySource(sheets).batchGet(PLAN_RANGES)
+    return { Publikace, Akce }
+  }
+  const cells = (requests: object[]) => requests.map((r) => {
+    const u = (r as { updateCells: { range: { sheetId: number; startRowIndex: number; startColumnIndex: number }; rows: { values: { userEnteredValue: { stringValue: string }; textFormatRuns: { format: { link: { uri: string } } }[] }[] }[] } }).updateCells
+    const v = u.rows[0].values[0]
+    return [u.range.sheetId, u.range.startRowIndex + 1, u.range.startColumnIndex, v.userEnteredValue.stringValue, v.textFormatRuns[0].format.link.uri]
+  })
+
+  it('puts the column name in the cell with the address behind it, skipping a cell changed meanwhile', async () => {
+    const sheets = sheet()
+    const read = await grids(sheets)
+    sheets.sheets.get('Publikace')![2][PUBLIKACE_HEADERS.indexOf('Basecamp')] = 'https://example.com/jina'
+    const batchUpdate = vi.fn(async (requests: object[]) => { void requests })
+    expect(await shortenLinks({ ...memorySource(sheets), batchUpdate }, read, { Publikace: 7, Akce: 8 })).toBe(3)
+    const col = (h: string, headers: string[]) => headers.indexOf(h)
+    expect(cells(batchUpdate.mock.calls[0][0])).toEqual([
+      [8, 2, col('Grafika', AKCE_HEADERS), 'Grafika', 'https://example.com/v'],
+      [7, 2, col('Basecamp', PUBLIKACE_HEADERS), 'Basecamp', 'https://example.com/a'],
+      [7, 2, col('Grafika', PUBLIKACE_HEADERS), 'Grafika', 'https://example.com/g'],
+    ])
+  })
+
+  it('leaves the sheet alone without the tab numbers, after columns moved, or with nothing to shorten', async () => {
+    const sheets = sheet()
+    const read = await grids(sheets)
+    const batchUpdate = vi.fn(async () => {})
+    expect(await shortenLinks({ ...memorySource(sheets), batchUpdate }, read, {})).toBe(0)
+    sheets.sheets.set('Publikace', sheets.sheets.get('Publikace')!.map((r) => [...r.slice(1), r[0]]))
+    sheets.sheets.set('Akce', sheets.sheets.get('Akce')!.map((r) => [...r.slice(1), r[0]]))
+    expect(await shortenLinks({ ...memorySource(sheets), batchUpdate }, read, { Publikace: 7, Akce: 8 })).toBe(0)
+    expect(await shortenLinks({ ...memorySource(sheets), batchUpdate }, { Publikace: [PUBLIKACE_HEADERS], Akce: [AKCE_HEADERS] }, { Publikace: 7, Akce: 8 })).toBe(0)
+    expect(batchUpdate).not.toHaveBeenCalled()
   })
 })
