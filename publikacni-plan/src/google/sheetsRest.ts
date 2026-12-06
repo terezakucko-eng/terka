@@ -48,8 +48,30 @@ export async function failure(res: Response, writing: boolean): Promise<SheetsEr
     : 'Nepodařilo se spojit s Google Tabulkami. Zkus to znovu.')
 }
 
-const grid = (values: unknown): string[][] =>
+/** Values of one range as text, row by row (the Apps Script "Plán do appky" reads them the same way). */
+export const grid = (values: unknown): string[][] =>
   Array.isArray(values) ? values.map((r) => (Array.isArray(r) ? r.map((c) => (c == null ? '' : String(c))) : [])) : []
+
+/** Fields of spreadsheets.get for the tab numbers. */
+export const SHEET_ID_FIELDS = 'sheets.properties.sheetId,sheets.properties.title'
+
+/** Tab titles and their numbers from spreadsheets.get. */
+export function sheetIdsOf(body: unknown): Record<string, number> {
+  const sheets = (body as { sheets?: { properties?: { sheetId?: number; title?: string } }[] } | null)?.sheets ?? []
+  return Object.fromEntries(sheets.flatMap(({ properties: p }) => (p?.title != null && p.sheetId != null ? [[p.title, p.sheetId]] : [])))
+}
+
+/** Fields of spreadsheets.get for the addresses behind texts. */
+export const HYPERLINK_FIELDS = 'sheets.properties.title,sheets.data.rowData.values.hyperlink'
+
+/** The address behind each cell of the ranges asked, from spreadsheets.get; null where a cell has none. */
+export function hyperlinksOf(ranges: string[], body: unknown): (string | null)[][][] {
+  type Sheet = { properties?: { title?: string }; data?: { rowData?: { values?: { hyperlink?: string }[] }[] }[] }
+  const sheets = (body as { sheets?: Sheet[] } | null)?.sheets ?? []
+  // Google lists the tabs in their order in the spreadsheet, not in the order asked: match them by title.
+  const byTitle = new Map(sheets.map((s) => [s.properties?.title ?? '', s]))
+  return ranges.map((r) => (byTitle.get(rangeTab(r))?.data?.[0]?.rowData ?? []).map((row) => (row.values ?? []).map((v) => v.hyperlink ?? null)))
+}
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -120,20 +142,14 @@ export function restSheets(spreadsheetId: string, getToken: TokenSource, fetcher
       }, true)
     },
     async sheetIds() {
-      const res = await call(`${BASE}/${id}?fields=sheets.properties.sheetId,sheets.properties.title`, {}, false)
-      const body = await res.json() as { sheets?: { properties?: { sheetId?: number; title?: string } }[] }
-      return Object.fromEntries((body.sheets ?? []).flatMap(({ properties: p }) => (p?.title != null && p.sheetId != null ? [[p.title, p.sheetId]] : [])))
+      const res = await call(`${BASE}/${id}?fields=${SHEET_ID_FIELDS}`, {}, false)
+      return sheetIdsOf(await res.json())
     },
     async hyperlinks(ranges) {
       if (!ranges.length) return []
       const query = ranges.map((r) => `ranges=${encodeURIComponent(r)}`).join('&')
-      const fields = encodeURIComponent('sheets.properties.title,sheets.data.rowData.values.hyperlink')
-      const res = await call(`${BASE}/${id}?${query}&fields=${fields}`, {}, false)
-      type Sheet = { properties?: { title?: string }; data?: { rowData?: { values?: { hyperlink?: string }[] }[] }[] }
-      const body = await res.json() as { sheets?: Sheet[] }
-      // Google lists the tabs in their order in the spreadsheet, not in the order asked: match them by title.
-      const byTitle = new Map((body.sheets ?? []).map((s) => [s.properties?.title ?? '', s]))
-      return ranges.map((r) => (byTitle.get(rangeTab(r))?.data?.[0]?.rowData ?? []).map((row) => (row.values ?? []).map((v) => v.hyperlink ?? null)))
+      const res = await call(`${BASE}/${id}?${query}&fields=${encodeURIComponent(HYPERLINK_FIELDS)}`, {}, false)
+      return hyperlinksOf(ranges, await res.json())
     },
     async batchUpdate(requests) {
       if (!requests.length) return

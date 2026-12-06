@@ -92,6 +92,12 @@ export function toTable(grid: string[][]): SheetTable {
   return { headers, rows }
 }
 
+/** Columns of the Akce tab with money: costs and what they are for. */
+const COST_KEYS = ['brandCost', 'performanceCost', 'indirectCost', 'costNote'] as const
+
+/** Where the money columns are; only the people on the finance list see them in the copy the script sends. */
+export const costColumns = (headers: string[]): number[] => COST_KEYS.map((k) => findColumn(headers, COL[k])).filter((c) => c >= 0)
+
 export function findColumn(headers: string[], names: readonly string[]): number {
   const wanted = names.map(norm)
   const exact = headers.findIndex((h) => wanted.includes(norm(h)))
@@ -236,11 +242,15 @@ export function parseAkce(table: SheetTable, lists: Lists, problems: Problem[], 
   }
   const seen = new Set<string>()
   const out: Akce[] = []
+  // Without the money columns (the copy for people outside the finance list) costs are unknown, not zero.
+  const hasCosts = costColumns(table.headers).length > 0
   for (const { row, cells } of table.rows) {
     const r = reader(table, cells, lists)
     const d = dated(TABS.akce, row, r, problems)
     if (!d) continue
-    const costs: Costs = { brand: amount(r.get('brandCost')), performance: amount(r.get('performanceCost')), indirect: amount(r.get('indirectCost')), note: r.get('costNote') }
+    const costs: Costs | undefined = hasCosts
+      ? { brand: amount(r.get('brandCost')), performance: amount(r.get('performanceCost')), indirect: amount(r.get('indirectCost')), note: r.get('costNote') }
+      : undefined
     out.push({
       id: idOf(TABS.akce, d, r.get('id'), seen, fills),
       row,

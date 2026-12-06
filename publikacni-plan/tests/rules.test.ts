@@ -52,6 +52,15 @@ describe.skipIf(!host)('firestore.rules', () => {
     }
   })
 
+  it('lets only the team read the plan the script sends, and nobody write it from the app', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'plan_sheet/current'), { data: 'x', format: 1 }))
+    await assertSucceeds(getDoc(doc(team(), 'plan_sheet/current')))
+    await assertFails(setDoc(doc(team(), 'plan_sheet/current'), { data: 'y', format: 1 }))
+    await assertFails(deleteDoc(doc(team(), 'plan_sheet/current')))
+    await assertFails(setDoc(doc(team(), 'plan_sheet/jiny'), { data: 'y', format: 1 }))
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'plan_sheet/current')))
+  })
+
   it('rejects broken records', async () => {
     const db = team()
     await assertFails(setDoc(doc(db, 'plan_publikace/p'), { ...pub, name: '' }))
@@ -72,6 +81,7 @@ describe.skipIf(!host)('firestore.rules', () => {
       await assertFails(getDocs(collection(db, 'plan_finance')))
       await assertFails(setDoc(doc(db, 'plan_finance/a1'), finance))
       await assertFails(getDoc(doc(db, 'plan_metrics/2026-11')))
+      await assertFails(getDoc(doc(db, 'plan_sheet/naklady')))
       await assertFails(setDoc(doc(db, 'plan_access/finance'), access))
       await assertSucceeds(getDoc(doc(db, 'plan_access/finance')))
     })
@@ -83,6 +93,8 @@ describe.skipIf(!host)('firestore.rules', () => {
         await assertSucceeds(setDoc(doc(db, 'plan_finance/a1'), finance))
         await assertSucceeds(getDocs(collection(db, 'plan_finance')))
         await assertSucceeds(getDoc(doc(db, 'plan_metrics/2026-11')))
+        await assertSucceeds(getDoc(doc(db, 'plan_sheet/naklady')))
+        await assertFails(setDoc(doc(db, 'plan_sheet/naklady'), { data: 'y', format: 1 }))
       }
       await assertSucceeds(deleteDoc(doc(as('ppc@ruzovyslon.cz'), 'plan_finance/a1')))
     })
@@ -100,6 +112,7 @@ describe.skipIf(!host)('firestore.rules', () => {
         await assertFails(getDoc(doc(db, 'plan_finance/a1')))
         await assertFails(setDoc(doc(db, 'plan_finance/a1'), finance))
         await assertFails(getDoc(doc(db, 'plan_metrics/2026-11')))
+        await assertFails(getDoc(doc(db, 'plan_sheet/naklady')))
         await assertFails(setDoc(doc(db, 'plan_access/finance'), { admins: ['prodejna@ruzovyslon.cz'], viewers: [] }))
       }
     })

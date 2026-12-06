@@ -1,14 +1,21 @@
 import { AlertTriangle, ExternalLink, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
+import { type PlanVia } from '../data/planSheet'
 import { type Problem } from '../lib/sheetPlan'
 import { cx } from './ui'
 
 const time = (at: number) => new Date(at).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })
+const dayTime = (at: number) => new Date(at).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+const HOW: Record<PlanVia, string> = {
+  relay: 'Plán do appky posílá skript z Google Tabulky hned po každé změně. Appka ho načte každou minutu a pokaždé, když se k ní vrátíš.',
+  sheet: 'Appka čte plán z Google Tabulky každou minutu a pokaždé, když se k ní vrátíš.',
+}
 
 /** When the plan was read from the spreadsheet, with a button to read it again now. */
-export function SheetStatus({ at, loading, onRefresh }: { at: number | null; loading: boolean; onRefresh: () => void }) {
+export function SheetStatus({ at, via, loading, onRefresh }: { at: number | null; via: PlanVia | null; loading: boolean; onRefresh: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1 text-sm text-muted" title="Appka čte plán z Google Tabulky každou minutu a pokaždé, když se k ní vrátíš.">
+    <span className="inline-flex items-center gap-1 text-sm text-muted" title={HOW[via ?? 'sheet']}>
       {at ? `z tabulky v ${time(at)}` : 'čtu tabulku…'}
       <button
         type="button"
@@ -21,6 +28,19 @@ export function SheetStatus({ at, loading, onRefresh }: { at: number | null; loa
         <RefreshCw className={cx('size-3.5', loading && 'animate-spin')} aria-hidden />
       </button>
     </span>
+  )
+}
+
+/** The script that sends the plan to the app stopped; the app reads the spreadsheet itself meanwhile. */
+export function RelayStale({ since }: { since: number }) {
+  return (
+    <p className="flex items-start gap-2 rounded-xl bg-warn/10 px-4 py-3 text-sm text-ink ring-1 ring-warn/30" role="status">
+      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
+      <span>
+        Skript „Plán do appky“ poslal plán naposledy {dayTime(since)}, asi přestal běžet. Appka zatím čte tabulku přímo,
+        proto chce připojit Google Tabulky. Návod na opravu je v README appky (Plán do appky bez připojování).
+      </span>
+    </p>
   )
 }
 

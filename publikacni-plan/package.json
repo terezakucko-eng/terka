@@ -8,6 +8,7 @@
     "build": "tsc && vite build",
     "deploy": "npm run build && npx -y firebase-tools@14 deploy --only hosting,firestore:rules --project publikacni-plan",
     "build:demo": "vite build --mode demo --outDir dist-demo && node scripts/bundle-demo.mjs",
+    "build:apps-script": "node scripts/apps-script/build-plan-do-appky.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc",

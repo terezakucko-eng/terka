@@ -5,7 +5,7 @@ import { ItemDetail } from './components/ItemDetail'
 import { LayersControl } from './components/Layers'
 import { Login } from './components/Login'
 import { MonthCalendar, pubHue } from './components/MonthCalendar'
-import { PlanProblems, SheetStatus } from './components/SheetStatus'
+import { PlanProblems, RelayStale, SheetStatus } from './components/SheetStatus'
 import { Logo, Sidebar } from './components/Sidebar'
 import { cx, inputClass, LinkButton, Segmented, Spinner, toggle, useToast } from './components/ui'
 import { type TimelineItem, YearTimeline } from './components/YearTimeline'
@@ -177,7 +177,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
             {yearCosts > 0 && <> · náklady {money(yearCosts)}</>}
             {isFiltered(filters) && <span className="font-semibold text-accent"> · filtrováno</span>}
           </p>
-          <SheetStatus at={plan.at} loading={plan.loading} onRefresh={plan.refresh} />
+          <SheetStatus at={plan.at} via={plan.via} loading={plan.loading} onRefresh={plan.refresh} />
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -302,8 +302,12 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
         </div>
 
         <main className="space-y-6 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
+          {plan.relayStaleSince !== null && <RelayStale since={plan.relayStaleSince} />}
           {isDemo ? (
             calendar
+          ) : plan.via !== 'sheet' ? (
+            // The script's copy of the plan (or the first reading still deciding): no Google Sheets permission needed.
+            <div className="space-y-6">{calendar}</div>
           ) : (
             <SheetsGate email={person.email} what="Publikační plán se čte z Google Tabulky „Publikační plán“. Píše se přímo do ní, appka ho jen ukazuje.">
               <div className="space-y-6">{calendar}</div>
