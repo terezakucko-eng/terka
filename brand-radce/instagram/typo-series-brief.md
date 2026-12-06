@@ -31,7 +31,7 @@ Doplnit:
 - Jedno běžné slovo poskládané z hraček, každé písmeno tvoří jedna nebo víc hraček.
 - Slovo se dá přečíst na první pohled. Že je z hraček, člověk zjistí na druhý pohled.
 - Tagline dodá slovu druhý význam.
-- Hlas Džina: hravě, diskrétně, s humorem, který nesklouzává k trapnosti. Nikdy vulgárně. Tykání.
+- Hlas slona: hravě, diskrétně, s humorem, který nesklouzává k trapnosti. Nikdy vulgárně. Tykání.
 - Hračky ukazujeme jako tvary, nikdy explicitně (viz část 6).
 - Jednotný vzhled série: stejné pozadí, světlo a umístění slova i taglinu, aby byla série na první pohled poznat (podoba k potvrzení s grafikem).
 - Formát příspěvku (čtverec, nebo na výšku): [doplnit]
@@ -156,4 +156,4 @@ Jak riziko snížit (návrh, k potvrzení):
 - Grafik: fotografie a sazba slov, jednotný vzhled série.
 - Aneta: [doplnit]
 - Karel Rujzl: placená podpora a sledování rizika na Meta.
-- Karel Novotný: kontrola taglines proti hlasu Džina v BM 4.0.
+- Karel Novotný: kontrola taglines proti hlasu slona v BM 4.0.

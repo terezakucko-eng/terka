@@ -1,4 +1,4 @@
-"""Džin s pusinkou: místo „S“ vepíše „−25 %“ písmem Inter Tight ExtraBold (výstup 2000 px)."""
+"""Slon s pusinkou: místo „S“ vepíše „−25 %“ písmem Inter Tight ExtraBold (výstup 2000 px)."""
 import os
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
@@ -25,7 +25,7 @@ med=np.median(a[pink][:,:3],axis=0).astype(int); print('pink median',med)
 out=np.array(src)
 out[fill>0,:3]=med
 base=Image.fromarray(out)
-S=2  # zvětšení na 2000 px (Džin má v tisku ~96 mm, tj. ~530 dpi)
+S=2  # zvětšení na 2000 px (Slon má v tisku ~96 mm, tj. ~530 dpi)
 big=base.resize((base.width*S,base.height*S),Image.LANCZOS)
 d=ImageDraw.Draw(big)
 font=ImageFont.truetype(os.path.join(HERE,'fonts','intertight-extrabold.ttf'),int(56*S))

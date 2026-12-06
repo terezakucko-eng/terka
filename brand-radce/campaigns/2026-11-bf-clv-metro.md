@@ -47,11 +47,11 @@ Brief k Black Friday kampani na CLV v pražském metru. Chybějící údaje js
 
 ## 5. Vizuál
 
-- Hlavní motiv: slon-džin z BM 4.0 s dýmem z dlaně. Dým ukazuje Džinovu jemnou magii (BM 4.0: „jemně magický“) a navazuje na otevřenou dlaň z říjnové kampaně.
+- Hlavní motiv: slon z BM 4.0 s dýmem z dlaně. Dým ukazuje slonovu jemnou magii (BM 4.0: „jemně magický“) a navazuje na otevřenou dlaň z říjnové kampaně.
 - Barva: sloní růžová #DC004E, ne černá. Black Friday bývá v reklamě černý, růžová nás mezi ostatními odliší a drží se značky.
-- Minimalistický layout: Džin, claim, doplňkový text, informační řádek, logo. Nic dalšího. CLV se v metru čte v pohybu.
+- Minimalistický layout: Slon, claim, doplňkový text, informační řádek, logo. Nic dalšího. CLV se v metru čte v pohybu.
 - Písmo: Inter Tight pro nadpisy, Roboto pro text.
-- Džin podle BM 4.0 nikdy není sexualizovaná postava. Co vizuál smí obsahovat podle pravidel DPP, ověřit (část 8).
+- Slon podle BM 4.0 nikdy není sexualizovaná postava. Co vizuál smí obsahovat podle pravidel DPP, ověřit (část 8).
 
 ## 6. Digitální varianty
 
@@ -99,7 +99,7 @@ Bez toho nelze dokončit doplňkový text.
 
 ### DPP compliance pro vizuál
 
-- Pravidla Dopravního podniku hl. m. Prahy pro reklamu v metru: co smí vizuál obsahovat (Džin, text, případně produkty) [doplnit].
+- Pravidla Dopravního podniku hl. m. Prahy pro reklamu v metru: co smí vizuál obsahovat (Slon, text, případně produkty) [doplnit].
 - Kdo vizuál schvaluje (Heureka Group, DPP) a jak dlouho schválení trvá: [doplnit]
 - Termín pro podání ke schválení, aby tištěné CLV visely od 16. 11.: [doplnit]
 

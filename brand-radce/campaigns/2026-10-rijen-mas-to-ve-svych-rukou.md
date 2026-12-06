@@ -26,8 +26,8 @@ Brief říjnové kampaně sepsaný z brainstormingu. Vychází ze strategie zna
 ### Slon 4.0 jako doručovatel
 
 - Kampaň doručuje strategii Slon 4.0 do běžné komunikace. Růžový slon v ní vystupuje jako průvodce světem přání, ne jako obchod, který tlačí produkt.
-- Brand essence „Proměňujeme přání ve skutečnost.“ a claim „Máš to ve svých rukou.“ říkají totéž ze dvou stran: Džin ukáže cestu, krok udělá člověk sám.
-- Džin podle BM 4.0 „není hlavním hrdinou příběhu“, je průvodce. Proto otevřená dlaň: nabízí, nenutí.
+- Brand essence „Proměňujeme přání ve skutečnost.“ a claim „Máš to ve svých rukou.“ říkají totéž ze dvou stran: Slon ukáže cestu, krok udělá člověk sám.
+- Slon podle BM 4.0 „není hlavním hrdinou příběhu“, je průvodce. Proto otevřená dlaň: nabízí, nenutí.
 - Tón: empatický, lidský, sebevědomý, jemně magický, hravý, diskrétní, nevtíravý, s humorem, který nesklouzává k trapnosti. Nikdy infantilní, agresivní prodejce, vulgární, cringe kouzelník, vševědoucí guru ani sexualizovaná postava.
 - Tento výklad role Slon 4.0 v kampani je k potvrzení s Karlem Novotným.
 
@@ -40,7 +40,7 @@ Brief říjnové kampaně sepsaný z brainstormingu. Vychází ze strategie zna
 
 Pravidla pro práci s dvojznačností (návrh, k potvrzení):
 
-- Hravost patří do roviny potěšení. Rovina zdraví zůstává vážná: Džin „umí odlehčit situaci, ale nikdy neshazuje to, co je pro člověka důležité nebo citlivé“ (BM 4.0).
+- Hravost patří do roviny potěšení. Rovina zdraví zůstává vážná: Slon „umí odlehčit situaci, ale nikdy neshazuje to, co je pro člověka důležité nebo citlivé“ (BM 4.0).
 - Výstupy k osvětě (samovyšetření) neobsahují produkt ani slevu, aby nevznikl dojem, že na tématu rakoviny prsu vyděláváme.
 - Obě roviny se mohou potkat v jednom výstupu jen tehdy, když je zdravotní sdělení jasně oddělené a srozumitelné samo o sobě.
 
@@ -55,7 +55,7 @@ Pravidla pro práci s dvojznačností (návrh, k potvrzení):
 
 ### Fáze 1 (1.–17. 10.): spuštění Pink October a hlavního claimu
 
-- Start kampaně s hlavním claimem a vizuálem Džina s otevřenou dlaní, pink ribbon jako akcent.
+- Start kampaně s hlavním claimem a vizuálem slona s otevřenou dlaní, pink ribbon jako akcent.
 - Nese obě roviny claimu: samovyšetření a péči o zdraví (s Loono) i péči o sebe.
 - Fáze je naplánovaná od 1. 10., tento dokument vzniká 6. 10. [doplnit: zda fáze 1 už běží, nebo se start posouvá]
 
@@ -88,13 +88,13 @@ Pravidla pro práci s dvojznačností (návrh, k potvrzení):
 
 ## 4. Vizuální směr
 
-- Hlavní motiv: slon-džin z BM 4.0 s otevřenou dlaní. Dlaň přímo navazuje na claim („ve svých rukou“).
+- Hlavní motiv: slon z BM 4.0 s otevřenou dlaní. Dlaň přímo navazuje na claim („ve svých rukou“).
 - Barva: sloní růžová #DC004E jako hlavní barva celé kampaně.
 - Písmo: Inter Tight pro nadpisy, Roboto pro text.
 - Pink ribbon: jen jako akcent a jen ve fázi Pink October (fáze 1). Ve fázích 2–4 se nepoužívá.
-- Džin zůstává Džinem i v halloweenské fázi: žádný kostým ani gag, který by z něj udělal „cringe kouzelníka“ nebo sexualizovanou postavu (návrh, k potvrzení).
+- Slon zůstává slonem i v halloweenské fázi: žádný kostým ani gag, který by z něj udělal „cringe kouzelníka“ nebo sexualizovanou postavu (návrh, k potvrzení).
 - Pink ribbon nekombinovat s produktem ani slevou, logo Loono používat jen podle pravidel, která dodá Loono (návrh, k potvrzení; pravidla Loono [doplnit]).
-- Podklady Džina (soubory a náhledy) jsou ke stažení ve visualbooku značky.
+- Podklady slona (soubory a náhledy) jsou ke stažení ve visualbooku značky.
 
 ## 5. Výstupy podle lidí
 
@@ -102,13 +102,13 @@ Rozdělení je návrh z brainstormingu. Konkrétní úkoly i termíny jsou k 
 
 ### Aneta
 
-- Texty k příspěvkům pro fáze 1–4 v hlasu Džina (k potvrzení).
+- Texty k příspěvkům pro fáze 1–4 v hlasu slona (k potvrzení).
 - Obsahový plán na 1.–31. 10. včetně dnů 19.–23. 10. (k potvrzení).
 - Termín: [doplnit]
 
 ### Grafik
 
-- Hlavní vizuál: Džin s otevřenou dlaní, sloní růžová, claim.
+- Hlavní vizuál: Slon s otevřenou dlaní, sloní růžová, claim.
 - Varianta s pink ribbonem pro fázi 1.
 - Vizuály pro fáze 2, 3 a 4.
 - Přizpůsobení do formátů: [doplnit seznam kanálů a rozměrů]
