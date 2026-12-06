@@ -13,7 +13,7 @@
 |---|---|---|
 | Vedení | `head-marketingu` | priority, rozpočet, rozdělení práce, sjednocení výstupu |
 | Plánování | `planovac-kampani` | harmonogram, závislosti, termíny, ruční kalendář |
-| Média | `mediaboard` | mediamix a plán médií napříč kanály (rozpočet, zásah, časování) `[ověřit zadání]` |
+| Monitoring médií | `mediaboard` | vyhodnocení zmínek z nástroje Mediaboard (dosah, tonalita, témata), krizové signály, nastavení klíčových slov |
 | Televize | `tv-specialista` | plán TV, spoty, regulace |
 | Rádio | `radio-specialista` | plán rádia, scénáře spotů |
 | Venkovní reklama | `ooh-specialista` | billboardy, MHD, místa, termíny, regulace |
