@@ -19,7 +19,17 @@ function getToken() {
 }
 
 const server = http.createServer((req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  // CORS jen pro lokální vývoj (localhost / 127.0.0.1); další originy lze povolit v BASECAMP_PROXY_ORIGINS (čárkou).
+  const origin = req.headers.origin;
+  const extra = (process.env.BASECAMP_PROXY_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (origin && (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || extra.includes(origin))) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  } else if (origin) {
+    res.writeHead(403);
+    res.end(JSON.stringify({ error: 'Origin not allowed' }));
+    return;
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
@@ -63,7 +73,8 @@ const server = http.createServer((req, res) => {
   }
 });
 
-server.listen(PORT, () => {
+// Jen na loopbacku, aby proxy (a tím Basecamp token) nebyla vidět z lokální sítě.
+server.listen(PORT, '127.0.0.1', () => {
   console.log(`Basecamp proxy běží na http://localhost:${PORT}`);
   console.log(`Účet: ${ACCOUNT_ID} | Spusť toto v pozadí při práci s kalendářem`);
 });
