@@ -78,14 +78,64 @@ export const costTotal = (c: Costs | undefined): number => (c ? c.brand + c.perf
 
 export const hasCosts = (c: Costs | undefined): boolean => !!c && (costTotal(c) > 0 || c.indirect > 0 || c.note.trim() !== '')
 
+/** Channels marked at once in the filter: a medium and its channels, in the order of the channel list. */
+export interface ChannelGroup {
+  name: string
+  channels: string[]
+}
+
 export interface Lists {
   domains: string[]
   stores: string[]
   channels: string[]
+  /** Every channel of `channels` in exactly one group. */
+  channelGroups: ChannelGroup[]
   akceTypes: string[]
 }
 
 export const SIGNIFICANT_DAY = 'Významný den'
+
+/** Where a channel goes when neither the sheet nor the defaults give it a group. */
+export const OTHER_CHANNELS = 'Ostatní'
+
+/** Groups of the channels the plan has used so far; the sheet's column „Skupina kanálu“ overrides them. Same media as the filter views in the sheet. */
+export const DEFAULT_CHANNEL_GROUPS: Record<string, string[]> = {
+  'Newsletter a SMS': ['Newsletter', 'SMS'],
+  Instagram: ['IG - post', 'IG - reels', 'IG - stories', 'IG - Influenceři', 'IG - placený post', 'IG - prodejna', 'IG - smyslný dotek', 'IG - kouzlo intimity'],
+  'Web a e-shop': ['HP Banner', 'Doprava zdarma', 'WEB - A/B testy a změny', 'Magazín - články'],
+  'Výkon a partneři': ['Affiliate', 'Referer', 'PPC display', 'Heureka Display', 'Firmy.cz Display', 'Google firmy'],
+  Offline: ['Prodejny', 'Eventy', 'Podcasty', 'Rádio', 'TV', 'Kino', 'Billboardy'],
+}
+
+const key = (s: string): string => s.replace(/\s+/g, ' ').trim().toLocaleLowerCase('cs')
+
+const DEFAULT_GROUP_OF = new Map(Object.entries(DEFAULT_CHANNEL_GROUPS).flatMap(([group, channels]) => channels.map((c) => [key(c), group] as const)))
+
+/**
+ * Puts each channel into its group: the one the sheet names (`named`, by channel), else its default group, else Ostatní.
+ * Groups come in the order their first channel has in the list, Ostatní last; channels keep the list's order.
+ */
+export function groupChannels(channels: string[], named: Map<string, string> = new Map()): ChannelGroup[] {
+  const sheet = new Map([...named].map(([c, g]) => [key(c), g.trim()]))
+  const groups = new Map<string, string[]>()
+  for (const c of channels) {
+    const name = sheet.get(key(c)) || DEFAULT_GROUP_OF.get(key(c)) || OTHER_CHANNELS
+    const known = [...groups.keys()].find((g) => key(g) === key(name)) ?? name
+    groups.set(known, [...(groups.get(known) ?? []), c])
+  }
+  const all = [...groups].map(([name, cs]) => ({ name, channels: cs }))
+  return [...all.filter((g) => g.name !== OTHER_CHANNELS), ...all.filter((g) => g.name === OTHER_CHANNELS)]
+}
+
+/** The group of each channel, as the sheet or the defaults set it. */
+export const groupOf = (groups: ChannelGroup[]): Map<string, string> => new Map(groups.flatMap((g) => g.channels.map((c) => [c, g.name] as const)))
+
+const DEFAULT_CHANNELS = [
+  'Newsletter', 'HP Banner', 'SMS', 'Doprava zdarma',
+  'IG - post', 'IG - reels', 'IG - stories', 'IG - Influenceři', 'IG - prodejna', 'IG - smyslný dotek', 'IG - kouzlo intimity',
+  'Magazín - články', 'Affiliate', 'Referer', 'PPC display', 'Heureka Display', 'Firmy.cz Display', 'Google firmy',
+  'WEB - A/B testy a změny', 'Prodejny', 'Eventy', 'Podcasty', 'Rádio', 'TV', 'Kino', 'Billboardy', 'IG - placený post',
+]
 
 export const DEFAULT_LISTS: Lists = {
   domains: [
@@ -93,12 +143,8 @@ export const DEFAULT_LISTS: Lists = {
     'Kondomshop CZ', 'Kondomshop SK',
     'Flagranti CZ', 'Flagranti SK',
   ],
-  channels: [
-    'Newsletter', 'HP Banner', 'SMS', 'Doprava zdarma',
-    'IG - post', 'IG - reels', 'IG - stories', 'IG - Influenceři', 'IG - prodejna', 'IG - smyslný dotek', 'IG - kouzlo intimity',
-    'Magazín - články', 'Affiliate', 'Referer', 'PPC display', 'Heureka Display', 'Firmy.cz Display', 'Google firmy',
-    'WEB - A/B testy a změny', 'Prodejny', 'Eventy', 'Podcasty', 'Rádio', 'TV', 'Kino', 'Billboardy',
-  ],
+  channels: DEFAULT_CHANNELS,
+  channelGroups: groupChannels(DEFAULT_CHANNELS),
   akceTypes: ['Hlavní kampaň', 'Sekundární kampaň', 'Vendor', 'Kupon do objednávek', SIGNIFICANT_DAY],
   // Prodejny Růžového slona podle ruzovyslon.cz/prodejny (10/2026)
   stores: [

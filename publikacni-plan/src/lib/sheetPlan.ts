@@ -1,7 +1,7 @@
 import { parseDate } from './dates'
 import { colLetter, norm, parseNumber, sheetRef, splitList } from './parse'
 import { type ISODate, diffDays, fromISO } from './dates'
-import { type Akce, type Costs, DEFAULT_LISTS, domainsByBrand, emptyLinks, type Links, type Lists, type Publikace, uniq } from './model'
+import { type Akce, type Costs, DEFAULT_LISTS, domainsByBrand, emptyLinks, groupChannels, groupOf, type Links, type Lists, type Publikace, uniq } from './model'
 
 /**
  * The plan lives in a Google spreadsheet: one row per publication, one row per plan item, and a small tab with the
@@ -128,17 +128,26 @@ export function shortHash(text: string): string {
   return ((h1 >>> 0).toString(36) + (h2 >>> 0).toString(36)).toUpperCase().slice(0, 10)
 }
 
-/** Lists of the drop-downs: one column per list, found by header. A missing or empty column falls back to the defaults. */
+/**
+ * Lists of the drop-downs: one column per list, found by header. A missing or empty column falls back to the defaults.
+ * „Skupina kanálu“ goes with „Kanály“ row by row: the group of the channel on the same row.
+ */
 export function parseLists(grid: string[][]): Lists {
   const headers = grid[0] ?? []
+  const cell = (r: string[], c: number) => (c < 0 ? '' : String(r[c] ?? '').trim())
   const column = (names: string[], fallback: string[]) => {
     const c = findColumn(headers, names)
-    const values = c < 0 ? [] : uniq(grid.slice(1).map((r) => String(r[c] ?? '').trim()).filter(Boolean))
+    const values = c < 0 ? [] : uniq(grid.slice(1).map((r) => cell(r, c)).filter(Boolean))
     return values.length ? values : fallback
   }
+  const channels = column(['Kanály'], DEFAULT_LISTS.channels)
+  const channelCol = findColumn(headers, ['Kanály'])
+  const groupCol = findColumn(headers, ['Skupina kanálu', 'Skupiny kanálů', 'Skupina'])
+  const named = new Map(grid.slice(1).flatMap((r) => (cell(r, channelCol) && cell(r, groupCol) ? [[cell(r, channelCol), cell(r, groupCol)] as const] : [])))
   return {
     akceTypes: column(['Typy akcí', 'Typy akce'], DEFAULT_LISTS.akceTypes),
-    channels: column(['Kanály'], DEFAULT_LISTS.channels),
+    channels,
+    channelGroups: groupChannels(channels, named),
     stores: column(['Prodejny'], DEFAULT_LISTS.stores),
     domains: column(['Značky a země', 'Domény'], DEFAULT_LISTS.domains),
   }
@@ -314,9 +323,12 @@ export function parsePlan(grids: { publikace: string[][]; akce: string[][]; sezn
   const akce = parseAkce(akceTable, base, problems, fills)
   const publikace = parsePublikace(pubTable, base, akce, problems, fills)
   const items = [...akce, ...publikace]
+  const channels = withUsed(base.channels, publikace.flatMap((p) => p.channels))
   const lists: Lists = {
     akceTypes: withUsed(base.akceTypes, akce.map((a) => a.type)),
-    channels: withUsed(base.channels, publikace.flatMap((p) => p.channels)),
+    channels,
+    // A channel typed into the plan but missing from the list gets its default group, or Ostatní.
+    channelGroups: groupChannels(channels, groupOf(base.channelGroups)),
     stores: withUsed(base.stores, items.flatMap((i) => i.stores)),
     domains: withUsed(base.domains, items.flatMap((i) => i.domains)),
   }

@@ -1,5 +1,5 @@
 import { addDays, todayISO, type ISODate } from '../lib/dates'
-import { DEFAULT_LISTS } from '../lib/model'
+import { DEFAULT_LISTS, groupOf } from '../lib/model'
 import { sheetDateText } from '../lib/sheetPlan'
 
 /** Columns of the plan's spreadsheet, in the order the sheet has them. The app finds columns by header, not by position. */
@@ -16,6 +16,7 @@ export const AKCE_HEADERS = ['Od', 'Do', 'Název', 'Typ', 'Růžový Slon', 'Kon
 export function planExampleSeed(today: ISODate = todayISO()): Record<string, string[][]> {
   const d = (offset: number) => sheetDateText(addDays(today, offset))
   const link = (what: string) => `https://example.com/ukazka/${what}`
+  const group = groupOf(DEFAULT_LISTS.channelGroups)
 
   const akce = (from: number, to: number, name: string, type: string, rs: string, ks: string, fl: string, benefit: string, info: string,
     brand: string, perf: string, indirect: string, note: string, id: string) =>
@@ -53,9 +54,9 @@ export function planExampleSeed(today: ISODate = todayISO()): Record<string, str
       pub(Infinity, Infinity, 'Silvestrovský newsletter', 'Newsletter', '', 'CZ, SK', '', '', '', 'Datum ještě není jasné.', false, 'P-UK13'),
     ],
     Seznamy: [
-      ['Typy akcí', 'Kanály', 'Prodejny', 'Značky a země'],
+      ['Typy akcí', 'Kanály', 'Skupina kanálu', 'Prodejny', 'Značky a země'],
       ...Array.from({ length: Math.max(DEFAULT_LISTS.akceTypes.length, DEFAULT_LISTS.channels.length, DEFAULT_LISTS.stores.length, DEFAULT_LISTS.domains.length) }, (_, i) =>
-        [DEFAULT_LISTS.akceTypes[i] ?? '', DEFAULT_LISTS.channels[i] ?? '', DEFAULT_LISTS.stores[i] ?? '', DEFAULT_LISTS.domains[i] ?? '']),
+        [DEFAULT_LISTS.akceTypes[i] ?? '', DEFAULT_LISTS.channels[i] ?? '', group.get(DEFAULT_LISTS.channels[i]) ?? '', DEFAULT_LISTS.stores[i] ?? '', DEFAULT_LISTS.domains[i] ?? '']),
     ],
   }
 }

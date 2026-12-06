@@ -43,3 +43,15 @@ export function matchAkce(a: Akce, f: Filters): boolean {
   const universal = a.type === SIGNIFICANT_DAY || a.domains.length === 0
   return (universal || (domainsMatch(a.domains, f) && storesMatch(a.stores, f))) && textMatch(f, a.name, a.info, a.benefit)
 }
+
+/** How much of a group of channels the filter has: all of it, some of it, or none. */
+export function groupState(channels: string[], picked: string[]): 'all' | 'some' | 'none' {
+  const n = channels.filter((c) => picked.includes(c)).length
+  return n === 0 ? 'none' : n === channels.length ? 'all' : 'some'
+}
+
+/** A click on a group: a group marked whole is unmarked, otherwise all its channels are marked (the rest of the choice stays). */
+export function toggleGroup(picked: string[], channels: string[]): string[] {
+  if (groupState(channels, picked) === 'all') return picked.filter((c) => !channels.includes(c))
+  return [...picked, ...channels.filter((c) => !picked.includes(c))]
+}

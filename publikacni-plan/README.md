@@ -16,7 +16,9 @@ a hned, když se k ní člověk vrátí. Tlačítko s šipkami vedle „z tabulk
     (Náklady Brand, Náklady Performance, Z toho vedlejší, vše v Kč bez DPH, a Za co), odkazy,
     Prodejny a ID. Typ „Významný den“ se v kalendáři ukáže v záhlaví dne.
   - *Seznamy*: co se nabízí ve výběrech (typy akcí, kanály, prodejny, značky a země). Nová položka
-    se připíše na konec sloupce.
+    se připíše na konec sloupce. Vedle kanálu je *Skupina kanálu* (výběr z nabídky), podle ní se
+    kanály seskupí ve filtru. Kanál bez skupiny appka zařadí podle výchozího rozdělení v
+    `src/lib/model.ts` (`DEFAULT_CHANNEL_GROUPS`), jinak do Ostatní.
 - Sloupce appka hledá podle názvu v prvním řádku, ne podle pořadí: jdou přesouvat, skrývat i přidávat
   vlastní. Povinné jsou jen Od a Název. Do může chybět (publikace je na jeden den). Datum jde psát
   jako `1. 12. 2026` i `1.12.2026`.
@@ -45,6 +47,11 @@ a hned, když se k ní člověk vrátí. Tlačítko s šipkami vedle „z tabulk
   a vyhodnocení kampaní; Marketingový plán a jeho vrstvy v kalendáři (Marketingový plán, Konkurence).
   Staré odkazy (`?v=seznam`, `?v=nastaveni`, `?v=dashboard`, `?v=marketing`…) otevřou kalendář.
   Co kde bylo a jak to vrátit: `docs/dalsi-appka.md`.
+
+- **Filtr Kanály** je po skupinách (Newsletter a SMS, Web a e-shop, Instagram, Výkon a partneři,
+  Offline, Ostatní). Zaškrtávátko u skupiny označí nebo zruší celou skupinu najednou, šipka ukáže
+  jednotlivé kanály, částečně vybraná skupina má pomlčku a počet („7 z 8“). **Označit vše** vybere
+  všechny kanály (pak jde pár odškrtnout), **Zrušit** výběr smaže. Nic nevybraného = vidět je všechno.
 
 Filtry (značka, země, prodejna, kanál, hledání) i otevřený záznam jsou v adrese stránky, takže jde
 poslat odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publikaci.
