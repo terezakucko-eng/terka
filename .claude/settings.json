@@ -8,6 +8,15 @@
             "command": "bash $CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/ochrana.py\" stav",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -31,11 +40,21 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "^(Write|Edit|NotebookEdit|Bash|WebSearch|WebFetch)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/ochrana.py\" kontrola",
+            "timeout": 20
+          }
+        ]
       }
     ],
     "PostToolUse": [
       {
-        "matcher": "^mcp__(Gmail|Google_Drive|Google_Docs|Google_Sheets|Google_Calendar|Google_Slides)__",
+        "matcher": "^(mcp__(Gmail|Google_Drive|Google_Docs|Google_Sheets|Google_Calendar|Google_Slides)__|Read$)",
         "hooks": [
           {
             "type": "command",
@@ -83,7 +102,16 @@
       "mcp__Gmail__trash_message",
       "mcp__Gmail__trash_thread",
       "mcp__Google_Drive__share_file",
-      "mcp__Google_Drive__trash_file"
+      "mcp__Google_Drive__trash_file",
+      "mcp__Gmail__download_gmail_attachment",
+      "mcp__Google_Drive__download_file_content"
     ]
+  },
+  "env": {
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    "DISABLE_TELEMETRY": "1",
+    "DISABLE_ERROR_REPORTING": "1",
+    "DISABLE_FEEDBACK_COMMAND": "1",
+    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1"
   }
 }

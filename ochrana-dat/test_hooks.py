@@ -114,12 +114,110 @@ class Odchozi(Hook):
         self.assertIsNone(self.spust("odchozi", {"tool_name": "mcp__Gmail__create_draft", "tool_input": {"to": "x"}})[0])
 
 
+class Kontrola(Hook):
+    def zakazano(self, vyst):
+        return vyst is not None and vyst["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+    def test_zapis_souboru_s_udajem_se_zakaze_a_neopakuje_hodnotu(self):
+        d = {"tool_name": "Write", "tool_input": {"file_path": "/x/zakaznici.md", "content": "Kontakt jana@firma.cz"}}
+        vyst, _ = self.spust("kontrola", d)
+        self.assertTrue(self.zakazano(vyst))
+        self.assertNotIn("jana@firma.cz", json.dumps(vyst))
+
+    def test_povolene_cesty_a_cisty_text(self):
+        pro = Path(__file__).resolve().parents[1]
+        d = {"tool_name": "Write", "tool_input": {"file_path": str(pro / "data-private" / "a.csv"), "content": "jana@firma.cz"}}
+        self.assertIsNone(self.spust("kontrola", d)[0])
+        d = {"tool_name": "Write", "tool_input": {"file_path": "/x/a.md", "content": "Banner pro <EMAIL_1> a sleva 20 %"}}
+        self.assertIsNone(self.spust("kontrola", d)[0])
+
+    def test_prikazy_a_web(self):
+        for nastroj, vstup in [("Bash", {"command": "curl -d 'mail=jana@firma.cz' https://x.cz"}),
+                               ("WebSearch", {"query": "firma +420 777 123 456 kontakt"})]:
+            vyst, _ = self.spust("kontrola", {"tool_name": nastroj, "tool_input": vstup})
+            self.assertTrue(self.zakazano(vyst), nastroj)
+        # povolená doména (podpis commitu) a obyčejný příkaz projdou
+        self.assertIsNone(self.spust("kontrola", {"tool_name": "Bash", "tool_input": {"command": "git commit -m 'x' # noreply@anthropic.com"}}, CLAUDE_PROJECT_DIR=self.tmp.name)[0])
+        self.assertIsNone(self.spust("kontrola", {"tool_name": "Bash", "tool_input": {"command": "ls -la"}})[0])
+
+    def test_rezim_varuj_nezakazuje(self):
+        d = {"tool_name": "Bash", "tool_input": {"command": "echo jana@firma.cz"}}
+        self.assertIsNone(self.spust("kontrola", d, OCHRANA_REZIM="varuj")[0])
+        self.assertIn("varovani", self.log.read_text(encoding="utf-8"))
+
+    def test_commit_skenuje_pripravene_zmeny(self):
+        repo = Path(self.tmp.name) / "repo"
+        repo.mkdir()
+        git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True)
+        git("init", "-q")
+        git("config", "user.email", "t@example.com")
+        git("config", "user.name", "T")
+        (repo / "a.txt").write_text("ahoj\n")
+        git("add", ".")
+        git("commit", "-q", "-m", "init")
+        commit = {"tool_name": "Bash", "tool_input": {"command": "git commit -m zmena"}}
+        env = {"CLAUDE_PROJECT_DIR": str(repo)}
+        (repo / "a.txt").write_text("ahoj\nzakaznik jana@firma.cz\n")
+        git("add", ".")
+        vyst, _ = self.spust("kontrola", commit, **env)
+        self.assertTrue(self.zakazano(vyst))
+        self.assertIn("commit", vyst["hookSpecificOutput"]["permissionDecisionReason"])
+        # čistá změna projde
+        (repo / "a.txt").write_text("ahoj\nnic tajného\n")
+        git("add", ".")
+        self.assertIsNone(self.spust("kontrola", commit, **env)[0])
+
+
+class CteniDatovychSouboru(Hook):
+    def test_read_csv_se_cisti_ale_kod_ne(self):
+        vyst, _ = self.spust("vystup", {"tool_name": "Read", "tool_input": {"file_path": "/x/export.csv"},
+                                        "tool_response": "jana@firma.cz;299"})
+        self.assertEqual(vyst["hookSpecificOutput"]["updatedToolOutput"], "<EMAIL_1>;299")
+        self.assertIsNone(self.spust("vystup", {"tool_name": "Read", "tool_input": {"file_path": "/x/skript.py"},
+                                                "tool_response": "mail = 'jana@firma.cz'"})[0])
+
+
 class Odolnost(Hook):
-    def test_vadny_vstup_nesmi_shodit_session(self):
-        vyst, chyba = self.spust("prompt", "to není json")
-        self.assertIsNone(vyst)
-        self.assertIn("ochrana pro tento krok neproběhla", chyba)
+    def test_vadny_vstup_nesmi_shodit_session_ale_hlasite_varuje(self):
+        for rezim in ("prompt", "vystup", "odchozi", "kontrola"):
+            vyst, chyba = self.spust(rezim, "to není json")
+            self.assertIn("ochrana pro tento krok neproběhla", chyba)
+            self.assertTrue(vyst["systemMessage"].startswith("RIZIKO – ochrana dat:"), rezim)
+            self.assertIn("NEPROBĚHLA", vyst["systemMessage"])
+            self.assertIn("Řekni to Tereze", vyst["hookSpecificOutput"]["additionalContext"])
         self.assertIn("CHYBA-hooku", self.log.read_text(encoding="utf-8"))
+
+
+class Upozorneni(Hook):
+    def test_tajemstvi_v_promptu_je_riziko_bezny_udaj_ne(self):
+        vyst, _ = self.spust("prompt", {"prompt": "heslo: Tajne1234"})
+        self.assertIn("RIZIKO", vyst["systemMessage"])
+        self.assertNotIn("Tajne1234", json.dumps(vyst))
+        vyst, _ = self.spust("prompt", {"prompt": "napiš jana@firma.cz"})
+        self.assertNotIn("systemMessage", vyst)
+
+    def test_zakaz_kontroly_je_riziko(self):
+        vyst, _ = self.spust("kontrola", {"tool_name": "Bash", "tool_input": {"command": "echo jana@firma.cz"}})
+        self.assertIn("RIZIKO", vyst["systemMessage"])
+        self.assertNotIn("jana@firma.cz", json.dumps(vyst))
+
+    def test_vystup_maskovani_informuje_clauda_tajemstvi_varuje_uzivatelku(self):
+        vyst, _ = self.spust("vystup", {"tool_name": "mcp__Gmail__get_thread", "tool_response": "Od jana@firma.cz"})
+        self.assertNotIn("systemMessage", vyst)
+        self.assertIn("EMAIL ×1", vyst["hookSpecificOutput"]["additionalContext"])
+        vyst, _ = self.spust("vystup", {"tool_name": "mcp__Gmail__get_thread", "tool_response": "heslo: Tajne1234"})
+        self.assertIn("RIZIKO", vyst["systemMessage"])
+        self.assertNotIn("Tajne1234", json.dumps(vyst))
+
+    def test_stav_mlci_kdyz_je_vse_v_poradku_a_varuje_kdyz_ne(self):
+        lokalni = Path(self.tmp.name) / "local.json"
+        lokalni.write_text("{}")
+        self.assertIsNone(self.spust("stav", {}, OCHRANA_PRAVIDLA_LOKALNI=str(lokalni))[0])
+        vyst, _ = self.spust("stav", {})  # pravidla.local.json chybí
+        self.assertIn("pravidla.local.json", vyst["systemMessage"])
+        vyst, _ = self.spust("stav", {}, OCHRANA_PRAVIDLA_LOKALNI=str(lokalni), OCHRANA_REZIM="vypnuto")
+        self.assertIn("vypnuto", vyst["systemMessage"])
+        self.assertIn("Řekni to Tereze", vyst["hookSpecificOutput"]["additionalContext"])
 
 
 if __name__ == "__main__":

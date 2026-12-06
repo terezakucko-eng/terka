@@ -28,6 +28,9 @@ jobs:
       - name: Testy hooků
         working-directory: ochrana-dat
         run: python3 test_hooks.py
+      - name: Testy exportů
+        working-directory: ochrana-dat
+        run: python3 test_exporty.py
       - name: Zapojení hooků a zákazů v settings.json
         run: |
           python3 -c "import json; c=json.load(open('.claude/settings.json')); assert {'UserPromptSubmit','PreToolUse','PostToolUse'} <= set(c['hooks']); assert c['permissions']['deny']"

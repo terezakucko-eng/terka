@@ -11,6 +11,10 @@ Podrobnosti, matice agentů a postup při úniku: `ochrana-dat/README.md`.
 - Jména, e-maily ani čísla zákazníků nezapisuj do souborů v repozitáři, do commitů, PR ani do Basecampu. Exporty se zákazníky patří do `data-private/` (mimo git).
 - Odeslání, přeposlání, sdílení a mazání (Gmail, Disk) vždy potvrzuje Tereza.
 - Když hook blokuje zbytečně nebo něco nechytá, neobcházej to. Řekni to Tereze, doplní se pravidlo a test.
+- **Riziko oznamuj vždy a hned, na začátku odpovědi, česky a stručně.** Riziko je: zpráva „RIZIKO – ochrana dat“, zablokovaná akce, tajný údaj (heslo, klíč, karta, rodné číslo), selhání hooku (ochrana tehdy neproběhla), oslabená ochrana při startu (režim není „blokuj“, chybí `pravidla.local.json`). Napiš, co se stalo, co se nestalo a co má Tereza udělat. Nikdy to nezamlčuj ani nezlehčuj a po chybě hooku nepokračuj s citlivými daty. Běžné maskování osobního údaje stačí zmínit jednou větou.
+- Exporty z e-shopu nejdřív očisti: `python3 ochrana-dat/exporty.py data-private/<soubor>.csv`, pracuj jen s výsledkem v `data-cisty/`.
+- Když chceš zjistit, jestli se něco dělo: `python3 ochrana-dat/prehled.py`.
+- Soukromí (nastaveno v `.claude/settings.json`): telemetrie, hlášení chyb, `/feedback`, `/share` a průzkumy jsou vypnuté. Transkripty nikam neposílej a neuváděj je v PR ani v Basecampu.
 
 ## Maskot slon (visualbook, aktualizováno 30. 11. 2026)
 

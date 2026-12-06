@@ -184,6 +184,13 @@ DETEKTORY: list[Detektor] = [
             rf"(?: [{VELKE}][{PISMENO}]+)?"
         ),
     ),
+    Detektor(  # hlavičky e-mailů: jméno a příjmení před adresou v lomených závorkách
+        "OSOBA",
+        "maskuj",
+        _r(
+            rf"(?P<h>[{VELKE}][{PISMENO}.'’-]+(?: [{VELKE}][{PISMENO}.'’-]+){{1,3}})\"?\s*<(?=[^<>\s@]+@)"
+        ),
+    ),
     Detektor(
         "OSOBA",
         "maskuj",
@@ -207,6 +214,8 @@ def nacti_pravidla() -> dict:
         "jmena": [],
         "cisla_objednavek": [],
         "preskocit_klice": [],
+        "povolene_cesty_zapisu": [],
+        "sloupce": {"zahodit": [], "tokenizovat": {}},
         "tridy": {},
     }
     for soubor in (PRAVIDLA, PRAVIDLA_LOKALNI):

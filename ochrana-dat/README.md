@@ -89,21 +89,71 @@ Princip nejmenších práv: každý agent dostane jen konektory a třídy dat, k
 
 Pro každého agenta platí vlastní seznam nástrojů v jeho definici a `deny` v `settings.json` se nepřebíjí.
 
-## 5. Mimo Claude Code
+## 5. Co kód zaručit nemůže (a co s tím)
 
+**Nic z toho, co se pošle modelu, nemůže zůstat „jen u nás“.** Prompt, výstupy nástrojů i obsah přečtených souborů jsou kontext modelu a jdou k Anthropicu šifrovaně (zdroj: https://code.claude.com/docs/en/data-usage). Tahle vrstva proto dělá jedinou věc, kterou dělat jde: **do modelu pustí méně**. To, co se k modelu nedostane (tokeny místo adres, zahozené marže), nemůže ani uniknout, ani se použít k tréninku.
+
+### Trénink modelů
+Nerozhoduje ho kód, ale typ účtu a nastavení soukromí (podle dokumentace k 6. 12. 2026):
+
+| Účet | Trénink | Uchování |
+|---|---|---|
+| Free, Pro, Max | podle tvého nastavení; vypni v https://claude.ai/settings/data-privacy-controls | 30 dní při vypnutém tréninku, 5 let při zapnutém |
+| Team, Enterprise, API | netrénuje se na kódu ani promptech z Claude Code, pokud organizace sama nevstoupí do programu pro vývojářské partnery | standardně 30 dní |
+| Zero data retention | jen Enterprise na žádost (account team) | ale nefungují cloud session, `/feedback`, `/share` ani artifacts |
+
+Neověřeno v dokumentaci: že přepínač soukromí platí i pro Claude Code on the web. Zkontroluj to a ověř u Anthropicu.
+
+### Co je vypnuté v `.claude/settings.json` (klíč `env`)
+`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING`, `DISABLE_FEEDBACK_COMMAND` (vypíná i `/bug` a `/share`) a `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY`. `/feedback`, `/bug` a `/share` jinak odesílají kopii celé konverzace včetně kódu a sdílené přepisy se uchovávají až 6 měsíců.
+Záměrně NEnastaveno: `skipWebFetchPreflight` (ušetří jen odeslání názvu domény, ale vypne bezpečnostní kontrolu domény).
+
+### Cloud session (tahle)
+Repozitář běží v kontejneru spravovaném Anthropicem; odchozí provoz jde přes bezpečnostní proxy. Co kontejner smí oslovit, určuje **Network access** v nastavení prostředí (https://code.claude.com/docs/en/cloud-environments#network-access). Doporučení: úroveň Limited a v Allowed domains jen to, co práce skutečně potřebuje. Smazání session smaže i její data.
+
+### Mimo Claude Code
 Hooky a `settings.json` platí jen pro Claude Code v tomto repozitáři. Neplatí pro chat na claude.ai, desktopovou aplikaci ani Cowork. Tam zbývá jen:
 
-- firemní plán (Team/Enterprise) nebo API místo osobního účtu a ověřit v aktuálních podmínkách, jak se s daty nakládá,
+- firemní plán (Team/Enterprise) nebo API místo osobního účtu,
 - v administraci omezit, které konektory (Gmail, Disk) smí kdo zapnout,
 - konektory na vyhrazený účet nebo sdílenou složku „pro Claude“, ne na osobní schránku,
+- organizační vynucení telemetrie a soukromí přes managed settings (https://code.claude.com/docs/en/managed-settings); projektové nastavení si může kdokoli s přístupem k repozitáři změnit,
 - zpracovatelská smlouva a posouzení podle GDPR u osobních údajů zákazníků (právník nebo pověřenec).
+
+## 5a. Upozornění na riziko
+
+Riziko se hlásí **viditelně a hned** (zpráva „RIZIKO – ochrana dat“ ve výpisu session a pokyn pro Clauda, aby to ve své odpovědi řekl na začátku). Za riziko se považuje:
+
+| Situace | Co se stane |
+|---|---|
+| tajný údaj (heslo, klíč, karta, rodné číslo) v promptu nebo ve výstupu nástroje | utajeno, varování |
+| zablokovaný zápis, příkaz, commit nebo webový dotaz s osobním údajem | zakázáno, varování |
+| selhání hooku (ochrana tehdy neproběhla) | varování, session běží dál (záměrně), událost v logu |
+| ochrana oslabená při startu session (režim není `blokuj`, chybí `pravidla.local.json`) | varování při startu |
+
+Běžné maskování osobního údaje (e-mail ze zákaznického vlákna) není riziko, jen se zmíní jednou větou a zapíše do logu. Přehled za poslední dny: `python3 ochrana-dat/prehled.py` (vrací kód 1, když se objevilo riziko).
+
+## 5b. Exporty z e-shopu
+
+Surový export ulož do `data-private/` (Claude ho nesmí číst, je mimo git) a očisti ho:
+
+```
+python3 ochrana-dat/exporty.py data-private/objednavky.csv   # výsledek: data-cisty/objednavky.csv
+```
+
+Sloupce se řídí podle názvu (`pravidla.json`, klíč `sloupce`): marže a nákupní ceny se zahodí, jména, e-maily, telefony, ulice a ID zákazníka se nahradí tokeny (stejný zákazník = stejný token), město a ceny zůstanou pro analýzu a v textových buňkách se hledají osobní údaje. Excel nejdřív ulož jako CSV. Výpis na konci ukáže, které sloupce prošly jen kontrolou textu; pokud je mezi nimi citlivý, přidej ho do pravidel a spusť znovu.
+
+Čtení datových souborů (`.csv`, `.tsv`, `.eml`, `.vcf`, `.ics`, `.txt`, `.log`) se čistí i při přímém otevření, a zápis souborů, příkazy, webové dotazy a commity se kontrolují na osobní údaje.
 
 ## 6. Ověření
 
 ```
 python3 ochrana-dat/test_scrubber.py   # jádro: detekce, validace, mapa, obnova
-python3 ochrana-dat/test_hooks.py      # hooky jako podproces, log bez hodnot, odolnost proti chybě
+python3 ochrana-dat/test_hooks.py      # hooky jako podproces, upozornění, log bez hodnot, odolnost proti chybě
+python3 ochrana-dat/test_exporty.py    # čištění exportů po sloupcích
 ```
+
+Živý důkaz, že hlídání běží: při psaní tohoto nástroje hook zablokoval příkaz se vzorovým e-mailem a zobrazil důvod. Jestli se přepisuje i výstup konektorů, ověř podle kroků níže.
 
 Testy ověřují logiku a formát výstupu hooků podle dokumentace. Neověřují, jak přesně klient zpracuje přepsaný výstup konektoru (dokumentace nepopisuje tvar odpovědi MCP nástrojů). Před důvěrou si to jednou zkus naživo:
 
@@ -128,6 +178,8 @@ Když krok 2 nefunguje (v kontextu jsou skutečné adresy), hook nemá na výstu
 | `scrubber.py` | detekce, tokenizace, mapa, obnova (jen standardní knihovna) |
 | `pravidla.json` | obecná pravidla, id klíče, které se nemění |
 | `pravidla.local.example.json` | vzor pro lokální seznam jmen (skutečný soubor je mimo git) |
-| `test_scrubber.py`, `test_hooks.py` | testy |
+| `exporty.py` | očištění CSV exportů po sloupcích (výstup do `data-cisty/`) |
+| `prehled.py` | přehled událostí a rizik z logu |
+| `test_scrubber.py`, `test_hooks.py`, `test_exporty.py` | testy |
 | `../.claude/hooks/ochrana.py` | tři hooky (prompt, výstup, odchozí) |
 | `../.claude/settings.json` | zapojení hooků, `deny`, `ask` |
