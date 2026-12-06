@@ -22,6 +22,11 @@ a hned, když se k ní člověk vrátí. Tlačítko s šipkami vedle „z tabulk
   jako `1. 12. 2026` i `1.12.2026`.
 - **ID** vyplňuje appka: řádku bez ID ho dopíše (jen když má přihlášený člověk právo tabulku
   upravovat), aby odkaz na položku platil i po seřazení tabulky. Kopie řádku včetně ID dostane nové.
+- **Odkazy** (Basecamp, Soupis produktů, Rodný list, Grafika, Nastavení SMS) ukazuje tabulka krátce:
+  v buňce je název sloupce a adresa je pod ním jako odkaz. Stačí vložit celou adresu, appka ji při
+  dalším načtení sama zkrátí (jen když má přihlášený člověk právo tabulku upravovat; buňku těsně
+  před zápisem znovu zkontroluje). Appka čte adresu pod textem (`hyperlinks` v
+  `src/google/sheetsRest.ts`, `withLinks` a `longLinks` v `src/lib/sheetPlan.ts`).
 - **Řádky k opravě**: co appka nepřečte (chybí název nebo datum Od, datum není datum, Do je dřív
   než Od, akce v listu Akce není), ukáže nad kalendářem s číslem řádku a odkazem rovnou na něj.
 - **Kalendář**: měsíc s publikacemi a akcemi, vpravo „Co jde ven“ na 14 dní. Přepínačem **Měsíc /

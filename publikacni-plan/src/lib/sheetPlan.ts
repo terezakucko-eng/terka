@@ -1,7 +1,7 @@
 import { parseDate } from './dates'
 import { colLetter, norm, parseNumber, sheetRef, splitList } from './parse'
 import { type ISODate, diffDays, fromISO } from './dates'
-import { type Akce, type Costs, DEFAULT_LISTS, domainsByBrand, emptyLinks, type Links, type Lists, type Publikace, uniq } from './model'
+import { type Akce, type Costs, DEFAULT_LISTS, domainsByBrand, emptyLinks, isWebLink, type Links, type Lists, type Publikace, uniq } from './model'
 
 /**
  * The plan lives in a Google spreadsheet: one row per publication, one row per plan item, and a small tab with the
@@ -359,6 +359,80 @@ export function idCheckRanges(tab: Tab, headers: string[]): [string, string] | n
   const col = (c: number) => `${sheetRef(tab)}!${colLetter(c)}1:${colLetter(c)}`
   return [col(idCol), col(nameCol)]
 }
+
+/** The tabs whose link columns are read with the addresses behind their texts (same ranges as their values). */
+export const LINK_RANGES = PLAN_RANGES.slice(0, 2)
+
+/** Columns of a tab that hold links, by header. */
+function linkColumns(headers: string[]): { col: number; header: string }[] {
+  return Object.values(LINK_COLS).flatMap((names) => {
+    const col = findColumn(headers, names)
+    return col < 0 ? [] : [{ col, header: String(headers[col]).trim() }]
+  })
+}
+
+/**
+ * A link cell may show a short text (its column's name) with the address behind it. The parser needs the address,
+ * so in link columns the text is swapped for the address behind it. Other columns keep their text.
+ */
+export function withLinks(grid: string[][], links?: (string | null)[][] | null): string[][] {
+  if (!links || !grid.length) return grid
+  const cols = linkColumns(grid[0])
+  if (!cols.length) return grid
+  return grid.map((row, r) => {
+    if (r === 0) return row
+    let out = row
+    for (const { col } of cols) {
+      const url = links[r]?.[col]?.trim()
+      if (!url || !isWebLink(url) || url === String(row[col] ?? '').trim()) continue
+      if (out === row) out = [...row]
+      while (out.length <= col) out.push('')
+      out[col] = url
+    }
+    return out
+  })
+}
+
+/** A link cell that shows a whole address; the app puts the column's name there instead, with the address behind it. */
+export interface LongLink {
+  tab: Tab
+  row: number
+  col: number
+  url: string
+  label: string
+}
+
+/** Link cells of a tab (as read, before `withLinks`) that hold nothing but a web address. */
+export function longLinks(tab: Tab, grid: string[][]): LongLink[] {
+  const cols = linkColumns(grid[0] ?? [])
+  return grid.slice(1).flatMap((row, i) => cols.flatMap(({ col, header }) => {
+    const text = String(row[col] ?? '').trim()
+    return isWebLink(text) ? [{ tab, row: i + 2, col, url: text, label: header }] : []
+  }))
+}
+
+/** Range of one column of a tab, from its header down. */
+export const columnRange = (tab: Tab, col: number): string => `${sheetRef(tab)}!${colLetter(col)}1:${colLetter(col)}`
+
+/**
+ * The cells that may still be shortened: the column has the same header and the cell the same address as when they
+ * were read. `columns` holds the columns read again right before writing, in the order of `cols`.
+ */
+export function stillLong(links: LongLink[], cols: number[], columns: string[][][]): LongLink[] {
+  return links.filter((l) => {
+    const column = columns[cols.indexOf(l.col)] ?? []
+    return norm(column[0]?.[0]) === norm(l.label) && String(column[l.row - 1]?.[0] ?? '').trim() === l.url
+  })
+}
+
+/** The spreadsheets.batchUpdate request that shows the column's name in the cell, with the address as its link. */
+export const shortLinkRequest = (sheetId: number, l: LongLink): object => ({
+  updateCells: {
+    range: { sheetId, startRowIndex: l.row - 1, endRowIndex: l.row, startColumnIndex: l.col, endColumnIndex: l.col + 1 },
+    rows: [{ values: [{ userEnteredValue: { stringValue: l.label }, textFormatRuns: [{ startIndex: 0, format: { link: { uri: l.url } } }] }] }],
+    fields: 'userEnteredValue,textFormatRuns',
+  },
+})
 
 /** For a date to show in a sheet cell, as Czech Google Sheets displays it. */
 export const sheetDateText = (d: ISODate): string => {

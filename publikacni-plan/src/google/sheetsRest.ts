@@ -62,6 +62,19 @@ export interface RestSheets {
   update(range: string, values: Cell[][]): Promise<void>
   /** Tab titles and their numbers (the gid in a link that opens a tab). */
   sheetIds(): Promise<Record<string, number>>
+  /**
+   * The address of the link in each cell (a link under a short text), row by row; null where a cell has none.
+   * Each range starts in A1 and is on a tab of its own.
+   */
+  hyperlinks(ranges: string[]): Promise<(string | null)[][][]>
+  /** Changes the spreadsheet with spreadsheets.batchUpdate requests, for what plain values cannot say (a link under a text). */
+  batchUpdate(requests: object[]): Promise<void>
+}
+
+/** The tab of an A1 range: `'Akce'!A1:AZ` → Akce. */
+export const rangeTab = (range: string): string => {
+  const quoted = /^'((?:[^']|'')+)'!/.exec(range)
+  return quoted ? quoted[1].replace(/''/g, "'") : range.split('!')[0]
 }
 
 export function restSheets(spreadsheetId: string, getToken: TokenSource, fetcher: Fetcher = (...a) => fetch(...a)): RestSheets {
@@ -110,6 +123,25 @@ export function restSheets(spreadsheetId: string, getToken: TokenSource, fetcher
       const res = await call(`${BASE}/${id}?fields=sheets.properties.sheetId,sheets.properties.title`, {}, false)
       const body = await res.json() as { sheets?: { properties?: { sheetId?: number; title?: string } }[] }
       return Object.fromEntries((body.sheets ?? []).flatMap(({ properties: p }) => (p?.title != null && p.sheetId != null ? [[p.title, p.sheetId]] : [])))
+    },
+    async hyperlinks(ranges) {
+      if (!ranges.length) return []
+      const query = ranges.map((r) => `ranges=${encodeURIComponent(r)}`).join('&')
+      const fields = encodeURIComponent('sheets.properties.title,sheets.data.rowData.values.hyperlink')
+      const res = await call(`${BASE}/${id}?${query}&fields=${fields}`, {}, false)
+      type Sheet = { properties?: { title?: string }; data?: { rowData?: { values?: { hyperlink?: string }[] }[] }[] }
+      const body = await res.json() as { sheets?: Sheet[] }
+      // Google lists the tabs in their order in the spreadsheet, not in the order asked: match them by title.
+      const byTitle = new Map((body.sheets ?? []).map((s) => [s.properties?.title ?? '', s]))
+      return ranges.map((r) => (byTitle.get(rangeTab(r))?.data?.[0]?.rowData ?? []).map((row) => (row.values ?? []).map((v) => v.hyperlink ?? null)))
+    },
+    async batchUpdate(requests) {
+      if (!requests.length) return
+      await call(`${BASE}/${id}:batchUpdate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requests }),
+      }, true)
     },
   }
 }
