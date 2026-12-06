@@ -15,6 +15,7 @@ Zdroj: https://ruzovyslon.visualbook.pro/graficke-prvky a /strategie-znacky. Pla
 
 - Každý výstup (bannery, CTA, pusinky, písmo, barvy) se dělá podle visualbooku a jeho předlohy ve Figmě, ne podle starších vlastních verzí.
 - PPC šablona: visualbook → „Šablona pro tvorbu online materiálů“ → Figma „Růžový slon – PPC bannery“ (soubor UGE0CqhJGxVgmJ7eKLMyHZ). Web: Figma „Růžový Slon – Web“ (Qxa4atOxLOaraQ1cmPoY7B).
+- **Texty vždy podle visualbooku a nikdy jinak** (Tereza, 6. 12. 2026). Tón podle „Strategie značky“ (otevřeně, s respektem, bez studu, konkrétní přínos, nic infantilního ani vulgárního). Styl podle Figma šablon: krátký nadtitulek, nadpis jako jasné sdělení, podnadpis s konkrétním přínosem v tykání, CTA „CHCI …“.
 - Visualbook je za heslem. Heslo je jen v lokálním souboru `.vbpw` ve scratchpadu této konverzace, nikdy ho nedávat do repozitáře, commitů ani jinam.
 
 ## Pusinka se slevou na bannerech (Tereza, 5. 12. 2026)
@@ -101,8 +102,11 @@ Ke každé kampani (bannery na HP) rovnou udělat i tyhle dva formáty, bez ptan
 
 - Když banner Heureky předěláváme do našeho vizuálu, **vždy zůstává logo Heureky a jejich hvězda**: logo soutěže (ShopRoku 2026), „Pořadatel: heureka! group“ (SK „Usporiadateľ:“, logo pod sebou: modré „heureka!“, oranžové „group“) a velká hvězda z jejich key visualu jemně v pozadí (tvar z loga ShopRoku, neupravovat).
 - Naše je jen zbytek: texty, CTA, barvy, mřížka HP. Hvězda nesmí ležet pod textem (v textové zóně ji zprůhlednit).
-- **CTA je tu výjimka ze zamčené mřížky: patří pod logo Heureky** jako v jejich banneru. Počítač: pravý sloupec na střed (x 1110) „logo ShopRoku → Pořadatel → tlačítko“ (tlačítko y 313–369), stupně vítězů uprostřed. Mobil: tlačítko na střed pod pořadatelem (y 486–542), stupně dole nad tečkami posuvníku.
+- **CTA podle sloního manuálu a na stejném místě jako na ostatních HP bannerech** (Tereza 6. 12. 2026): naše Button_CZ z Figma PPC šablony, ne tlačítko Heureky. Na světlém pozadí tmavé #240A49 („CHCI HLASOVAT“, SK „CHCEM HLASOVAŤ“). Počítač x 48, y 376–432, mobil na střed (x 299,5), y 663–719.
+- Rozložení: počítač text vlevo podle mřížky, vpravo sloupec na střed (x 1000) „logo ShopRoku → Pořadatel“ a pod ním stupně vítězů. Mobil: text nahoře podle mřížky, logo a Pořadatel na střed (logo od y 314), stupně dole končí y 636 nad tlačítkem.
 - Podklady: oficiální balíček bannerů ShopRoku 2026 (pro média), vektorové logo „heureka! group“ z webu heureka.group.
+- Trofej ShopRoku 2025 (Tereza 6. 12. 2026): je z čirého skla, text je pískovaný (matně bílý). Na ní „ShopRoku 2025 / VÍTĚZ / CENA HEUREKY“. Na bannery a sítě ji dáváme bez pozadí, jen s lehkým stínem.
+- Hlasování běží přes Nový rok, proto v textech nepoužívat „loni“ ani „letos“ (v lednu by neplatily). Místo toho „v minulém ročníku“ a „i tentokrát“ (Tereza 6. 12. 2026). Platí obecně pro kampaně, které přesahují do dalšího roku.
 
 ## Basecamp
 
