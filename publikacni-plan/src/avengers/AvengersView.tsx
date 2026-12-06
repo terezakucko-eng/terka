@@ -6,6 +6,7 @@ import { SheetsGate } from '../google/SheetsGate'
 import { dropSheetsToken, sheetsToken } from '../google/sheetsAuth'
 import { restSheets, SheetsError } from '../google/sheetsRest'
 import { type Person } from '../lib/model'
+import { AdviceList } from './Advice'
 import { Channels } from './Channels'
 import { DailyChart, METRICS } from './charts'
 import { CAUSE_KEY, CAUSE_TITLE } from './explain'
@@ -120,7 +121,7 @@ function Board({ month, months, onMonth }: { month: string; months: string[]; on
 // ---------- the report ----------
 
 /** Parts of the report, in page order, for the jump links under the headline. */
-const PARTS: [string, string][] = [['mesic', 'Měsíc v číslech'], ['proc', 'Proč'], ['kanaly', 'Kanály'], ['trhy', 'Náklady po trzích'], ['dny', 'Po dnech'], ['historie', 'Po měsících']]
+const PARTS: [string, string][] = [['mesic', 'Měsíc v číslech'], ['doporuceni', 'Doporučení'], ['proc', 'Proč'], ['kanaly', 'Kanály'], ['trhy', 'Náklady po trzích'], ['dny', 'Po dnech'], ['historie', 'Po měsících']]
 
 function Section({ id, title, note, children }: { id: string; title: string; note?: ReactNode; children: ReactNode }) {
   return (
@@ -221,6 +222,10 @@ export function Report({ sheets, at }: { sheets: Sheets; at: Date }) {
             </Table>
           </>
         )}
+      </Section>
+
+      <Section id="doporuceni" title="Doporučení" note="Co udělat, kanál po kanálu, podle čísel z tabulky. Nahoře je to, o co jde nejvíc peněz.">
+        <AdviceList kanaly={kanaly} den={stav.den} />
       </Section>
 
       <Section id="proc" title="Proč se plán neplní">
