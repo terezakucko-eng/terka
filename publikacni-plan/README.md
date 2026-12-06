@@ -179,6 +179,8 @@ je do `plan_metrics`. Při tom spočítá i výsledky kampaní z plánu (viz *Ka
 Když se nic nezměnilo, uloží jen čas kontroly. Spustí se i sama hned po sloučení změny ve svém kódu
 (`scripts/dashboard/` nebo soubor úlohy), aby data odpovídala novému výpočtu bez čekání na další
 plánovaný běh. Jde pustit i ručně: GitHub → Actions → *publikacni-plan dashboard data* → Run workflow.
+Plánované časy GitHub nedodržuje, proto úlohu v 7:30, 10:30 a 14:30 spouští Google Apps Script
+(viz *Spouštění z Google Apps Scriptu*).
 
 ### Nastavení (jednou, na počítači)
 
@@ -329,8 +331,9 @@ Exportuje úloha GitHub Actions **publikacni-plan export do tabulky**
 (`.github/workflows/export-publikacni-plan.yml`, kód ve `scripts/export/`). Projekt je na bezplatném
 tarifu Firebase, kde plánovač ani funkce na serveru nejsou, proto to dělá GitHub:
 
-- **Kdy**: krátce před 6:00 a 13:00. GitHub časy nezaručuje, při vytížení se běh opozdí, někdy
-  výrazně. Kdy export opravdu proběhl, je v listu *Stav exportu* a v Nastavení.
+- **Kdy**: krátce před 6:00 a 13:00. Spouští ho Google Apps Script (viz *Spouštění z Google Apps
+  Scriptu*), protože vlastní plánované běhy GitHub zpožďuje o hodiny nebo vynechá. Časy v souboru
+  úlohy zůstávají jako záloha. Kdy export opravdu proběhl, je v listu *Stav exportu* a v Nastavení.
 - **Ručně**: GitHub → Actions → *publikacni-plan export do tabulky* → *Run workflow* (odkaz je
   i v Nastavení appky). Potřebuje přístup do repozitáře. Tlačítko přímo v appce není: bez serveru
   ho nemá kdo obsloužit.
@@ -352,6 +355,40 @@ tarifu Firebase, kde plánovač ani funkce na serveru nejsou, proto to dělá Gi
 
 Odkaz na tabulku ani její ID do repozitáře nepatří. Repozitář i výpis úlohy jsou veřejné: úloha
 vypisuje jen to, jak běh dopadl a kolik položek zapsala.
+
+## Spouštění z Google Apps Scriptu
+
+GitHub plánované běhy zpožďuje o hodiny, nebo je vůbec nespustí (5. 12. 2026 neproběhl ani jeden).
+Export a data dashboardu proto v pevný čas spouští skript `scripts/apps-script/spoustec.gs` v Google
+Apps Scriptu. Ten jen řekne GitHubu „spusť úlohu“, nic nečte ani nezapisuje.
+
+| Úloha | Kdy (pražský čas, ± 15 minut) |
+|---|---|
+| Export do tabulky | 5:45 a 12:45 |
+| Data dashboardu | 7:30, 10:30 a 14:30 |
+
+Export spuštěný skriptem pošle `planovane=true`, takže se v appce i v listu *Stav exportu* ukáže
+jako automatický.
+
+### Nastavení (jednou)
+
+1. **Token na GitHubu**: Settings → Developer settings → Personal access tokens → *Fine-grained
+   tokens* → Generate new token. Repository access: *Only select repositories* → `terka`.
+   Permissions → Repository permissions → **Actions: Read and write** (nic dalšího). Expiration co
+   nejdelší; před vypršením si token obnovte.
+2. **Projekt**: script.google.com → Nový projekt, pojmenovat třeba *Spouštěč publikačního plánu*.
+   Samostatný projekt, ne skript v tabulce: tabulku vidí i servisní účet a další lidé.
+3. Obsah souboru `Kód.gs` (anglicky `Code.gs`) nahradit obsahem `scripts/apps-script/spoustec.gs` a uložit.
+4. ⚙ Nastavení projektu → Vlastnosti skriptu → přidat vlastnost `GITHUB_TOKEN` s tokenem z bodu 1.
+5. Nahoře vybrat funkci `vyzkouset` → Spustit. Google se zeptá na oprávnění (připojení k externí
+   službě a spouštění v čase); u hlášky, že aplikace není ověřená, Rozšířené → Přejít na projekt.
+   V GitHubu → Actions musí naskočit oba běhy.
+6. Vybrat funkci `nastavitCasovace` → Spustit. V levém menu *Spouštěče* (budík) má být pět časovačů.
+   U každého jde nastavit, ať Google pošle e-mail hned, když spuštění selže.
+
+Token zůstává jen ve vlastnostech skriptu, do repozitáře ani do kódu nepatří. Smí jen spouštět úlohy
+v tomto repozitáři. Když přestane platit, skript skončí chybou s vysvětlením (Google o ní pošle
+e-mail) a stačí vložit nový token do `GITHUB_TOKEN`.
 
 ## Vývoj
 
