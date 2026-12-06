@@ -1,19 +1,17 @@
 /**
  * Layers of the month calendar and the year timeline. The first two are what the plan always showed;
- * the rest are read-only context that a person switches on.
+ * public holidays are read-only context that a person switches on.
  */
-export const LAYERS = ['plan', 'dny', 'svatky', 'marketing', 'konkurence'] as const
+export const LAYERS = ['plan', 'dny', 'svatky'] as const
 export type Layer = (typeof LAYERS)[number]
 export type Layers = Record<Layer, boolean>
 
-export const DEFAULT_LAYERS: Layers = { plan: true, dny: true, svatky: false, marketing: false, konkurence: false }
+export const DEFAULT_LAYERS: Layers = { plan: true, dny: true, svatky: false }
 
 export const LAYER_TEXT: Record<Layer, { label: string; hint: string }> = {
   plan: { label: 'Kampaně a publikace', hint: 'Roční plán a publikace, jak je znáš.' },
   dny: { label: 'Významné dny', hint: 'Valentýn, MDŽ, Den matek a další dny uložené v plánu.' },
   svatky: { label: 'Státní svátky v zemích', hint: 'Dny pracovního klidu v CZ, SK, HU, RO, SI, HR a BG. Bez přesunů volna na jiný den a bez jednorázových volných dnů.' },
-  marketing: { label: 'Marketingový plán', hint: 'TV, rádio, outdoor, eventy a další aktivity z tabulky marketingového plánu.' },
-  konkurence: { label: 'Konkurence', hint: 'Co dělala konkurence, z tabulky marketingového plánu.' },
 }
 
 /** Address parameter: the layers that are on ('plan,dny,svatky'), or 'nic' when none is. */

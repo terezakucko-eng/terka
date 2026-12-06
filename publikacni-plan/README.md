@@ -40,17 +40,15 @@ a hned, když se k ní člověk vrátí. Tlačítko s šipkami vedle „z tabulk
   `src/lib/itemDetail.ts`.
 - **+ Publikace** a **+ Akce** (a „+“ nahoře na telefonu) otevřou list v tabulce na prvním volném
   řádku. **Tabulka s plánem** v menu otevře celou tabulku.
-- **Vrstvy** (v Kalendáři i v Roce): státní svátky v CZ, SK, HU, RO, SI, HR a BG (počítané
-  v `src/lib/publicHolidays.ts`), aktivity z Marketingového plánu a akce konkurence. Jsou jen ke
-  čtení a ve výchozím stavu vypnuté; volba se pamatuje v prohlížeči a je v adrese (`vrstvy=`).
-- **Marketingový plán**: vlastní stránka nad tabulkou „Marketingový plán – data“ (přehled aktivity,
-  tužka na úpravu, vyhodnocení, doporučení). Kód v `src/marketing/`. Akce konkurence se zapisují
-  rovnou do listu „Konkurence“ v jeho tabulce.
+- **Vrstvy** (v Kalendáři i v Roce): kampaně a publikace, významné dny a státní svátky v CZ, SK, HU,
+  RO, SI, HR a BG (počítané v `src/lib/publicHolidays.ts`). Svátky jsou jen ke čtení a ve výchozím
+  stavu vypnuté; volba se pamatuje v prohlížeči a je v adrese (`vrstvy=`).
 - **Náklady kampaní vidí všichni**, kdo vidí tabulku s plánem.
 - **Co v appce už není** (6. 12. 2026): formuláře, přetahování v kalendáři, Seznam s exportem do CSV,
   Nastavení (seznamy, šablony publikací, přístup k nákladům, import, záloha), „Přidat z faktur“,
   export plánu do tabulky; dřív i dashboard, měsíční report, Avengers, stránka Konkurence
-  a vyhodnocení kampaní. Staré odkazy (`?v=seznam`, `?v=nastaveni`, `?v=dashboard`…) otevřou kalendář.
+  a vyhodnocení kampaní; Marketingový plán a jeho vrstvy v kalendáři (Marketingový plán, Konkurence).
+  Staré odkazy (`?v=seznam`, `?v=nastaveni`, `?v=dashboard`, `?v=marketing`…) otevřou kalendář.
   Co kde bylo a jak to vrátit: `docs/dalsi-appka.md`.
 
 Filtry (značka, země, prodejna, kanál, hledání) i otevřený záznam jsou v adrese stránky, takže jde
@@ -82,8 +80,7 @@ poslat odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní 
 - **Plán čte appka z Google Tabulky** přímo v prohlížeči, pod účtem přihlášeného člověka
   (`src/data/planSheet.ts`, převod buněk v `src/lib/sheetPlan.ts`). Kdo tabulku nevidí, nevidí ani
   plán; o přístupu rozhoduje sdílení tabulky v Googlu. Přístup k Tabulkám se povoluje jedním
-  tlačítkem „Připojit Google Tabulky“ a platí zhruba hodinu, pak se obnoví dalším klepnutím (stejně
-  jako u Marketingového plánu). ID tabulky je `PLAN_SHEET_ID` v `src/data/planSheet.ts`; není tajné,
+  tlačítkem „Připojit Google Tabulky“ a platí zhruba hodinu, pak se obnoví dalším klepnutím. ID tabulky je `PLAN_SHEET_ID` v `src/data/planSheet.ts`; není tajné,
   obsah chrání sdílení.
 - Firestore appka už nepoužívá. Kolekce z dřívějška (`plan_akce`, `plan_publikace`, `plan_settings`,
   `plan_finance`, `plan_access`, `plan_metrics`, `plan_invoices`, `plan_export`, `plan_reports`,
@@ -311,6 +308,6 @@ Ukázka bez Firebase a bez Google Tabulky (bez přihlášení, s vymyšleným pl
 z `src/data/planExample.ts`) jako jeden HTML soubor: `npm run build:demo` → `dist-demo/ukazka.html`.
 
 Kontroly: `npm run lint`, `npm run typecheck`, `npm test` (logika: čtení plánu z tabulky a zápis ID,
-data, stavy, přehled akce, vrstvy kalendáře, Marketingový plán), `npm run test:rules` (pravidla ve
+data, stavy, přehled akce, svátky v kalendáři), `npm run test:rules` (pravidla ve
 Firestore proti emulátoru) a `npm run test:dashboard` (úloha, která obnovuje data dashboardu; potřebuje
 Python a `scripts/dashboard/requirements.txt`).

@@ -7,7 +7,7 @@ import {
   columnRange, idCheckRanges, idWrites, LINK_RANGES, longLinks, parsePlan, PLAN_RANGES, type PlanData, shortLinkRequest, sheetUrl, stillLong, type Tab, TABS,
   withLinks,
 } from '../lib/sheetPlan'
-import { MemorySheets } from '../marketing/data/mockApi'
+import { MemorySheets } from './memorySheets'
 import { planExampleSeed } from './planExample'
 
 /** The spreadsheet that holds the plan. Its address is not a secret; who may open it is decided by Google sharing. */

@@ -1,15 +1,15 @@
 import { Check, Store } from 'lucide-react'
 import { useState } from 'react'
-import { type CalendarOverlay, type LayerBar, NO_OVERLAY } from '../lib/calendarLayers'
+import { type CalendarOverlay, NO_OVERLAY } from '../lib/calendarLayers'
 import { hue, NEUTRAL_HUE, tint } from '../lib/colors'
 import { formatRange, monthOf, monthWeeks, WEEKDAYS, yearOf, type ISODate } from '../lib/dates'
 import { domainSummary, storeSummary } from '../lib/format'
 import { DEFAULT_LAYERS, type Layers, LAYERS } from '../lib/layers'
-import { layoutLanes, type Placed } from '../lib/layout'
+import { layoutLanes } from '../lib/layout'
 import { type Akce, brandsOf, type Publikace, SIGNIFICANT_DAY, STATUS, statusOf } from '../lib/model'
 import { holidayShortLabel, holidayWhere, type PublicHoliday } from '../lib/publicHolidays'
 import { type ColorBy } from '../lib/urlState'
-import { barClass, barStyle, BarText, barTitle, dayTitle, HOLIDAY_TAG, LayerDetail, type LayerDetailData, LayerLegend } from './Layers'
+import { dayTitle, HOLIDAY_TAG, LayerDetail, type LayerDetailData, LayerLegend } from './Layers'
 import { EditPencil } from './ItemDetail'
 import { cx } from './ui'
 
@@ -31,18 +31,13 @@ interface Props {
   activeLegend?: string[]
   /** Which layers are on; left out, the calendar shows the plan and its significant days as it always did. */
   layers?: Layers
-  /** Read-only layers: public holidays, the marketing plan, the competition. */
+  /** Read-only layer: public holidays. */
   overlay?: CalendarOverlay
-  onOpenMarketing?: () => void
 }
 
 /** The pencil at the end of a chip: shows on hover or keyboard focus; on touch screens the overview a tap opens has it. */
 const CHIP_PENCIL =
   'absolute inset-y-0 right-0 flex w-6 items-center justify-center rounded-md bg-surface text-muted opacity-0 shadow-sm ring-1 ring-line transition-opacity group-hover/chip:opacity-100 hover:text-accent focus-visible:opacity-100 pointer-coarse:hidden [&>svg]:size-3.5'
-
-/** Lanes a week shows for the marketing plan and for the competition before the rest folds into "+N". */
-const MAX_MARKETING = 3
-const MAX_RIVALS = 2
 
 /** The key a publication is colored by: its first channel, its brand, or its plan item. */
 export function colorKey(p: Publikace, colorBy: ColorBy, akceById: Map<string, Akce>): string {
@@ -56,12 +51,12 @@ export const pubHue = (p: Publikace, colorBy: ColorBy, akceById: Map<string, Akc
   return key ? hue(key) : NEUTRAL_HUE
 }
 
-/** Day number, significant-day labels, plan ribbons, publication lanes, read-only layers with their "+N" row, then free space to click into. */
-function tracks(markers: number, bands: number, pubs: number, extra = 0, more = 0): string {
-  return ['30px', ...Array(markers).fill('18px'), ...Array(bands).fill('22px'), ...Array(pubs).fill('24px'), ...Array(extra).fill('20px'), ...Array(more).fill('16px'), 'minmax(24px, 1fr)'].join(' ')
+/** Day number, significant-day labels, plan ribbons, publication lanes, then free space to click into. */
+function tracks(markers: number, bands: number, pubs: number): string {
+  return ['30px', ...Array(markers).fill('18px'), ...Array(bands).fill('22px'), ...Array(pubs).fill('24px'), 'minmax(24px, 1fr)'].join(' ')
 }
 
-export function MonthCalendar({ year, month0, today, publikace: allPublikace, akce, allDomains, allStores, colorBy, onOpenPublikace, onOpenAkce, editHref, onNoSheet, onLegend, activeLegend = [], layers = DEFAULT_LAYERS, overlay = NO_OVERLAY, onOpenMarketing = () => {} }: Props) {
+export function MonthCalendar({ year, month0, today, publikace: allPublikace, akce, allDomains, allStores, colorBy, onOpenPublikace, onOpenAkce, editHref, onNoSheet, onLegend, activeLegend = [], layers = DEFAULT_LAYERS, overlay = NO_OVERLAY }: Props) {
   const weeks = monthWeeks(year, month0)
   const akceById = new Map(akce.map((a) => [a.id, a]))
   const publikace = layers.plan ? allPublikace : []
@@ -69,7 +64,6 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
   // Significant days longer than a day are ribbons too, but they belong to their own layer.
   const bands = akce.filter((a) => (a.type === SIGNIFICANT_DAY ? layers.dny && a.dateFrom !== a.dateTo : layers.plan))
   const [detail, setDetail] = useState<LayerDetailData | null>(null)
-  const [openWeek, setOpenWeek] = useState<ISODate | null>(null)
 
   const monthStart = weeks[0][0]
   const monthEnd = weeks.at(-1)![6]
@@ -84,8 +78,6 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
       for (const h of overlay.holidays(y)) holidays.set(h.date, [...(holidays.get(h.date) ?? []), h])
     }
   }
-  const marketing = overlay.marketing ?? []
-  const rivals = overlay.rivals ?? []
 
   return (
     <div className="space-y-3">
@@ -103,26 +95,12 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
             const markersByDay = new Map(week.map((d) => [d, dayMarkers.filter((m) => m.dateFrom === d)]))
             const markerRows = Math.max(0, ...[...markersByDay.values()].map((m) => m.length))
             const headRows = 1 + markerRows
-            // Read-only layers sit under the plan, so switching one on moves nothing that was there.
-            const marketingLayout = layoutLanes(marketing, weekStart, 7)
-            const rivalLayout = layoutLanes(rivals, weekStart, 7)
-            const expanded = openWeek === weekStart
-            const marketingLanes = expanded ? marketingLayout.lanes : Math.min(marketingLayout.lanes, MAX_MARKETING)
-            const rivalLanes = expanded ? rivalLayout.lanes : Math.min(rivalLayout.lanes, MAX_RIVALS)
-            const extraStart = headRows + bandLayout.lanes + pubLayout.lanes
-            const shownExtra: (Placed<LayerBar> & { row: number })[] = [
-              ...marketingLayout.placed.filter((p) => p.lane < marketingLanes).map((p) => ({ ...p, row: extraStart + 1 + p.lane })),
-              ...rivalLayout.placed.filter((p) => p.lane < rivalLanes).map((p) => ({ ...p, row: extraStart + marketingLanes + 1 + p.lane })),
-            ]
-            const hiddenExtra = [...marketingLayout.placed.filter((p) => p.lane >= marketingLanes), ...rivalLayout.placed.filter((p) => p.lane >= rivalLanes)]
-            const folds = expanded && (marketingLayout.lanes > MAX_MARKETING || rivalLayout.lanes > MAX_RIVALS)
-            const moreRow = hiddenExtra.length > 0 || folds ? 1 : 0
-            const rows = extraStart + marketingLanes + rivalLanes + moreRow + 1
+            const rows = headRows + bandLayout.lanes + pubLayout.lanes + 1
             return (
               <div
                 key={weekStart}
                 className="relative grid grid-cols-7 border-b border-line last:border-b-0"
-                style={{ gridTemplateRows: tracks(markerRows, bandLayout.lanes, pubLayout.lanes, marketingLanes + rivalLanes, moreRow), minHeight: 112 }}
+                style={{ gridTemplateRows: tracks(markerRows, bandLayout.lanes, pubLayout.lanes), minHeight: 112 }}
                 data-week={weekStart}
               >
                 {week.map((day, i) => {
@@ -257,47 +235,6 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
                     </div>
                   )
                 })}
-                {shownExtra.map(({ item: b, start, end, row, cutStart, cutEnd }) => (
-                  <button
-                    key={`${b.kind}-${b.id}-${weekStart}`}
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setDetail({ kind: 'bar', bar: b })
-                    }}
-                    className={cx(
-                      'z-10 my-[2px] h-4 truncate px-1.5 text-left text-[10.5px] leading-[14px]',
-                      barClass(b, cutStart, cutEnd),
-                      cutStart ? 'ml-0' : 'ml-1.5',
-                      cutEnd ? 'mr-0' : 'mr-1.5',
-                    )}
-                    style={{ ...barStyle(b), gridColumn: `${start + 1} / ${end + 2}`, gridRow: row }}
-                    title={barTitle(b)}
-                  >
-                    <BarText bar={b} onHatch />
-                  </button>
-                ))}
-                {moreRow === 1 && week.map((day, i) => {
-                  const n = hiddenExtra.filter((p) => p.start <= i && p.end >= i).length
-                  if (n === 0 && !(folds && i === 0)) return null
-                  return (
-                    <button
-                      key={`more-${day}`}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setOpenWeek(expanded ? null : weekStart)
-                      }}
-                      aria-expanded={expanded}
-                      aria-label={n > 0 ? `Dalších ${n} z vrstev, rozbalit týden` : 'Sbalit vrstvy v týdnu'}
-                      title={n > 0 ? 'Ukázat všechno v tomto týdnu' : undefined}
-                      className={cx('z-10 mx-2 text-left text-[10.5px] leading-4 font-bold text-muted hover:text-ink hover:underline')}
-                      style={{ gridColumn: i + 1, gridRow: rows - 1 }}
-                    >
-                      {n > 0 ? `+${n}` : 'Sbalit'}
-                    </button>
-                  )
-                })}
               </div>
             )
           })}
@@ -328,7 +265,7 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
       )}
       <LayerLegend layers={layers} />
       {LAYERS.every((l) => !layers[l]) && <p className="px-1 text-xs text-muted">Všechny vrstvy jsou vypnuté. Zapni je tlačítkem Vrstvy.</p>}
-      {detail && <LayerDetail detail={detail} onClose={() => setDetail(null)} onOpenMarketing={onOpenMarketing} />}
+      {detail && <LayerDetail detail={detail} onClose={() => setDetail(null)} />}
     </div>
   )
 }

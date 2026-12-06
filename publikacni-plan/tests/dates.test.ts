@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, diffDays, easter, formatRange, monthWeeks, nthWeekday, todayISO, weekday } from '../src/lib/dates'
+import { addDays, diffDays, easter, formatRange, monthWeeks, nthWeekday, parseDate, todayISO, weekday } from '../src/lib/dates'
 
 describe('dates', () => {
   it('adds days across months and years', () => {
@@ -39,5 +39,22 @@ describe('dates', () => {
 
   it('takes today from the local calendar', () => {
     expect(todayISO(new Date(2027, 0, 1, 0, 30))).toBe('2027-01-01')
+  })
+})
+
+describe('dates as the sheet shows them', () => {
+  it('reads what the sheet shows', () => {
+    expect(parseDate('4. 11. 2026')).toBe('2026-11-04')
+    expect(parseDate('4.11.2026')).toBe('2026-11-04')
+    expect(parseDate('2026-11-04')).toBe('2026-11-04')
+    expect(parseDate('27. 11. 2026 22:15')).toBe('2026-11-27')
+    expect(parseDate('31. 2. 2026')).toBeNull()
+    expect(parseDate('zítra')).toBeNull()
+    // a cell without a date format shows the day count of the sheet
+    expect(parseDate('46330')).toBe('2026-11-04')
+    expect(parseDate('46353,95139')).toBe('2026-11-27')
+    expect(parseDate('46353.5')).toBe('2026-11-27')
+    expect(parseDate('12345')).toBeNull()
+    expect(parseDate('2026')).toBeNull()
   })
 })

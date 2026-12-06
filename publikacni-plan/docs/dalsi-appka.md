@@ -42,12 +42,27 @@ Poslední stav s formuláři je `main` před tímto přechodem (commit `186fec62
 | Čtení a zápis plánu ve Firestore | `src/data/store.ts`, `src/data/demoStore.ts` |
 | Export plánu do tabulky (robot) | `scripts/export/`, `.github/workflows/export-publikacni-plan.yml` |
 
+### Odebráno, protože do publikačního plánu nepatří (6. 12. 2026)
+
+Tereza: Marketingový plán v publikačním plánu je zbytečný. Poslední stav s ním je
+commit **`3af51525`** (main před odebráním):
+`git checkout 3af51525 -- publikacni-plan/src/marketing publikacni-plan/tests/marketing`.
+
+| Co | Soubory (v commitu `3af51525`) | Odkud bralo data |
+|---|---|---|
+| Stránka Marketingový plán (seznam a kalendář aktivit, roční přehled, přehled aktivity s tužkou, formuláře, vyhodnocení, doporučení) | `src/marketing/*` (`MarketingView.tsx`, `ui/`, `lib/`, `data/`, `marketing.css`), testy `tests/marketing/*` | Tabulka „Marketingový plán – data“ (ID `SPREADSHEET_ID` v `src/marketing/MarketingView.tsx`), čtená i zapisovaná v prohlížeči pod přihlášeným člověkem |
+| Vrstvy kalendáře „Marketingový plán“ a „Konkurence“ (pruhy v Měsíci a v Roce, karta po kliknutí, řádek „Vrstvy z marketingového plánu…“) | `src/data/sheetLayers.ts`, `marketingBars` / `rivalBars` / `readPlanData` v `src/lib/calendarLayers.ts`, `LayerNote` a pruhy v `src/components/Layers.tsx`, `MonthCalendar.tsx`, `YearTimeline.tsx`, test `tests/calendarLayers.test.ts` | Stejná tabulka, listy aktivit, Konkurence a Číselníky |
+| Napojení v appce | `src/App.tsx`, `src/components/Sidebar.tsx`, `marketing` v `src/lib/urlState.ts` a `src/lib/layers.ts`, výjimky v `eslint.config.js` a `src/index.css` | |
+
+Pomocné funkce, které používá i publikační plán, se přestěhovaly: čtení čísel a odkazů do
+`src/lib/parse.ts` a `src/lib/detail.ts`, čtení data do `src/lib/dates.ts`, tabulka v paměti
+(ukázka a testy) do `src/data/memorySheets.ts`. Tabulka „Marketingový plán – data“ zůstala, jak byla.
+
 ## Co v publikačním plánu zůstalo
 
 - Náklady kampaní: sloupce Náklady Brand, Náklady Performance, Z toho vedlejší a Za co v listu Akce
   tabulky. Appka je ukazuje v přehledu akce a součet za rok v záhlaví Roku.
-- Marketingový plán včetně jeho Vyhodnocení a Doporučení.
-- Vrstvy kalendáře, i vrstva „Konkurence“ (čte list Konkurence; zápisy se dělají přímo v tabulce).
+- Vrstvy kalendáře: kampaně a publikace, významné dny a státní svátky.
 
 ## Data, která zůstala (nic se nesmazalo, pravidla ve Firestore beze změny)
 
