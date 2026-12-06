@@ -5,8 +5,6 @@ import { restSheets, SheetsError } from '../google/sheetsRest'
 import { isDemo } from '../config'
 import { download } from '../lib/csv'
 import { type Person } from '../lib/model'
-import { HISTORY_SHEETS, type HistoryReader } from './data/competitorHistory'
-import { demoHistoryReader } from './data/competitorHistoryDemo'
 import { exampleSeed, MemorySheets } from './data/mockApi'
 import { SheetError, type SheetsApi } from './data/sheets'
 import { App } from './ui/App'
@@ -32,15 +30,11 @@ export function marketingApi(spreadsheetId: string, getToken: () => string | nul
   }
 }
 
-/** The older competitor spreadsheets, read under the signed-in person. Only `getValues` is ever handed on. */
-const liveHistory: HistoryReader = (sheet, range) => marketingApi(HISTORY_SHEETS[sheet].id, sheetsToken).getValues(range)
-
 const saveFile = async (filename: string, content: string) => { download(filename, content) }
 
-export function MarketingView({ person, only, onCompetitors }: { person: Person; only?: 'konkurence'; onCompetitors?: () => void }) {
+export function MarketingView({ person }: { person: Person }) {
   const api = useMemo(() => (isDemo ? new MemorySheets(exampleSeed()) : marketingApi(SPREADSHEET_ID, sheetsToken)), [])
-  const history = useMemo(() => (isDemo ? demoHistoryReader() : liveHistory), [])
-  const app = <div className="mp"><App api={api} who={person.name} demo={isDemo} saveFile={saveFile} history={history} only={only} onCompetitors={onCompetitors} /></div>
+  const app = <div className="mp"><App api={api} who={person.name} demo={isDemo} saveFile={saveFile} /></div>
   if (isDemo) return app
   return <SheetsGate email={person.email} what="Marketingový plán čte a zapisuje do Google Tabulky „Marketingový plán – data“.">{app}</SheetsGate>
 }

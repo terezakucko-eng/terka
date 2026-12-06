@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import * as demo from '../src/data/demoStore'
 import { emptyLinks, type Person } from '../src/lib/model'
 
@@ -31,18 +31,5 @@ describe('demo store', () => {
     const items = [{ id: 'x-1', data: akce }]
     expect(await api.createMissing('akce', items, by)).toBe(1)
     expect(await api.createMissing('akce', items, by)).toBe(0)
-  })
-
-  it('keeps the commentary of a report with the rest of the preview data', async () => {
-    const saved = new Map<string, string>()
-    vi.stubGlobal('localStorage', { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => void saved.set(k, v) })
-    try {
-      await api.saveReportNotes('2026-11__eshopy', { what: ' Výpadek brány ', why: '', next: 'Zopakovat' }, by)
-    } finally {
-      vi.unstubAllGlobals()
-    }
-    const stored = JSON.parse([...saved.values()][0])
-    expect(stored.reports['2026-11__eshopy']).toMatchObject({ what: 'Výpadek brány', why: '', next: 'Zopakovat', updatedBy: by })
-    expect(Array.isArray(stored.akce)).toBe(true)
   })
 })

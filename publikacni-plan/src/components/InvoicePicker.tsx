@@ -35,7 +35,7 @@ export function InvoicePicker({ source, added, onAdd, onClose }: { source: Invoi
       {invoices === null ? (
         <p className="text-[13px] text-muted">Načítám faktury…</p>
       ) : invoices.length === 0 ? (
-        <p className="text-[13px] text-muted">Faktury tu zatím nejsou. Načítají se každé ráno z finančního plánu spolu s daty pro dashboard. Do té doby náklad zapiš ručně.</p>
+        <p className="text-[13px] text-muted">Faktury tu zatím nejsou. Načítají se každé ráno z finančního plánu. Do té doby náklad zapiš ručně.</p>
       ) : (
         <>
           <label className="relative block">

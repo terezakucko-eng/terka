@@ -40,57 +40,25 @@ rs-publikacni-plan.netlify.app.
   kampaně (ty, které v popisu zmiňují její název, jsou první), jde v nich hledat a štítek i druh
   nákladu se odhadne z rozpočtové řádky. Částka se do kampaně zkopíruje a jde upravit; u faktury je
   vidět, jestli už ji má jiná akce. Ve finančním plánu se nic nemění.
-  Součty (přímé, vedlejší, Brand, Performance) jsou vidět ve formuláři, v seznamu, v dashboardu
-  i v exportu do CSV.
-- **Vyhodnocení kampaně**: jakmile kampaň skončí, nahoře v appce se objeví upozornění „čekají na
-  vyhodnocení“ (60 dní od konce, dokud není zaškrtnuté „Vyhodnoceno“). Kampaň, která se vyhodnocovat
-  nebude, má v detailu volbu „Nevyhodnocovat“: appka na ni neupozorní a v seznamu i v dashboardu má
-  štítek „Bez vyhodnocení“. V detailu akce je seznam
-  „Jaká data dodat“ sestavený podle kanálů publikací, které ke kampani patří (navázané publikace;
-  když žádná navázaná není, ty, které během kampaně běžely ve stejných zemích), pole pro výsledky
-  (tržby, objednávky, návštěvy, zhlédnutí) a z nich spočítané PNO, cena za návštěvu, cena za
-  zhlédnutí, průměrná objednávka a konverze. Logika je v `src/lib/finance.ts`.
-- **Dashboard**: období nahoře platí pro celou stránku. Jde vybrat měsíc (šipkami až do měsíce,
-  který právě běží; ten se počítá z denních čísel do posledního započteného dne), „Od ledna“ nebo
-  „Vlastní“ období od–do ze dnů, které mají denní čísla. Pod ním hlavní čísla s meziročním
-  srovnáním (tržby, objednávky, návštěvy, konverze, průměrná objednávka; za celé měsíce i náklady
-  na reklamu, PNO a cena za návštěvu), jeden graf s přepínačem „Dny / Měsíce“ a výběrem metriky
-  (po dnech „Nasčítaně / Po dnech“ a u tržeb plán a loňsko „Pondělí na pondělí / Datum na datum“),
-  kanály, náklady Brand / Performance proti plánu (finanční plán „Plán FP“ i marketingový
-  „Plán MKT“) a kampaně z plánu. Kanály i náklady má i běžící měsíc: kanály z denního přehledu
-  k poslednímu započtenému dni, náklady jako „Zatím“ (schválené faktury a útrata v reklamních
-  systémech) proti oběma plánům. U vlastního období kanály a náklady nejsou; stránka to napíše
-  a nabídne poslední celý měsíc. Výběr trhu, období a metriky
-  je v adrese stránky. Výpočty jsou v `src/lib/metrics.ts`, grafy v `src/components/charts.tsx`.
-- **Report**: měsíční marketingový report na jedné stránce, připravený k tisku na A4 (tlačítko
-  „Vytisknout / uložit PDF“; do tisku nejde menu ani ovládání a barvy jsou vždy světlé). Měsíc
-  a trhy sdílí s dashboardem a jsou v adrese (`?v=report&dm=2026-11&trh=…`), výchozí je poslední
-  celý měsíc. Obsah: shrnutí s hlavními čísly proti plánu a loňsku a s větami „Jak měsíc dopadl“,
-  plnění plánu za měsíc a od ledna, rozklad meziroční změny tržeb (návštěvy → konverze → průměrná
-  objednávka, vždy v tomto pořadí), kanály, Brand a Performance, trhy, kampaně měsíce, počty
-  publikací, komentář (Co se stalo / Proč / Co dál) a příloha s denními tržbami a slovníčkem.
-  Čísla bere ze stejných výpočtů jako dashboard (`src/lib/metrics.ts`); co je navíc (věty, rozklad
-  změny tržeb, výběr plánu nákladů), je v `src/lib/report.ts`, grafy v
-  `src/components/reportCharts.tsx`, tisk v `src/components/report.css`. Vidí ho jen lidé
-  s přístupem k penězům.
+  Součty (přímé, vedlejší, Brand, Performance) jsou vidět ve formuláři, v seznamu i v exportu
+  do CSV.
 - **Marketingový plán**: klik na aktivitu (v kalendáři, v týdenním přehledu na telefonu i
   v seznamu) otevře přehled jen ke čtení: termín, kanál, značky a země, odpovědný, sleva, kód
   ke zkopírování, popis a odkazy (Basecamp, Disk, grafika, rodný list, Targito), které se
   otevírají v novém panelu. Klikací je jen to, co začíná `http://` nebo `https://`. Do úpravy
   vede tužka: na řádku v týdenním přehledu a v seznamu, nebo tlačítko „Upravit“ v přehledu.
   Přehled je v `src/marketing/ui/Detail.tsx`, texty a odkazy v `src/marketing/lib/detail.ts`.
-- **Konkurence**: samostatná položka v hlavním menu (`?v=konkurence`), dřív záložka uvnitř
-  Marketingového plánu. Čte stejnou Google Tabulku, takže se při přepnutí nenačítá znovu.
-  Staré odkazy `?v=marketing#konkurence` vedou na novou stránku.
-  Panel „Objednávky e-shopů“ bere měsíční počty z listů zkušebních objednávek CZ a SK tabulky
-  „Sledování konkurence“. Ukazuje graf (počet nebo meziroční změna) a tabulku: poslední měsíc a
-  období od ledna proti stejnému období loni. Naše e-shopy (Růžový slon, Kondomshop, Flagranti)
-  jsou sečtené jako „Naše skupina“ a stojí proti konkurenci celkem. Výpočty jsou
-  v `src/marketing/lib/competitorReport.ts`.
-- **Kdo vidí peníze**: náklady, výsledky a dashboard vidí jen lidé ze seznamu v Nastavení
+  Akce konkurence se zapisují rovnou do listu „Konkurence“ v jeho tabulce; v kalendáři je ukáže
+  vrstva „Konkurence“ (v Marketingovém plánu přepínač, v Kalendáři a Roce tlačítko „Vrstvy“).
+- **Kdo vidí náklady**: náklady kampaní vidí jen lidé ze seznamu v Nastavení
   (`plan_access/finance`), ne celá firma. Hlídají to pravidla ve Firestore.
+- **Co v appce už není** (6. 12. 2026): dashboard, měsíční report, Avengers, stránka Konkurence
+  a vyhodnocení a výsledky kampaní. Tahle appka je jen publikační plán s náklady kampaní; čísla
+  dostanou vlastní appku. Data ve Firestore zůstala, ranní úloha je dál obnovuje a staré odkazy
+  (`?v=dashboard`, `?v=report`, `?v=avengers`, `?v=konkurence`) otevřou kalendář. Co kde bylo
+  a jak to vrátit, je v `docs/dalsi-appka.md`.
 - **Nastavení**: seznamy domén, kanálů, prodejen a typů akcí, šablony publikací, významné dny na
-  další rok, přístup k penězům, import ze staré appky a záloha.
+  další rok, přístup k nákladům, import ze staré appky a záloha.
 
 Filtry (značka, země, kanál, hledání) i otevřený záznam jsou v adrese stránky, takže jde poslat
 odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publikaci.
@@ -120,22 +88,16 @@ odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publika
   vrátí se k oknu Googlu (`src/google/signInWay.ts`).
 - Kolekce: `plan_akce` (roční plán), `plan_publikace`, `plan_settings`. Staré kolekce `campaigns` a
   `yearlyPlans` zůstávají, jak byly, dokud stará appka běží.
-- Peníze jsou zvlášť, aby je pravidla mohla schovat: `plan_finance/{id akce}` (náklady, výsledky,
-  vyhodnocení), `plan_access/finance` (`admins` a `viewers`, e-maily malými písmeny; dokud dokument
+- Peníze jsou zvlášť, aby je pravidla mohla schovat: `plan_finance/{id akce}` (náklady; starší
+  výsledky a vyhodnocení tam zůstávají a při uložení se nemění), `plan_access/finance` (`admins` a `viewers`, e-maily malými písmeny; dokud dokument
   neexistuje, nevidí peníze nikdo, první verzi je potřeba založit ručně), `plan_metrics` a
   `plan_invoices` (schválené faktury po letech; čtou je jen správci financí, zapisuje ranní úloha).
-- Data dashboardu (`plan_metrics`) appka jen čte, nepočítá je ani neupravuje. Pět dokumentů `meta`,
-  `months`, `channels`, `costs` a `days` (každý s polem `json` jako text a s `updatedAt`) nese data,
-  šestý `status` říká, jak dopadlo poslední automatické obnovení a sedmý `campaigns` nese výsledky
-  kampaní spočítané z denních dat (`AutoResults` v `src/lib/finance.ts`). Tvar dat popisuje
-  `src/lib/metrics.ts` (`Metrics`). Číst je smí lidé s přístupem k penězům, zapisovat jen správci.
-  Každé ráno je obnovuje úloha ze `scripts/dashboard` (viz *Automatické obnovení dat dashboardu*).
+- Data dashboardu (`plan_metrics`) a komentáře k reportu (`plan_reports`) appka už nečte. Zůstávají
+  pro další appku a ranní úloha ze `scripts/dashboard` je dál obnovuje (viz *Automatické obnovení
+  dat dashboardu*), spolu se schválenými fakturami pro tlačítko „Přidat z faktur“.
   Repozitář je veřejný: zdrojové tabulky, odkazy na ně ani čísla z nich do něj nepatří.
 - Export do Google tabulky (`plan_export/state`: kam se zapisuje a jak dopadl poslední běh) zapisuje
   jen úloha, která exportuje, číst ho smí správci. Viz *Export do Google tabulky*.
-- Komentář k měsíčnímu reportu je v `plan_reports/{měsíc}__{výběr trhů}` (například
-  `2026-11__eshopy`; pole `what`, `why`, `next`, `updatedAt`, `updatedBy`). Číst i psát ho smí lidé
-  s přístupem k penězům. V záloze z Nastavení zatím není.
 - Stav (V přípravě / Ke spuštění / Aktivní / Ukončená) se počítá z data. Ručně se nastavuje jen
   „Vše připraveno“.
 
@@ -172,6 +134,9 @@ Když se má přihlašovat i jiná doména (např. `kondomshop.cz`), přidej ji 
 - při buildu: `VITE_ALLOWED_DOMAINS=ruzovyslon.cz,kondomshop.cz`
 
 ## Automatické obnovení dat dashboardu
+
+Appka dashboard už neukazuje (viz `docs/dalsi-appka.md`), úloha ale běží dál: připravuje data pro
+další appku a schválené faktury pro náklady kampaní.
 
 Úloha `.github/workflows/dashboard-publikacni-plan.yml` třikrát denně (7:23, 10:23 a 14:23 zimního
 času, v létě o hodinu později) stáhne čtyři zdrojové tabulky, spočítá z nich data dashboardu a uloží
@@ -233,28 +198,27 @@ v Google Cloud console (IAM) potřebuje ještě role *Firebase Rules Admin* a *S
   pro všech devět trhů. Kanály se přejmenují na názvy z Power BI (organický brand Google a Seznam
   dohromady jako „Brand organic“), návštěvy se přepočtou koeficientem jako jinde a součet kanálů musí
   sedět na řádek `TOTAL` trhu. Den, ke kterému čísla běžícího měsíce jsou, je v datech jako
-  `runningThrough`. Dashboard ho u běžícího měsíce píše
-  a meziroční srovnání kanálů neukazuje.
+  `runningThrough`.
 - **Denní čísla**: den se počítá, až když je jeho snímek aspoň dva dny starý (do té doby dobíhají
   faktury). Zobrazuje se měsíc posledního takového dne a dva měsíce před ním, pokud je log má od 1. dne.
   Ke každému dni se ukládají loňské tržby stejného dne v týdnu (o 364 dní dřív) i stejného data
-  (29. únor se srovnává s 28.), dashboard mezi nimi přepíná.
+  (29. únor se srovnává s 28.).
 - **Náklady**: list `Náklady_MKT_<rok>` finančního plánu, každý rok ze svého listu, řádky nad
   `MKT TOTAL` se štítkem Brand / Performance / Ostatní. Projekty pod `MKT TOTAL` se nepočítají.
-  Ke každému měsíci se bere skutečnost, plán z finančního plánu (v dashboardu „Plán FP“, vedený po
-  účtech za celou firmu) a marketingový plán (sloupec „MKT plán“, v dashboardu „Plán MKT“, vedený
+  Ke každému měsíci se bere skutečnost, plán z finančního plánu („Plán FP“, vedený po
+  účtech za celou firmu) a marketingový plán (sloupec „MKT plán“, „Plán MKT“, vedený
   po řádcích). Položka, kterou finanční plán nevyplňuje, tak má aspoň plán marketingový.
   Objednané brandové kampaně (TV, rádio, billboardy, CLV) a plán SMS jsou v tabulce ve sloupci
-  „MKT plán“ daného měsíce, schválené faktury ve „Skutečnosti“; odtud je dashboard bere i pro měsíc,
+  „MKT plán“ daného měsíce, schválené faktury ve „Skutečnosti“; odtud se berou i pro měsíc,
   který ještě běží. K němu úloha navíc ukládá útratu z reklamních systémů od začátku měsíce
   (pole `spend`, z listu `RRRR_MM Kanály výpočet` denního přehledu: Google Ads, Sklik, srovnávače,
-  affiliate, SMS, e-mailing) a dashboard u každé položky ukáže vyšší z obou čísel.
+  affiliate, SMS, e-mailing); u každé položky platí vyšší z obou čísel.
 
 - **Faktury ke kampaním**: list `Schválené FA…` finančního plánu (rozpočtová řádka, číslo dokladu,
   dodavatel, popis, datum plnění, částka bez DPH, měsíc a rok zaúčtování). Úloha ukládá letošní a
   loňské řádky do `plan_invoices/<rok>`, dobropisy a řádky bez částky vynechá. Doklad rozdělený na
   víc řádků nebo měsíců má každou část zvlášť. Když list chybí nebo vypadá jinak, faktury se
-  přeskočí a dashboard se obnoví normálně. Úloha nikdy nepřiřazuje faktury ke kampaním sama: to
+  přeskočí a ostatní data se obnoví normálně. Úloha nikdy nepřiřazuje faktury ke kampaním sama: to
   dělá člověk v okně akce.
 
 Nový měsíc ani nový rok nepotřebují zásah: listy `RRRR_MM Přehled trhů`, `RRRR_MM Křivky targetu`,
@@ -275,9 +239,8 @@ se vynechá a appka to u čísel napíše. Když kampani chybí jediný den, nes
 
 Výsledek se ukládá do `plan_metrics/campaigns`, odděleně od plánu. **Do plánu ani do ručně
 vyplněných nákladů a výsledků (`plan_akce`, `plan_finance`) úloha nikdy nezapisuje.** Appka čísla
-ukáže v detailu kampaně, v seznamu, v exportu a na dashboardu, dokud ve vyhodnocení nikdo nevyplní
-tržby, objednávky nebo návštěvy ručně. Od té chvíle se počítá jen s ručními čísly (aby se ručně
-zadané tržby nedělily objednávkami celého e-shopu) a denní čísla zůstanou u polí pro srovnání.
+teď neukazuje; zůstávají pro další appku. Ručně vyplněné výsledky v `plan_finance` mají přednost
+(aby se ručně zadané tržby nedělily objednávkami celého e-shopu).
 
 Čísla kampaně zůstanou uložená, i když její dny z denního přehledu časem zmizí. Když se v plánu
 změní data nebo domény kampaně, stará čísla přestanou platit a při dalším běhu se spočítají znovu,
@@ -286,7 +249,7 @@ pokud na ty dny denní data ještě dosáhnou. Smazaná kampaň o svá čísla p
 ### Kdy úloha nic nepřepíše
 
 Tabulky jsou cizí pracovní soubory, proto úloha všechno hledá podle popisků a při pochybnosti
-skončí, než aby hádala. Data v dashboardu pak zůstanou, jak byla, a dashboard nahoře ukáže, co se
+skončí, než aby hádala. Uložená data pak zůstanou, jak byla, a `plan_metrics/status` říká, co se
 nepovedlo. Stane se to, když:
 
 - některá tabulka není robotovi nasdílená nebo se nedá stáhnout, nebo je složka se zdrojem prázdná,
@@ -296,7 +259,7 @@ nepovedlo. Stane se to, když:
   ubyla desetina řádků.
 
 Když je velká změna správně (třeba oprava ve zdroji), pusť úlohu ručně se zaškrtnutým *force*.
-Dashboard upozorní i na to, když se úloha dva dny neozvala: GitHub plánované úlohy ve veřejném
+GitHub plánované úlohy ve veřejném
 repozitáři po 60 dnech bez změny v repozitáři sám vypne, zapnout jdou zpátky v Actions.
 
 Rozpočtový model má v listu *Legend* větu, do kterého měsíce je historie skutečnost. Kdyby zmizela,
@@ -409,9 +372,9 @@ npm run build:demo                                        # prázdná ukázka
 npx vite build --mode demo --outDir dist-demo && node scripts/bundle-demo.mjs export-stare-appky.json
 ```
 
-Třetí argument `bundle-demo.mjs` je soubor s daty dashboardu (stejný tvar jako `Metrics`); ukázka
-pak má i dashboard. Soubor se skutečnými čísly nech jen u sebe, nikam ho nenahrávej.
+Třetí argument `bundle-demo.mjs` je datový soubor ranní úlohy; ukázka z něj vezme schválené faktury
+pro „Přidat z faktur“. Soubor se skutečnými čísly nech jen u sebe, nikam ho nenahrávej.
 
 Kontroly: `npm run lint`, `npm run typecheck`, `npm test` (logika: data, stavy, převod starých dat,
-významné dny, náklady a vyhodnocení, výpočty dashboardu, řádky a zápis exportu do tabulky), `npm run test:rules` (pravidla ve Firestore proti emulátoru)
+významné dny, náklady, přehled akce, vrstvy kalendáře, řádky a zápis exportu do tabulky), `npm run test:rules` (pravidla ve Firestore proti emulátoru)
 a `npm run test:dashboard` (úloha, která obnovuje data dashboardu; potřebuje Python a `scripts/dashboard/requirements.txt`).

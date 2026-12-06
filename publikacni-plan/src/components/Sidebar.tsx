@@ -1,4 +1,4 @@
-import { Binoculars, CalendarDays, CalendarHeart, ChartNoAxesCombined, ClipboardList, FileChartColumn, GanttChart, List, LogOut, Monitor, Moon, Plus, Radar, Settings, Store, Sun, X } from 'lucide-react'
+import { CalendarDays, CalendarHeart, ClipboardList, GanttChart, List, LogOut, Monitor, Moon, Plus, Settings, Store, Sun, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { isDemo } from '../config'
 import { logOut } from '../data/store'
@@ -14,11 +14,7 @@ const NAV: [View, string, typeof CalendarDays][] = [
   ['kalendar', 'Kalendář', CalendarDays],
   ['rok', 'Rok', GanttChart],
   ['seznam', 'Seznam', List],
-  ['dashboard', 'Dashboard', ChartNoAxesCombined],
-  ['report', 'Report', FileChartColumn],
-  ['avengers', 'Avengers', Radar],
   ['marketing', 'Marketingový plán', ClipboardList],
-  ['konkurence', 'Konkurence', Binoculars],
   ['nastaveni', 'Nastavení', Settings],
 ]
 
@@ -31,8 +27,6 @@ interface Props {
   filters: Filters
   onFilters: (f: Filters) => void
   showChannels: boolean
-  /** The dashboard and the report hold money data: offered only to people with the finance access. */
-  showDashboard: boolean
   brandCounts: Map<string, number>
   person: Person
   photo: string | null
@@ -58,7 +52,7 @@ function SectionTitle({ children, action }: { children: string; action?: ReactNo
   )
 }
 
-export function Sidebar({ view, onView, lists, filters, onFilters, showChannels, showDashboard, brandCounts, person, photo, onNewPublikace, onNewAkce, onClose }: Props) {
+export function Sidebar({ view, onView, lists, filters, onFilters, showChannels, brandCounts, person, photo, onNewPublikace, onNewAkce, onClose }: Props) {
   const [allChannels, setAllChannels] = useState(false)
   const brands = brandsOf(lists.domains)
   const countries = countriesOf(lists.domains)
@@ -89,7 +83,7 @@ export function Sidebar({ view, onView, lists, filters, onFilters, showChannels,
       </div>
 
       <nav aria-label="Pohledy" className="space-y-0.5">
-        {NAV.filter(([v]) => (v !== 'dashboard' && v !== 'report' && v !== 'avengers') || showDashboard).map(([v, label, Icon]) => (
+        {NAV.map(([v, label, Icon]) => (
           <button
             key={v}
             type="button"
@@ -105,7 +99,7 @@ export function Sidebar({ view, onView, lists, filters, onFilters, showChannels,
         ))}
       </nav>
 
-      {view !== 'nastaveni' && view !== 'dashboard' && view !== 'report' && view !== 'avengers' && view !== 'marketing' && view !== 'konkurence' && (
+      {view !== 'nastaveni' && view !== 'marketing' && (
         <div className="space-y-5">
           <section>
             <SectionTitle action={isFiltered(filters) && (

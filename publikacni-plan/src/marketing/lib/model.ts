@@ -184,8 +184,6 @@ export interface CompetitorAction {
   confidence: string
 }
 
-export type CompetitorInput = Omit<CompetitorAction, 'id'>
-
 export interface Decision {
   key: string
   decision: string
@@ -312,14 +310,6 @@ export function competitorFromRow(row: Row): CompetitorAction | null {
   return {
     id: get(row, CH.id), from, to: to && to >= from ? to : from, competitor, country: get(row, CH.country), channel: get(row, CH.channel),
     what: get(row, CH.what), mechanics: get(row, CH.mechanics), link: get(row, CH.link), source: get(row, CH.source), confidence: get(row, CH.confidence),
-  }
-}
-
-export function competitorToCells(c: CompetitorInput): Record<string, Cell> {
-  return {
-    [CH.from]: toSheetDate(c.from), [CH.to]: c.to && c.to !== c.from ? toSheetDate(c.to) : '', [CH.competitor]: safeText(c.competitor),
-    [CH.country]: safeText(c.country), [CH.channel]: safeText(c.channel), [CH.what]: safeText(c.what), [CH.mechanics]: safeText(c.mechanics),
-    [CH.link]: safeText(c.link), [CH.source]: safeText(c.source), [CH.confidence]: safeText(c.confidence),
   }
 }
 
