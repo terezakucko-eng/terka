@@ -1,0 +1,14 @@
+{
+  "_popis": "Obecná pravidla ochrany dat. Jména lidí a firem sem NEPATŘÍ, ta jdou do pravidla.local.json (mimo git).",
+  "povolene_emaily": [],
+  "povolene_domeny": [],
+  "povolene_hodnoty": [],
+  "cisla_objednavek": [],
+  "preskocit_klice": [
+    "id", "threadid", "messageid", "draftid", "labelid", "fileid", "folderid",
+    "driveid", "spreadsheetid", "documentid", "presentationid", "calendarid",
+    "eventid", "mimetype", "internaldate", "historyid", "etag", "version",
+    "createdtime", "modifiedtime", "starttime", "endtime", "date", "datetime"
+  ],
+  "tridy": {}
+}

@@ -2,6 +2,16 @@
 
 Odpovídej Tereze česky. Pravidla značky a texty: `brand-radce/CLAUDE.md`. Kontrola grafiky: skill `kontrola-grafiky`.
 
+## Ochrana dat – platí vždy (zavedeno 6. 12. 2026)
+
+Podrobnosti, matice agentů a postup při úniku: `ochrana-dat/README.md`.
+- **Červená data nikdy do Claude:** e-maily, telefony, adresy a objednávky zákazníků, smlouvy, marže, nákupní ceny, hesla, tokeny, rodná čísla, karty. Oranžová (výsledky kampaní, tržby) jen agregovaně a bez jmen. Zelená (visualbook, texty kampaní, veřejný web) smí všude.
+- **Tokeny jako `<EMAIL_1>`, `<OSOBA_2>`, `[UTAJENO:…]` jsou záměr** (hooky v `.claude/hooks/ochrana.py`). Nesnaž se je „opravit“ ani odhadnout původní hodnotu. Do konceptů e-mailů a na Disk je piš tak, jak jsou, hook je při volání nástroje vrátí na skutečné hodnoty.
+- Nečti `ochrana-dat/.mapa/` ani `ochrana-dat/pravidla.local.json` a nikam je nevypisuj.
+- Jména, e-maily ani čísla zákazníků nezapisuj do souborů v repozitáři, do commitů, PR ani do Basecampu. Exporty se zákazníky patří do `data-private/` (mimo git).
+- Odeslání, přeposlání, sdílení a mazání (Gmail, Disk) vždy potvrzuje Tereza.
+- Když hook blokuje zbytečně nebo něco nechytá, neobcházej to. Řekni to Tereze, doplní se pravidlo a test.
+
 ## Maskot slon (visualbook, aktualizováno 30. 11. 2026)
 
 Zdroj: https://ruzovyslon.visualbook.pro/graficke-prvky a /strategie-znacky. Platí přednostně před starším textem v `brand-radce/`.

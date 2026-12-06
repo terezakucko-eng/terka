@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Testy hooků (skutečný skript jako podproces). Spuštění: python3 ochrana-dat/test_hooks.py"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HOOK = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "ochrana.py"
+RC = "800101/0006"
+
+
+class Hook(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        d = Path(self.tmp.name)
+        self.log = d / "ochrana.jsonl"
+        self.env = {
+            **os.environ,
+            "OCHRANA_MAPA": str(d / "mapa.json"),
+            "OCHRANA_LOG": str(self.log),
+            "OCHRANA_PRAVIDLA_LOKALNI": str(d / "neexistuje.json"),
+        }
+        self.env.pop("OCHRANA_REZIM", None)
+
+    def spust(self, rezim, data, **env):
+        p = subprocess.run(
+            [sys.executable, str(HOOK), rezim],
+            input=data if isinstance(data, str) else json.dumps(data),
+            capture_output=True, text=True, env={**self.env, **env}, timeout=20,
+        )
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return (json.loads(p.stdout) if p.stdout.strip() else None), p.stderr
+
+
+class Prompt(Hook):
+    def test_blokuje_a_neopakuje_puvodni_udaj(self):
+        vyst, _ = self.spust("prompt", {"prompt": "Napiš jana@firma.cz že máme akci"})
+        self.assertEqual(vyst["decision"], "block")
+        self.assertIn("<EMAIL_1>", vyst["reason"])
+        self.assertNotIn("jana@firma.cz", json.dumps(vyst))
+        self.assertTrue(vyst["hookSpecificOutput"]["suppressOriginalPrompt"])
+
+    def test_cisty_prompt_projde(self):
+        self.assertIsNone(self.spust("prompt", {"prompt": "Navrhni banner se slevou 20 % na AkuWand"})[0])
+
+    def test_povoleno_projde_ale_ne_u_tajemstvi(self):
+        self.assertIsNone(self.spust("prompt", {"prompt": "[povoleno] Napiš jana@firma.cz"})[0])
+        vyst, _ = self.spust("prompt", {"prompt": f"[povoleno] RČ {RC}"})
+        self.assertEqual(vyst["decision"], "block")
+        self.assertNotIn("800101", json.dumps(vyst))
+
+    def test_rezimy(self):
+        d = {"prompt": "Napiš jana@firma.cz"}
+        vyst, _ = self.spust("prompt", d, OCHRANA_REZIM="varuj")
+        self.assertNotIn("decision", vyst)
+        self.assertIn("EMAIL ×1", vyst["hookSpecificOutput"]["additionalContext"])
+        self.assertIsNone(self.spust("prompt", d, OCHRANA_REZIM="vypnuto")[0])
+        # tajemství blokuje i v režimu varuj
+        vyst, _ = self.spust("prompt", {"prompt": "heslo: Tajne1234"}, OCHRANA_REZIM="varuj")
+        self.assertEqual(vyst["decision"], "block")
+
+    def test_log_neobsahuje_hodnoty(self):
+        self.spust("prompt", {"prompt": f"jana@firma.cz a {RC}"})
+        obsah = self.log.read_text(encoding="utf-8")
+        self.assertIn("EMAIL", obsah)
+        self.assertNotIn("jana@firma.cz", obsah)
+        self.assertNotIn("800101", obsah)
+
+
+class Vystup(Hook):
+    def odpoved(self, tool_response, nastroj="mcp__Gmail__get_thread"):
+        return {"tool_name": nastroj, "tool_input": {}, "tool_response": tool_response}
+
+    def test_json_v_retezci_zachova_id(self):
+        telo = json.dumps({"threadId": "18c2f4a1b2c3d4e5", "messages": [{"from": "jana@firma.cz", "body": "Volej 777 123 456"}]})
+        vyst, _ = self.spust("vystup", self.odpoved(telo))
+        novy = json.loads(vyst["hookSpecificOutput"]["updatedToolOutput"])
+        self.assertEqual(novy["threadId"], "18c2f4a1b2c3d4e5")
+        self.assertEqual(novy["messages"][0]["from"], "<EMAIL_1>")
+        self.assertEqual(novy["messages"][0]["body"], "Volej <TELEFON_1>")
+
+    def test_content_bloky_a_mcp_varianta(self):
+        odp = {"content": [{"type": "text", "text": "Od jana@firma.cz"}], "isError": False}
+        vyst, _ = self.spust("vystup", self.odpoved(odp))
+        h = vyst["hookSpecificOutput"]
+        self.assertEqual(h["updatedToolOutput"]["content"][0]["text"], "Od <EMAIL_1>")
+        self.assertEqual(h["updatedMCPToolOutput"][0]["text"], "Od <EMAIL_1>")
+        self.assertFalse(h["updatedToolOutput"]["isError"])
+
+    def test_bez_nalezu_nebo_ne_mcp_nic(self):
+        self.assertIsNone(self.spust("vystup", self.odpoved("Žádné osobní údaje"))[0])
+        self.assertIsNone(self.spust("vystup", self.odpoved("jana@firma.cz", nastroj="Bash"))[0])
+
+    def test_text_ktery_jen_vypada_jako_json_se_nerozbije(self):
+        vyst, _ = self.spust("vystup", self.odpoved("[Draft] pro jana@firma.cz {nedokončené"))
+        self.assertEqual(vyst["hookSpecificOutput"]["updatedToolOutput"], "[Draft] pro <EMAIL_1> {nedokončené")
+
+
+class Odchozi(Hook):
+    def test_cele_kolo_vystup_pak_odchozi(self):
+        self.spust("vystup", {"tool_name": "mcp__Gmail__get_thread", "tool_response": "Od jana@firma.cz"})
+        vstup = {"to": "<EMAIL_1>", "subject": "Akce", "threadId": "t1"}
+        vyst, _ = self.spust("odchozi", {"tool_name": "mcp__Gmail__create_draft", "tool_input": vstup})
+        novy = vyst["hookSpecificOutput"]["updatedInput"]
+        self.assertEqual(novy, {"to": "jana@firma.cz", "subject": "Akce", "threadId": "t1"})
+
+    def test_bez_mapy_nebo_bez_tokenu_nic(self):
+        self.assertIsNone(self.spust("odchozi", {"tool_name": "mcp__Gmail__create_draft", "tool_input": {"to": "<EMAIL_1>"}})[0])
+        self.spust("vystup", {"tool_name": "mcp__Gmail__get_thread", "tool_response": "jana@firma.cz"})
+        self.assertIsNone(self.spust("odchozi", {"tool_name": "mcp__Gmail__create_draft", "tool_input": {"to": "x"}})[0])
+
+
+class Odolnost(Hook):
+    def test_vadny_vstup_nesmi_shodit_session(self):
+        vyst, chyba = self.spust("prompt", "to není json")
+        self.assertIsNone(vyst)
+        self.assertIn("ochrana pro tento krok neproběhla", chyba)
+        self.assertIn("CHYBA-hooku", self.log.read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

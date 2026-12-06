@@ -1,0 +1,7 @@
+{
+  "_popis": "Zkopíruj jako pravidla.local.json (soubor je v .gitignore) a doplň vlastní údaje. Hvězdička na konci je kmen: 'Novák*' zachytí Novák, Nováková, Novákovi, Novákem.",
+  "jmena": ["Jméno Příjmení", "Příjmení*", "Název dodavatele s.r.o.", "Dodavatel*"],
+  "cisla_objednavek": ["\\bOBJ-\\d{6,}\\b"],
+  "povolene_emaily": ["info@example.cz"],
+  "povolene_domeny": ["example.cz"]
+}

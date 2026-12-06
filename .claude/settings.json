@@ -9,6 +9,41 @@
           }
         ]
       }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/ochrana.py\" prompt",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^mcp__(Gmail|Google_Drive|Google_Docs|Google_Sheets|Google_Calendar|Google_Slides)__",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/ochrana.py\" odchozi",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__(Gmail|Google_Drive|Google_Docs|Google_Sheets|Google_Calendar|Google_Slides)__",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/ochrana.py\" vystup",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   },
   "permissions": {
@@ -28,6 +63,27 @@
       "mcp__Gmail__label_thread",
       "mcp__Gmail__unlabel_thread",
       "mcp__Gmail__create_label"
+    ],
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/secrets/**)",
+      "Read(**/credentials*.json)",
+      "Read(~/.config/basecamp/**)",
+      "Read(./data-private/**)",
+      "Read(./ochrana-dat/.mapa/**)",
+      "Read(./ochrana-dat/pravidla.local.json)",
+      "Bash(printenv *)",
+      "Bash(env)"
+    ],
+    "ask": [
+      "mcp__Gmail__send_message",
+      "mcp__Gmail__reply",
+      "mcp__Gmail__forward",
+      "mcp__Gmail__trash_message",
+      "mcp__Gmail__trash_thread",
+      "mcp__Google_Drive__share_file",
+      "mcp__Google_Drive__trash_file"
     ]
   }
 }

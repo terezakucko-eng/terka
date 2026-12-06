@@ -1,1 +1,7 @@
 __pycache__/
+# Ochrana dat: mapa token <-> hodnota, lokální jména a logy nikdy do gitu
+ochrana-dat/.mapa/
+ochrana-dat/log/
+ochrana-dat/pravidla.local.json
+data-private/
+*.pseudo-map.json
