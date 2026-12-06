@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { hostOf, lengthText, linkParts, marketsByBrand, webUrl, whenText } from '../../src/marketing/lib/detail'
-import { type Lists } from '../../src/marketing/lib/model'
+import { hostOf, lengthText, linkParts, webUrl, whenText } from '../src/lib/detail'
 
-describe('links in the summary of an activity', () => {
+describe('links in the summary of an item', () => {
   it('makes only web addresses clickable', () => {
     expect(webUrl(' https://example.com/a?b=1 ')).toBe('https://example.com/a?b=1')
     expect(webUrl('http://example.com')).toBe('http://example.com')
@@ -29,7 +28,7 @@ describe('links in the summary of an activity', () => {
   })
 })
 
-describe('when an activity is, in words', () => {
+describe('when an item is, in words', () => {
   it('gives the length', () => {
     expect(lengthText('2026-12-01', '2026-12-01')).toBe('1 den')
     expect(lengthText('2026-12-01', '2026-12-03')).toBe('3 dny')
@@ -48,16 +47,5 @@ describe('when an activity is, in words', () => {
     expect(whenText('2026-12-01', '2026-12-15', today)).toBe('běží, zbývá 10 dní')
     expect(whenText('2026-12-01', '2026-12-04', today)).toBe('skončila včera')
     expect(whenText('2026-11-16', '2026-11-30', today)).toBe('skončila před 5 dny')
-  })
-})
-
-describe('markets under their brands', () => {
-  const market = (code: string, brand: string, country: string) => ({ code, brand, country, color: '#000000', margin: null, active: true })
-  const lists = { markets: [market('A CZ', 'Značka A', 'CZ'), market('A SK', 'Značka A', 'SK'), market('B CZ', 'Značka B', 'CZ')] } as Lists
-
-  it('groups them in the order of the lists and keeps what the lists do not know', () => {
-    expect(marketsByBrand(lists, ['B CZ', 'A SK', 'A CZ'])).toEqual([{ brand: 'Značka A', countries: ['CZ', 'SK'] }, { brand: 'Značka B', countries: ['CZ'] }])
-    expect(marketsByBrand(lists, ['A CZ', 'Starý trh'])).toEqual([{ brand: 'Značka A', countries: ['CZ'] }, { brand: '', countries: ['Starý trh'] }])
-    expect(marketsByBrand(lists, [])).toEqual([])
   })
 })

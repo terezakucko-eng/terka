@@ -1,9 +1,8 @@
 import { ChevronLeft, ChevronRight, ExternalLink, Menu, Plus, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Agenda } from './components/Agenda'
-import { MarketingView } from './marketing/MarketingView'
 import { ItemDetail } from './components/ItemDetail'
-import { LayerNote, LayersControl } from './components/Layers'
+import { LayersControl } from './components/Layers'
 import { Login } from './components/Login'
 import { MonthCalendar, pubHue } from './components/MonthCalendar'
 import { PlanProblems, SheetStatus } from './components/SheetStatus'
@@ -13,9 +12,9 @@ import { type TimelineItem, YearTimeline } from './components/YearTimeline'
 import { isDemo } from './config'
 import { SheetsGate } from './google/SheetsGate'
 import { planUrl, usePlan } from './data/planSheet'
-import { useCalendarOverlay } from './data/sheetLayers'
 import { useAuth } from './data/store'
 import { hue } from './lib/colors'
+import { calendarOverlay } from './lib/calendarLayers'
 import { daysInMonth, formatRange, iso, todayISO, yearOf, monthOf, monthTitle, type ISODate } from './lib/dates'
 import { isFiltered, matchAkce, matchPublikace } from './lib/filters'
 import { HELP } from './lib/help'
@@ -23,7 +22,7 @@ import { type Layers, rememberLayers } from './lib/layers'
 import { domainSummary, storeSummary } from './lib/format'
 import { type Akce, brandsOf, costTotal, DEFAULT_LISTS, type Lists, type Person, type Publikace, SIGNIFICANT_DAY, splitDomain, statusOf, uniq } from './lib/model'
 import { type Tab, TABS } from './lib/sheetPlan'
-import { money } from './marketing/lib/parse'
+import { money } from './lib/parse'
 import { useUrlState } from './lib/urlState'
 
 export default function App() {
@@ -58,19 +57,17 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
   const toast = useToast()
   const today = todayISO()
   const { year, month0, view, filters } = state
-  const calendarView = view === 'kalendar' || view === 'rok'
-  const plan = usePlan(calendarView)
+  const plan = usePlan(true)
   const data = plan.data
   const lists = data?.lists ?? DEFAULT_LISTS
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
-  // Read-only layers of the calendar and the timeline (public holidays, marketing plan, competition).
-  const { overlay, sheet } = useCalendarOverlay(state.layers, calendarView, filters, lists.domains, true, today)
+  // Read-only layer of the calendar and the timeline: public holidays.
+  const overlay = useMemo(() => calendarOverlay(state.layers, filters, lists.domains), [state.layers, filters, lists.domains])
   const setLayers = (layers: Layers) => {
     rememberLayers(layers)
     update({ layers })
   }
-  const openMarketing = () => update({ view: 'marketing' })
   const noSheet = () => toast(NO_SHEET)
 
   const allAkce = useMemo(() => data?.akce ?? [], [data])
@@ -225,7 +222,6 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
             </div>
           )}
           <PlanProblems problems={data.problems} rowUrl={(p) => planUrl(p.tab, p.row || undefined)} />
-          <LayerNote sheet={sheet} onOpenMarketing={openMarketing} />
           {view === 'kalendar' && (
             <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_300px]">
               <MonthCalendar
@@ -245,7 +241,6 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                 activeLegend={state.colors === 'kanal' ? filters.channels : state.colors === 'znacka' ? filters.brands : []}
                 layers={state.layers}
                 overlay={overlay}
-                onOpenMarketing={openMarketing}
               />
               <Agenda
                 className="max-md:order-first 2xl:sticky 2xl:top-6 2xl:max-h-[calc(100vh-3rem)] 2xl:overflow-y-auto 2xl:pr-1"
@@ -271,7 +266,6 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
               onOpen={open}
               layers={state.layers}
               overlay={overlay}
-              onOpenMarketing={openMarketing}
             />
           )}
         </>
@@ -308,9 +302,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
         </div>
 
         <main className="space-y-6 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
-          {view === 'marketing' ? (
-            <MarketingView person={person} />
-          ) : isDemo ? (
+          {isDemo ? (
             calendar
           ) : (
             <SheetsGate email={person.email} what="Publikační plán se čte z Google Tabulky „Publikační plán“. Píše se přímo do ní, appka ho jen ukazuje.">

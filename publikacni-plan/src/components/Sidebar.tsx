@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarHeart, ClipboardList, ExternalLink, FileSpreadsheet, LogOut, Monitor, Moon, Plus, Store, Sun, X } from 'lucide-react'
+import { CalendarDays, CalendarHeart, ExternalLink, FileSpreadsheet, LogOut, Monitor, Moon, Plus, Store, Sun, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { isDemo } from '../config'
 import { logOut } from '../data/store'
@@ -13,7 +13,6 @@ import { cx, Hint, LinkButton, toggle } from './ui'
 /** The month and the year are one page with a switch; the plan itself is edited in the spreadsheet. */
 const NAV: [View, string, typeof CalendarDays][] = [
   ['kalendar', 'Kalendář', CalendarDays],
-  ['marketing', 'Marketingový plán', ClipboardList],
 ]
 
 const SHOWN_CHANNELS = 8
@@ -119,100 +118,98 @@ export function Sidebar({ view, onView, lists, filters, onFilters, showChannels,
         </a>
       </nav>
 
-      {view !== 'marketing' && (
-        <div className="space-y-5">
-          <section>
-            <SectionTitle action={isFiltered(filters) && (
-              <button type="button" onClick={() => onFilters({ ...EMPTY_FILTERS, q: filters.q })} className="text-[11px] font-semibold text-accent hover:underline">
-                Zrušit filtry
-              </button>
-            )}>
-              Značky
-            </SectionTitle>
-            <div className="space-y-0.5">
-              {brands.map((b) => {
-                const on = filters.brands.includes(b)
-                return (
-                  <button
-                    key={b}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => onFilters({ ...filters, brands: toggle(filters.brands, b) })}
-                    className={cx('flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition', on ? 'bg-raised font-semibold text-ink' : 'text-muted hover:bg-raised hover:text-ink')}
-                  >
-                    <span className={cx('flex size-4 items-center justify-center rounded-[5px] ring-1', on ? 'ring-transparent' : 'ring-line-strong')} style={on ? { background: hue(b) } : undefined} aria-hidden>
-                      {on && <span className="size-1.5 rounded-full bg-white" />}
-                    </span>
-                    <span className="flex-1 text-left">{b}</span>
-                    <span className="text-xs text-faint tabular-nums">{brandCounts.get(b) ?? 0}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-
-          <section>
-            <SectionTitle>Země</SectionTitle>
-            <div className="grid grid-cols-4 gap-1 px-1">
-              {countries.map((c) => {
-                const on = filters.countries.includes(c)
-                return (
-                  <button
-                    key={c}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => onFilters({ ...filters, countries: toggle(filters.countries, c) })}
-                    className={cx('rounded-md py-1.5 text-xs font-bold tracking-wide transition', on ? 'bg-ink text-surface' : 'bg-raised text-muted hover:text-ink')}
-                  >
-                    {c}
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-
-          {lists.stores.length > 0 && (
-            <section>
-              <SectionTitle>Prodejny</SectionTitle>
-              <div className="space-y-0.5">
-                {lists.stores.map((st) => {
-                  const on = filters.stores.includes(st)
-                  return (
-                    <label key={st} className={cx('flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1 text-[13px] transition hover:bg-raised', on ? 'font-semibold text-ink' : 'text-muted')}>
-                      <input type="checkbox" className="size-3.5 accent-accent" checked={on} onChange={() => onFilters({ ...filters, stores: toggle(filters.stores, st) })} />
-                      <Store className="size-3.5 shrink-0 text-faint" aria-hidden />
-                      <span className="truncate">{st}</span>
-                    </label>
-                  )
-                })}
-              </div>
-            </section>
-          )}
-
-          {showChannels && (
-            <section>
-              <SectionTitle>Kanály</SectionTitle>
-              <div className="space-y-0.5">
-                {channels.map((c) => {
-                  const on = filters.channels.includes(c)
-                  return (
-                    <label key={c} className={cx('flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1 text-[13px] transition hover:bg-raised', on ? 'font-semibold text-ink' : 'text-muted')}>
-                      <input type="checkbox" className="size-3.5 accent-accent" checked={on} onChange={() => onFilters({ ...filters, channels: toggle(filters.channels, c) })} />
-                      <span className="size-2 shrink-0 rounded-full" style={{ background: hue(c) }} aria-hidden />
-                      <span className="truncate">{c}</span>
-                    </label>
-                  )
-                })}
-              </div>
-              {lists.channels.length > SHOWN_CHANNELS && (
-                <button type="button" onClick={() => setAllChannels((v) => !v)} className="mt-1 px-2 text-xs font-semibold text-muted hover:text-ink">
-                  {allChannels ? 'Méně' : `Všech ${lists.channels.length} kanálů`}
+      <div className="space-y-5">
+        <section>
+          <SectionTitle action={isFiltered(filters) && (
+            <button type="button" onClick={() => onFilters({ ...EMPTY_FILTERS, q: filters.q })} className="text-[11px] font-semibold text-accent hover:underline">
+              Zrušit filtry
+            </button>
+          )}>
+            Značky
+          </SectionTitle>
+          <div className="space-y-0.5">
+            {brands.map((b) => {
+              const on = filters.brands.includes(b)
+              return (
+                <button
+                  key={b}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onFilters({ ...filters, brands: toggle(filters.brands, b) })}
+                  className={cx('flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition', on ? 'bg-raised font-semibold text-ink' : 'text-muted hover:bg-raised hover:text-ink')}
+                >
+                  <span className={cx('flex size-4 items-center justify-center rounded-[5px] ring-1', on ? 'ring-transparent' : 'ring-line-strong')} style={on ? { background: hue(b) } : undefined} aria-hidden>
+                    {on && <span className="size-1.5 rounded-full bg-white" />}
+                  </span>
+                  <span className="flex-1 text-left">{b}</span>
+                  <span className="text-xs text-faint tabular-nums">{brandCounts.get(b) ?? 0}</span>
                 </button>
-              )}
-            </section>
-          )}
-        </div>
-      )}
+              )
+            })}
+          </div>
+        </section>
+
+        <section>
+          <SectionTitle>Země</SectionTitle>
+          <div className="grid grid-cols-4 gap-1 px-1">
+            {countries.map((c) => {
+              const on = filters.countries.includes(c)
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onFilters({ ...filters, countries: toggle(filters.countries, c) })}
+                  className={cx('rounded-md py-1.5 text-xs font-bold tracking-wide transition', on ? 'bg-ink text-surface' : 'bg-raised text-muted hover:text-ink')}
+                >
+                  {c}
+                </button>
+              )
+            })}
+          </div>
+        </section>
+
+        {lists.stores.length > 0 && (
+          <section>
+            <SectionTitle>Prodejny</SectionTitle>
+            <div className="space-y-0.5">
+              {lists.stores.map((st) => {
+                const on = filters.stores.includes(st)
+                return (
+                  <label key={st} className={cx('flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1 text-[13px] transition hover:bg-raised', on ? 'font-semibold text-ink' : 'text-muted')}>
+                    <input type="checkbox" className="size-3.5 accent-accent" checked={on} onChange={() => onFilters({ ...filters, stores: toggle(filters.stores, st) })} />
+                    <Store className="size-3.5 shrink-0 text-faint" aria-hidden />
+                    <span className="truncate">{st}</span>
+                  </label>
+                )
+              })}
+            </div>
+          </section>
+        )}
+
+        {showChannels && (
+          <section>
+            <SectionTitle>Kanály</SectionTitle>
+            <div className="space-y-0.5">
+              {channels.map((c) => {
+                const on = filters.channels.includes(c)
+                return (
+                  <label key={c} className={cx('flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1 text-[13px] transition hover:bg-raised', on ? 'font-semibold text-ink' : 'text-muted')}>
+                    <input type="checkbox" className="size-3.5 accent-accent" checked={on} onChange={() => onFilters({ ...filters, channels: toggle(filters.channels, c) })} />
+                    <span className="size-2 shrink-0 rounded-full" style={{ background: hue(c) }} aria-hidden />
+                    <span className="truncate">{c}</span>
+                  </label>
+                )
+              })}
+            </div>
+            {lists.channels.length > SHOWN_CHANNELS && (
+              <button type="button" onClick={() => setAllChannels((v) => !v)} className="mt-1 px-2 text-xs font-semibold text-muted hover:text-ink">
+                {allChannels ? 'Méně' : `Všech ${lists.channels.length} kanálů`}
+              </button>
+            )}
+          </section>
+        )}
+      </div>
 
       <div className="mt-auto space-y-3 border-t border-line px-2 pt-4">
         {!isDemo && <ThemeSwitch />}

@@ -84,3 +84,27 @@ export function nthWeekday(year: number, month0: number, wd: number, n: number):
   const first = iso(year, month0, 1)
   return addDays(first, ((wd - weekday(first) + 7) % 7) + (n - 1) * 7)
 }
+
+const valid = (y: number, m: number, d: number): ISODate | null => {
+  if (!(y >= 1900 && y <= 2200 && m >= 1 && m <= 12 && d >= 1 && d <= daysInMonth(y, m - 1))) return null
+  return iso(y, m - 1, d)
+}
+
+/**
+ * Reads a date the way the sheet shows it: '4. 11. 2026', '4.11.2026', '2026-11-04',
+ * each optionally followed by a time. Returns null for anything else.
+ */
+export function parseDate(raw: unknown): ISODate | null {
+  if (typeof raw !== 'string') return null
+  const s = raw.trim()
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s].*)?$/.exec(s)
+  if (m) return valid(Number(m[1]), Number(m[2]), Number(m[3]))
+  m = /^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})(?:\s.*)?$/.exec(s)
+  if (m) return valid(Number(m[3]), Number(m[2]), Number(m[1]))
+  m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s)
+  if (m) return valid(Number(m[3]), Number(m[2]), Number(m[1]))
+  // A cell without a date format shows the date as a day count since 30. 12. 1899, with the time as a decimal part.
+  m = /^(\d{5})(?:[.,]\d+)?$/.exec(s)
+  if (m && Number(m[1]) >= 36526 && Number(m[1]) <= 73415) return toISO(new Date(Date.UTC(1899, 11, 30) + Number(m[1]) * DAY))
+  return null
+}

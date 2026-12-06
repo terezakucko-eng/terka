@@ -1,46 +1,19 @@
-import { ArrowUpRight, Layers as LayersIcon, X } from 'lucide-react'
-import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { Layers as LayersIcon, X } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { type SheetLayers } from '../data/sheetLayers'
-import { barLabel, type LayerBar } from '../lib/calendarLayers'
 import { hue, tint } from '../lib/colors'
 import { formatDate, MONTHS, monthOf, WEEKDAYS, weekday, type ISODate } from '../lib/dates'
 import { type Layer, LAYER_TEXT, type Layers, LAYERS } from '../lib/layers'
 import { holidayWhere, type PublicHoliday } from '../lib/publicHolidays'
-import { Button, cx } from './ui'
+import { cx } from './ui'
 
-/**
- * How the read-only layers look, in one place for the calendar, the timeline and the legend. They stay
- * quieter than the plan: no hue of their own, small type; an outline is the marketing plan, grey hatching
- * the competition, a grey tag a public holiday.
- */
-export const MARKETING_BAR = 'border border-muted/50 bg-surface/70 text-muted hover:border-muted hover:text-ink'
-export const RIVAL_BAR = 'border border-transparent text-muted hover:text-ink'
-export const RIVAL_HATCH: CSSProperties = {
-  backgroundColor: 'color-mix(in oklab, var(--faint) 12%, var(--surface))',
-  backgroundImage: 'repeating-linear-gradient(135deg, color-mix(in oklab, var(--faint) 38%, transparent) 0 1px, transparent 1px 5px)',
-}
+/** How a public holiday looks in the calendar, the timeline and the legend: a grey tag, quieter than the plan. */
 export const HOLIDAY_TAG = 'rounded bg-raised font-medium text-muted ring-1 ring-line ring-inset'
-
-/** A bar that goes on past the edge of what is shown stays open on that side. */
-export const barClass = (b: LayerBar, cutStart = false, cutEnd = false): string =>
-  cx(b.kind === 'marketing' ? MARKETING_BAR : RIVAL_BAR, cutStart ? 'rounded-l-none border-l-0' : 'rounded-l-[5px]', cutEnd ? 'rounded-r-none border-r-0' : 'rounded-r-[5px]')
-export const barStyle = (b: LayerBar): CSSProperties | undefined => (b.kind === 'marketing' ? undefined : RIVAL_HATCH)
-
-/** The channel or the competitor in bold, then what it is. Text that lies on the hatching gets a plain plate. */
-export function BarText({ bar, onHatch = false }: { bar: LayerBar; onHatch?: boolean }) {
-  const text = <><span className="font-bold">{bar.tag}</span> · {bar.text}</>
-  return onHatch && bar.kind === 'konkurence' ? <span className="-mx-1 rounded-[3px] bg-surface/85 px-1">{text}</span> : text
-}
-
-export const barTitle = (b: LayerBar): string => [b.kind === 'marketing' ? 'Marketingový plán' : 'Konkurence', barLabel(b), ...b.rows.filter(([k]) => k === 'Termín').map(([, v]) => v)].join('\n')
 
 function Swatch({ layer }: { layer: Layer }) {
   const box = 'inline-block h-3 w-5 shrink-0 rounded-[4px]'
   if (layer === 'dny') return <span className={cx(box, 'text-center text-[11px] leading-3 font-semibold text-info')} aria-hidden>✦</span>
   if (layer === 'svatky') return <span className={cx(HOLIDAY_TAG, box, 'text-center text-[8px] leading-3')} aria-hidden>CZ</span>
-  if (layer === 'marketing') return <span className={cx(MARKETING_BAR, box)} aria-hidden />
-  if (layer === 'konkurence') return <span className={box} style={RIVAL_HATCH} aria-hidden />
   const h = hue('Hlavní kampaň')
   return <span className={box} style={{ background: tint(h, 20), boxShadow: `inset 3px 0 0 ${h}` }} aria-hidden />
 }
@@ -135,7 +108,7 @@ export function LayersControl({ layers, onChange }: { layers: Layers; onChange: 
 
 /** Explains the read-only layers that are on; with the default layers there is nothing to explain. */
 export function LayerLegend({ layers, className }: { layers: Layers; className?: string }) {
-  const shown = (['svatky', 'marketing', 'konkurence'] as const).filter((l) => layers[l])
+  const shown = (['svatky'] as const).filter((l) => layers[l])
   if (shown.length === 0) return null
   return (
     <div className={cx('flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-xs text-muted', className)} role="group" aria-label="Legenda vrstev">
@@ -147,33 +120,13 @@ export function LayerLegend({ layers, className }: { layers: Layers; className?:
   )
 }
 
-/** State of the layers that read the marketing plan's spreadsheet: one quiet line above the calendar. */
-export function LayerNote({ sheet, onOpenMarketing }: { sheet: SheetLayers; onOpenMarketing: () => void }) {
-  if (sheet.status === 'off' || sheet.status === 'ready') return null
-  const box = 'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-raised px-4 py-2.5 text-[13px] text-muted'
-  if (sheet.status === 'loading') return <p className={box} role="status">Načítám marketingový plán…</p>
-  if (sheet.status === 'error') {
-    return (
-      <div className={box} role="status">
-        <span className="min-w-0 flex-1 basis-64"><strong className="font-semibold text-ink">Vrstvy z marketingového plánu se nenačetly.</strong> {sheet.message}</span>
-        <Button className="px-2.5 py-1 text-xs" onClick={sheet.retry}>Zkusit znovu</Button>
-      </div>
-    )
-  }
-  return (
-    <div className={box} role="status">
-      <span className="min-w-0 flex-1 basis-64">
-        <strong className="font-semibold text-ink">Vrstvy z marketingového plánu jsou zatím prázdné.</strong> Čtou Google Tabulku a ta teď není připojená. Připojíš ji v záložce Marketingový plán.
-      </span>
-      <Button className="px-2.5 py-1 text-xs" onClick={onOpenMarketing}>Otevřít Marketingový plán</Button>
-    </div>
-  )
+/** Holidays of one day, or of a whole year (then each line carries its date). */
+export interface LayerDetailData {
+  kind: 'svatky'
+  title: string
+  holidays: PublicHoliday[]
+  dated: boolean
 }
-
-export type LayerDetailData =
-  | { kind: 'bar'; bar: LayerBar }
-  /** Holidays of one day, or of a whole year (then each line carries its date). */
-  | { kind: 'svatky'; title: string; holidays: PublicHoliday[]; dated: boolean }
 
 export const dayTitle = (day: ISODate): string => `${WEEKDAYS[weekday(day)]} ${formatDate(day)}`
 
@@ -200,8 +153,8 @@ function HolidayLines({ holidays, dated }: { holidays: PublicHoliday[]; dated: b
   )
 }
 
-/** Small read-only card for an item of a layer. Closes with Escape or a click outside and gives focus back. */
-export function LayerDetail({ detail, onClose, onOpenMarketing }: { detail: LayerDetailData; onClose: () => void; onOpenMarketing: () => void }) {
+/** Small read-only card with the public holidays of a day or a year. Closes with Escape or a click outside and gives focus back. */
+export function LayerDetail({ detail, onClose }: { detail: LayerDetailData; onClose: () => void }) {
   const id = useId()
   const close = useRef(onClose)
   useEffect(() => {
@@ -222,29 +175,7 @@ export function LayerDetail({ detail, onClose, onOpenMarketing }: { detail: Laye
     }
   }, [])
 
-  const layer: Layer = detail.kind === 'svatky' ? 'svatky' : detail.bar.kind
-  let title: string, body: ReactNode
-  if (detail.kind === 'svatky') {
-    title = detail.title
-    body = (
-      <>
-        <HolidayLines holidays={detail.holidays} dated={detail.dated} />
-        <p className="mt-3 text-[11px] leading-snug text-faint">Celostátní dny pracovního klidu podle zákonů jednotlivých zemí. Přesuny volna na jiný den a jednorázové volné dny tu nejsou.</p>
-      </>
-    )
-  } else {
-    title = detail.bar.title
-    body = (
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[13px]">
-        {detail.bar.rows.map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="text-muted">{k}</dt>
-            <dd className="text-ink">{v}</dd>
-          </div>
-        ))}
-      </dl>
-    )
-  }
+  const layer: Layer = detail.kind
 
   return createPortal(
     <div className="fade-in fixed inset-0 z-[65] flex items-end justify-center bg-ink/25 p-3 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -252,19 +183,16 @@ export function LayerDetail({ detail, onClose, onOpenMarketing }: { detail: Laye
         <header className="flex items-start gap-3 px-4 pt-4 pb-3">
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 text-[11px] font-bold tracking-[0.08em] text-faint uppercase"><Swatch layer={layer} /> {LAYER_TEXT[layer].label}</p>
-            <h2 id={id} className="mt-1 font-display text-lg leading-snug font-semibold break-words text-ink">{title}</h2>
+            <h2 id={id} className="mt-1 font-display text-lg leading-snug font-semibold break-words text-ink">{detail.title}</h2>
           </div>
           <button type="button" onClick={onClose} autoFocus className="rounded-lg p-1.5 text-muted hover:bg-raised hover:text-ink" aria-label="Zavřít">
             <X className="size-5" />
           </button>
         </header>
-        <div className="overflow-y-auto px-4 pb-4">{body}</div>
-        {detail.kind === 'bar' && (
-          <footer className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3">
-            <Button className="px-2.5 py-1.5 text-[13px]" onClick={onOpenMarketing}>Otevřít v Marketingovém plánu <ArrowUpRight className="size-4" aria-hidden /></Button>
-            <span className="text-[11px] text-faint">Tady jen ke čtení.</span>
-          </footer>
-        )}
+        <div className="overflow-y-auto px-4 pb-4">
+          <HolidayLines holidays={detail.holidays} dated={detail.dated} />
+          <p className="mt-3 text-[11px] leading-snug text-faint">Celostátní dny pracovního klidu podle zákonů jednotlivých zemí. Přesuny volna na jiný den a jednorázové volné dny tu nejsou.</p>
+        </div>
       </div>
     </div>,
     document.body,
