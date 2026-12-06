@@ -7,12 +7,10 @@ import type { User } from 'firebase/auth'
 import { useMemo, useSyncExternalStore } from 'react'
 import { significantDayId, significantDays } from '../lib/holidays'
 import type { ExportState } from '../lib/exportState'
-import { type AutoResults, cleanFinance, type Finance, type FinanceAccess, normalizeAutoResults } from '../lib/finance'
+import { cleanFinance, type Finance, type FinanceAccess } from '../lib/finance'
 import { type Invoice, normalizeInvoices } from '../lib/invoices'
-import { emptyMetrics, type Metrics, normalizeMetrics } from '../lib/metrics'
 import { type Migrated, migrateCampaign, migrateYearly, type OldCampaign, type OldYearDoc } from '../lib/migrate'
 import { type Akce, type AkceInput, DEFAULT_LISTS, DEFAULT_TEMPLATES, type Lists, type Person, type Publikace, type PublikaceInput, type Template } from '../lib/model'
-import { cleanReportNotes, normalizeReportNotes, type ReportNotes } from '../lib/report'
 import { normalizeTemplates } from '../lib/templates'
 import type { AuthState, Live } from './store'
 
@@ -158,45 +156,25 @@ export function useExportState(): ExportState | null {
   return null
 }
 
-interface DemoNumbers {
-  metrics: Metrics
-  auto: Map<string, AutoResults>
-  invoices: Invoice[]
-}
-
-let demoNumbers: DemoNumbers | null = null
-/** Dashboard numbers embedded in the preview page (#demo-metrics); without them the dashboard shows its empty state. */
-function readNumbers(): DemoNumbers {
-  if (demoNumbers) return demoNumbers
+let demoInvoices: Invoice[] | null = null
+/** Approved invoices embedded in the preview page (#demo-metrics, the robot's file); without them there are none. */
+function readInvoices(): Invoice[] {
+  if (demoInvoices) return demoInvoices
   try {
     const text = typeof document === 'undefined' ? null : document.getElementById('demo-metrics')?.textContent
     const raw: unknown = text ? JSON.parse(text) : null
     const byYear = (raw as { invoices?: unknown } | null)?.invoices
-    demoNumbers = {
-      metrics: raw ? normalizeMetrics(raw) : emptyMetrics(),
-      auto: normalizeAutoResults((raw as { campaigns?: unknown } | null)?.campaigns),
-      invoices: byYear && typeof byYear === 'object' ? Object.values(byYear).flatMap(normalizeInvoices) : [],
-    }
+    demoInvoices = byYear && typeof byYear === 'object' ? Object.values(byYear).flatMap(normalizeInvoices) : []
   } catch {
-    demoNumbers = { metrics: emptyMetrics(), auto: new Map(), invoices: [] }
+    demoInvoices = []
   }
-  return demoNumbers
-}
-
-const NO_AUTO = new Map<string, AutoResults>()
-
-export function useMetrics(enabled: boolean): Live<Metrics> {
-  return useMemo(() => ({ data: enabled ? readNumbers().metrics : null, error: null }), [enabled])
-}
-
-export function useAutoResults(enabled: boolean): Map<string, AutoResults> {
-  return enabled ? readNumbers().auto : NO_AUTO
+  return demoInvoices
 }
 
 const NO_INVOICES: Invoice[] = []
 
 export function useInvoices(enabled: boolean): Invoice[] | null {
-  return enabled ? readNumbers().invoices : NO_INVOICES
+  return enabled ? readInvoices() : NO_INVOICES
 }
 
 export function useFinance(enabled: boolean): Live<Map<string, Finance>> {
@@ -281,19 +259,4 @@ export async function readEverything(withFinance = false) {
   const settings = [...(db.lists ? [{ id: 'lists', ...db.lists }] : []), ...(db.templates ? [{ id: 'templates', items: db.templates }] : [])]
   const finance = Object.entries(db.finance).map(([id, f]) => ({ id, ...f }))
   return { exportedAt: new Date().toISOString(), akce: db.akce, publikace: db.publikace, settings, ...(withFinance ? { finance } : {}) }
-}
-
-// ---------- report ----------
-
-/** The stored data with the commentaries of the monthly reports; data saved by an older version have none. */
-type WithReports = DB & { reports?: Record<string, ReportNotes> }
-
-export function useReportNotes(id: string, enabled: boolean): Live<ReportNotes> {
-  const { reports } = useDb() as WithReports
-  return useMemo(() => ({ data: enabled && id ? normalizeReportNotes(reports?.[id]) : null, error: null }), [reports, id, enabled])
-}
-
-export async function saveReportNotes(id: string, notes: ReportNotes, by: Person) {
-  const next: WithReports = { ...db, reports: { ...(db as WithReports).reports, [id]: { ...cleanReportNotes(notes), ...stamp(by) } } }
-  commit(next)
 }

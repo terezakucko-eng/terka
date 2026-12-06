@@ -87,3 +87,8 @@ Ke každé kampani (bannery na HP) rovnou udělat i tyhle dva formáty, bez ptan
 ## Basecamp
 
 - Do Basecampu nikdy nedávat přílohy (zabírají místo), jen odkaz na složku nebo soubor na Disku (Tereza, 2. 12. 2026). Před vložením odkazu ověřit, že označení lidé mají ke složce přístup.
+
+## Publikační plán a další appka (Tereza, 6. 12. 2026)
+
+- Publikační plán (`publikacni-plan/`) je jen plán publikací a akcí s náklady kampaní. Dashboard, report, Avengers, Konkurence a výsledky kampaní z něj odešly do další appky (dashboard pro Avengers, „co nejjednodušší na obsluhu a na čtení přehledné“).
+- Co kde bylo, jak to vrátit a jaká data zůstala: `publikacni-plan/docs/dalsi-appka.md`.

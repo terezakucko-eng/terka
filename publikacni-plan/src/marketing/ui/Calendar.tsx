@@ -77,7 +77,8 @@ function barsFor(ctx: Ctx, showRivals: boolean, showSpecial: boolean, from: ISOD
 function openBar(ctx: Ctx, bar: Bar) {
   if (bar.kind === 'activity') ctx.openActivity(bar.activity.id)
   else if (bar.kind === 'special') ctx.go('rocni-prehled', { year: yearOf(bar.occurrence.from) })
-  else ctx.go('konkurence')
+  // A competitor action leads to what was seen, when someone saved a web link with it.
+  else if (/^https:\/\//.test(bar.rival.link)) window.open(bar.rival.link, '_blank', 'noopener')
 }
 
 /** Brand toggles and the optional layers; the filter bar above handles brands, status and channel groups. */

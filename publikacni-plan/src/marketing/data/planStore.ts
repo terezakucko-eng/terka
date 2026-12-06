@@ -1,8 +1,8 @@
 import { sheetStamp, todayISO, toSheetDate } from '../lib/dates'
 import {
-  activityFromRow, activityToCells, calendarFromRow, competitorFromRow, competitorToCells, decisionFromRow, listsFromMatrix, monthlyFromRow,
+  activityFromRow, activityToCells, calendarFromRow, competitorFromRow, decisionFromRow, listsFromMatrix, monthlyFromRow,
   resultFromRow, resultToCells, CH, DH, H, KH, MH, RH, SHEET, STATUS,
-  type Activity, type ActivityInput, type CalendarEntry, type CompetitorAction, type CompetitorInput, type Decision, type Lists, type MonthlyNumber,
+  type Activity, type ActivityInput, type CalendarEntry, type CompetitorAction, type Decision, type Lists, type MonthlyNumber,
   type Result, type ResultInput,
 } from '../lib/model'
 import { type Cell, newId, safeText } from '../lib/parse'
@@ -115,10 +115,6 @@ export class Store {
     const cells = { ...resultToCells(input, activity.name), [RH.by]: safeText(this.who()), [RH.at]: toSheetDate(todayISO()) }
     const updated = await this.results.update({ [RH.activityId]: input.activityId, [RH.market]: input.market }, cells)
     if (!updated) await this.results.append([cells])
-  }
-
-  async addCompetitorAction(input: CompetitorInput): Promise<void> {
-    await this.competitors.append([{ ...competitorToCells(input), [CH.id]: newId('K'), [CH.by]: safeText(this.who()), [CH.at]: sheetStamp() }])
   }
 
   async decide(d: Decision): Promise<void> {

@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react'
-import { formatDate, isISODate, type ISODate } from '../lib/dates'
+import { formatDate, isISODate } from '../lib/dates'
 import {
-  channelByName, emptyLinks, LINK_LABELS, STATUS, type Activity, type ActivityInput, type CompetitorInput, type Lists, type Links, type Result, type ResultField, type ResultInput,
+  channelByName, emptyLinks, LINK_LABELS, STATUS, type Activity, type ActivityInput, type Lists, type Links, type Result, type ResultField, type ResultInput,
 } from '../lib/model'
-import { norm, parseNumber, percent, signedMoney } from '../lib/parse'
+import { parseNumber, percent, signedMoney } from '../lib/parse'
 import { activityMargin, mktProfit, suggestGrossProfit } from '../lib/stats'
 import { ChannelPicker, MarketPicker, Stars, StatusPill, useEscape } from './common'
 import { ResultSummary } from './Detail'
@@ -342,59 +342,6 @@ export function BulkEvaluate({ activities, lists, existing, busy, readOnly, onSa
           <span className="muted">Uloží se {filled.length} z {activities.length}.</span>
           <button type="button" className="btn" onClick={onClose}>Zrušit</button>
           <button type="submit" className="btn primary" disabled={busy || readOnly || bad || !filled.length}>{busy ? 'Ukládám…' : 'Uložit výsledky'}</button>
-        </div>
-      </form>
-    </div>
-  )
-}
-
-/* ---------- competitor action ---------- */
-
-export function CompetitorForm({ lists, busy, readOnly, defaultDate, onSave, onClose }: { lists: Lists; busy: boolean; readOnly: boolean; defaultDate: ISODate; onSave: (c: CompetitorInput) => void; onClose: () => void }) {
-  const watched = lists.competitors.filter((c) => c.watch)
-  const [d, setD] = useState({ competitor: watched[0]?.name ?? '', from: defaultDate, to: '', channel: '', what: '', mechanics: '', link: '', confidence: 'střední' })
-  const [touched, setTouched] = useState(false)
-  useEscape(onClose)
-  const set = (k: keyof typeof d, v: string) => setD((x) => ({ ...x, [k]: v }))
-  const errors: Record<string, string> = {}
-  if (!d.competitor.trim()) errors.competitor = 'Vyber nebo napiš konkurenta.'
-  if (!isISODate(d.from)) errors.from = 'Vyber datum.'
-  if (!d.what.trim()) errors.what = 'Napiš, co dělali.'
-  const known = lists.competitors.find((c) => norm(c.name) === norm(d.competitor))
-  const save = (e: React.FormEvent) => {
-    e.preventDefault()
-    setTouched(true)
-    if (Object.keys(errors).length) return
-    onSave({ from: d.from, to: d.to || d.from, competitor: d.competitor.trim(), country: known?.country ?? '', channel: d.channel, what: d.what.trim(), mechanics: d.mechanics.trim(), link: d.link.trim(), source: 'ručně', confidence: d.confidence })
-  }
-  return (
-    <div className="scrim center" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <form className="dialog" style={{ width: 'min(560px, 100%)' }} noValidate aria-label="Akce konkurence" onSubmit={save}>
-        <h2>Akce konkurence</h2>
-        <label className="field"><span>Konkurent <b className="req">*</b></span>
-          <input id="k-competitor" type="text" list="k-list" value={d.competitor} onChange={(e) => set('competitor', e.target.value)} />
-          <datalist id="k-list">{lists.competitors.map((c) => <option key={c.name} value={c.name}>{c.country}</option>)}</datalist>
-          {touched && errors.competitor && <span className="err">{errors.competitor}</span>}
-        </label>
-        <div className="grid2">
-          <label className="field"><span>Datum od <b className="req">*</b></span><input id="k-from" type="date" value={d.from} onChange={(e) => set('from', e.target.value)} />{touched && errors.from && <span className="err">{errors.from}</span>}</label>
-          <label className="field"><span>Datum do</span><input id="k-to" type="date" value={d.to} min={d.from} onChange={(e) => set('to', e.target.value)} /></label>
-        </div>
-        <label className="field"><span>Co dělali <b className="req">*</b></span><input id="k-what" type="text" value={d.what} onChange={(e) => set('what', e.target.value)} placeholder="Třeba výprodej, banner na úvodní stránce, newsletter" />{touched && errors.what && <span className="err">{errors.what}</span>}</label>
-        <div className="grid2">
-          <label className="field"><span>Kanál</span>
-            <select id="k-channel" value={d.channel} onChange={(e) => set('channel', e.target.value)}><option value="">–</option>{lists.channels.map((c) => <option key={c.name}>{c.name}</option>)}</select>
-          </label>
-          <label className="field"><span>Sleva / mechanika</span><input id="k-mech" type="text" value={d.mechanics} onChange={(e) => set('mechanics', e.target.value)} /></label>
-        </div>
-        <div className="grid2">
-          <label className="field"><span>Odkaz nebo snímek</span><input id="k-link" type="url" inputMode="url" value={d.link} onChange={(e) => set('link', e.target.value)} placeholder="https://" /></label>
-          <label className="field"><span>Jistota</span><select id="k-conf" value={d.confidence} onChange={(e) => set('confidence', e.target.value)}><option>vysoká</option><option>střední</option><option>nízká</option></select></label>
-        </div>
-        <div className="row end">
-          {readOnly && <span className="hint">Ukázková data se neukládají.</span>}
-          <button type="button" className="btn" onClick={onClose}>Zrušit</button>
-          <button type="submit" className="btn primary" disabled={busy || readOnly}>{busy ? 'Ukládám…' : 'Zapsat'}</button>
         </div>
       </form>
     </div>

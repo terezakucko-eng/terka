@@ -2,12 +2,12 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { deleteAkce, saveAkce, saveFinance } from '../data/store'
 import { hue } from '../lib/colors'
-import { formatRange, type ISODate } from '../lib/dates'
-import { autoFits, type AutoResults, campaignPublications, cleanFinance, emptyFinance, evaluationChecklist, type Finance, hasEnded } from '../lib/finance'
+import { formatRange } from '../lib/dates'
+import { cleanFinance, emptyFinance, type Finance } from '../lib/finance'
 import { personLine } from '../lib/format'
 import { HELP } from '../lib/help'
 import { type AkceInput, type Links, type Lists, type Person, type Publikace, SIGNIFICANT_DAY, uniq } from '../lib/model'
-import { CostFields, EvaluationFields } from './FinanceFields'
+import { CostFields } from './FinanceFields'
 import type { InvoiceSource } from './InvoicePicker'
 import { LinkFields } from './LinkFields'
 import { DomainPicker, StorePicker } from './pickers'
@@ -34,19 +34,16 @@ interface Props {
   lists: Lists
   publikace: Publikace[]
   person: Person
-  today: ISODate
-  /** Costs and results of this plan item; left out for people without finance access. */
+  /** Costs of this plan item; left out for people without finance access. Older results in the same record are saved back unchanged. */
   finance?: Finance
   /** Approved invoices to pick costs from and where each is already used; left out for people who may not read them. */
   invoices?: Pick<InvoiceSource, 'invoices' | 'usedElsewhere'>
-  /** What the daily numbers say about this campaign, when the automatic refresh has counted it. */
-  auto?: AutoResults
   onClose: () => void
   onOpenPublikace: (id: string) => void
   onAddPublikace: (akceId: string, d: AkceDraft) => void
 }
 
-export function AkceModal({ draft, lists, publikace, person, today, finance, invoices, auto, onClose, onOpenPublikace, onAddPublikace }: Props) {
+export function AkceModal({ draft, lists, publikace, person, finance, invoices, onClose, onOpenPublikace, onAddPublikace }: Props) {
   const [d, setD] = useState<AkceDraft>(draft)
   const [f, setF] = useState<Finance>(finance ?? emptyFinance())
   const [saving, setSaving] = useState(false)
@@ -59,8 +56,6 @@ export function AkceModal({ draft, lists, publikace, person, today, finance, inv
   const financeDirty = finance !== undefined && JSON.stringify(cleanFinance(f)) !== JSON.stringify(cleanFinance(finance))
   const dirty = akceDirty || financeDirty
   const linked = d.id ? publikace.filter((p) => p.akceId === d.id).sort((a, b) => a.dateFrom.localeCompare(b.dateFrom)) : []
-  // What the campaign went out through: linked publications, else the ones that ran during it.
-  const used = campaignPublications({ id: d.id ?? '', dateFrom: d.dateFrom, dateTo: d.dateTo, domains: d.domains }, publikace)
   const isDay = d.type === SIGNIFICANT_DAY
 
   const close = async () => {
@@ -201,20 +196,6 @@ export function AkceModal({ draft, lists, publikace, person, today, finance, inv
             </ul>
           )}
         </section>
-
-        {!isDay && finance !== undefined && d.dateFrom && d.dateTo && (
-          <EvaluationFields
-            finance={f}
-            onChange={(patch) => setF((x) => ({ ...x, ...patch }))}
-            checklist={evaluationChecklist(d, used.pubs)}
-            basis={used.guessed ? 'during' : used.pubs.length ? 'linked' : 'none'}
-            started={today >= d.dateFrom}
-            ended={hasEnded(d, today)}
-            dateTo={d.dateTo}
-            auto={auto && autoFits(auto, d) ? auto : undefined}
-            allDomains={lists.domains}
-          />
-        )}
 
         {error && <p className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">{error}</p>}
         {meta.length > 0 && <p className="text-xs text-faint">{meta.join(' · ')}</p>}

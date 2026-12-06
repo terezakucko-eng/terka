@@ -53,7 +53,7 @@ function ListEditor({ label, items, locked = [], onChange }: { label: string; it
   )
 }
 
-/** Who sees costs, results and the dashboard. Only finance admins get this card. */
+/** Who sees the costs of the campaigns. Only finance admins get this card. */
 function AccessCard({ access, person }: { access: FinanceAccess; person: Person }) {
   const toast = useToast()
   const [draft, setDraft] = useState(access)
@@ -73,10 +73,10 @@ function AccessCard({ access, person }: { access: FinanceAccess; person: Person 
     }
   }
   return (
-    <Card title="Kdo vidí peníze" description="Náklady a výsledky kampaní i dashboard vidí jen lidé z tohoto seznamu, ostatní z firmy ne. Zapiš firemní e-mail, kterým se člověk do appky přihlašuje.">
+    <Card title="Kdo vidí peníze" description="Náklady kampaní vidí jen lidé z tohoto seznamu, ostatní z firmy ne. Zapiš firemní e-mail, kterým se člověk do appky přihlašuje.">
       <div className="space-y-5">
-        <ListEditor label="Vidí a zapisují náklady a výsledky" items={draft.viewers} onChange={(viewers) => setDraft({ ...draft, viewers })} />
-        <ListEditor label="Správci (navíc spravují tento seznam, data dashboardu a export do tabulky)" items={draft.admins} locked={[person.email.toLowerCase()]} onChange={(admins) => setDraft({ ...draft, admins })} />
+        <ListEditor label="Vidí a zapisují náklady" items={draft.viewers} onChange={(viewers) => setDraft({ ...draft, viewers })} />
+        <ListEditor label="Správci (navíc spravují tento seznam a export do tabulky)" items={draft.admins} locked={[person.email.toLowerCase()]} onChange={(admins) => setDraft({ ...draft, admins })} />
       </div>
       {foreign.length > 0 && <p className="mt-3 text-sm text-warn">Tyhle adresy se do appky nepřihlásí, nejsou firemní: {foreign.join(', ')}</p>}
       <div className="mt-5 flex gap-2">
@@ -99,7 +99,7 @@ function ExportCard() {
   const state = useExportState(true)
   const last = state?.last ?? null
   return (
-    <Card title="Export do Google tabulky" description="Akce a publikace se každý den kolem 6:00 a 13:00 přepíšou do Google tabulky. Čtou je z ní nástroje, které se do appky přihlásit neumí. Náklady a výsledky se neexportují.">
+    <Card title="Export do Google tabulky" description="Akce a publikace se každý den kolem 6:00 a 13:00 přepíšou do Google tabulky. Čtou je z ní nástroje, které se do appky přihlásit neumí. Náklady se neexportují.">
       {state === null ? <p className="text-sm text-muted">Načítám…</p> : (
         <>
           {!state.sheet && <p className="text-sm text-warn">Tabulka zatím není nastavená, export nemá kam zapisovat.</p>}
@@ -291,7 +291,7 @@ export function SettingsView({ lists, templates, akce, person, year, access, mon
         </div>
       </Card>
 
-      <Card title="Záloha" description={money ? 'Všechny akce, publikace, nastavení a náklady s výsledky v jednom souboru.' : 'Všechny akce, publikace a nastavení v jednom souboru.'}>
+      <Card title="Záloha" description={money ? 'Všechny akce, publikace, nastavení a náklady kampaní v jednom souboru.' : 'Všechny akce, publikace a nastavení v jednom souboru.'}>
         <Button onClick={backup} disabled={!!busy}><Download className="size-4" /> Stáhnout zálohu (JSON)</Button>
       </Card>
 

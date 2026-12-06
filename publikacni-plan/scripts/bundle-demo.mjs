@@ -1,11 +1,12 @@
 // Packs the preview build (dist-demo, from `vite build --mode demo`) into one HTML fragment
 // with the CSS and JS inlined, optionally embedding an export of the old app as the starting data.
 //
-//   node scripts/bundle-demo.mjs [old-app-export.json] [out.html] [dashboard-metrics.json]
+//   node scripts/bundle-demo.mjs [old-app-export.json] [out.html] [robot-data.json]
 //
 // The export is { "campaigns": [...], "yearly": { "2026": {...} } } (documents of the old
 // Firestore collections). It holds real plan data, so keep it out of the repo. The same goes for the
-// dashboard dataset (company numbers): embed it only in a preview that stays on your machine.
+// robot's data file (approved invoices for the cost picker, company numbers): embed it only in a preview
+// that stays on your machine.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 

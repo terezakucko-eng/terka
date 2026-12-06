@@ -9,11 +9,9 @@ import { finishSheetsRedirect } from '../google/sheetsAuth'
 import { googleToken } from '../google/gis'
 import { LOST_SIGN_IN, markLeft, rememberWay, SIGN_IN_MARK, signInWay, type SignInWay, takeLeft } from '../google/signInWay'
 import { type ExportState, NO_EXPORT, normalizeExportState } from '../lib/exportState'
-import { type AutoResults, cleanFinance, type Finance, type FinanceAccess, NO_ACCESS, normalizeAccess, normalizeAutoResults, normalizeFinance } from '../lib/finance'
+import { cleanFinance, type Finance, type FinanceAccess, NO_ACCESS, normalizeAccess, normalizeFinance } from '../lib/finance'
 import { type Invoice, normalizeInvoices } from '../lib/invoices'
-import { type Metrics, normalizeMetrics } from '../lib/metrics'
 import { type Akce, type AkceInput, DEFAULT_LISTS, DEFAULT_TEMPLATES, type Lists, type Person, type Publikace, type PublikaceInput, type Template, emptyLinks } from '../lib/model'
-import { cleanReportNotes, normalizeReportNotes, type ReportNotes } from '../lib/report'
 import { normalizeTemplates } from '../lib/templates'
 import { type Migrated } from '../lib/migrate'
 import { auth, db } from './firebase'
@@ -180,51 +178,6 @@ export function useExportState(enabled: boolean): ExportState | null {
   return live.data ?? (live.error ? NO_EXPORT : null)
 }
 
-/** Dashboard numbers: each document of plan_metrics keeps one part of the dataset as JSON text; `status` is how the last automatic refresh went. null = still loading. */
-export function useMetrics(enabled: boolean): Live<Metrics> {
-  return useLive<Metrics>((ok, fail) => {
-    if (!enabled) return () => {}
-    return onSnapshot(collection(db, COL.metrics), (s) => {
-      const parts: Record<string, unknown> = {}
-      let updatedAt: number | null = null
-      for (const d of s.docs) {
-        const data = d.data()
-        try {
-          const value: unknown = JSON.parse(typeof data.json === 'string' ? data.json : 'null')
-          if (d.id === 'meta') Object.assign(parts, value)
-          else parts[d.id] = value
-        } catch {
-          // a damaged part is left out; the rest of the dashboard still works
-        }
-        // the status is rewritten by every check; only the data say when the numbers last changed
-        if (d.id !== 'status' && typeof data.updatedAt === 'number') updatedAt = Math.max(updatedAt ?? 0, data.updatedAt)
-      }
-      ok(normalizeMetrics({ ...parts, updatedAt }))
-    }, fail)
-  }, [enabled])
-}
-
-const NO_AUTO = new Map<string, AutoResults>()
-
-/**
- * What the daily numbers say about campaigns, by campaign id. The automatic refresh keeps it in
- * plan_metrics/campaigns; until it has run, or when the document cannot be read, there are none.
- */
-export function useAutoResults(enabled: boolean): Map<string, AutoResults> {
-  const live = useLive<Map<string, AutoResults>>((ok, fail) => {
-    if (!enabled) return () => {}
-    return onSnapshot(doc(db, COL.metrics, 'campaigns'), (s) => {
-      const json: unknown = s.data()?.json
-      try {
-        ok(normalizeAutoResults(JSON.parse(typeof json === 'string' ? json : 'null')))
-      } catch {
-        ok(NO_AUTO)
-      }
-    }, fail)
-  }, [enabled])
-  return live.data ?? NO_AUTO
-}
-
 const NO_INVOICES: Invoice[] = []
 
 /**
@@ -338,15 +291,3 @@ export async function readEverything(withFinance = false) {
   const all = (s: QuerySnapshot) => s.docs.map((d) => ({ id: d.id, ...d.data() }))
   return { exportedAt: new Date().toISOString(), akce: all(akce), publikace: all(publikace), settings: all(settings), ...(finance ? { finance: all(finance) } : {}) }
 }
-
-// ---------- report ----------
-
-/** Commentary people write under the monthly report (document plan_reports/<month>__<markets>); only for people with finance access. */
-export function useReportNotes(id: string, enabled: boolean): Live<ReportNotes> {
-  return useLive<ReportNotes>((ok, fail) => {
-    if (!enabled || !id) return () => {}
-    return onSnapshot(doc(db, COL.reports, id), (s) => ok(normalizeReportNotes(s.data())), fail)
-  }, [id, enabled])
-}
-
-export const saveReportNotes = (id: string, notes: ReportNotes, by: Person) => setDoc(doc(db, COL.reports, id), { ...cleanReportNotes(notes), ...stamp(by) })
