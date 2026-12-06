@@ -3,65 +3,53 @@
 Plán kampaní a publikací pro Růžový Slon, Kondomshop a Flagranti. Nahrazuje starou appku na
 rs-publikacni-plan.netlify.app.
 
-- **Kalendář**: měsíc s publikacemi a akcemi z ročního plánu. Klik na den přidá publikaci,
-  publikace jde přetáhnout na jiný den (a hned vrátit tlačítkem „Vrátit“).
-- **Přehled akce a publikace**: klik na akci nebo publikaci (v Kalendáři, v „Co jde ven“, v Roce
-  i v Seznamu) otevře přehled jen ke čtení: stav, termín, typ nebo kanály, domény po značkách,
-  prodejny, dárek / benefit, informace nebo popis, odkazy (Basecamp, soupis produktů, rodný list,
-  grafika, SMS) a u akce její publikace. Odkazy i adresy v textu se otevírají v novém panelu,
-  klikací je jen to, co začíná `http://` nebo `https://`. Do úpravy vede tužka: v přehledu
-  (nahoře a tlačítko „Upravit“), na konci řádku v Seznamu a na počítači i na akci či publikaci
-  v Kalendáři, když na ni najedeš myší. Odkaz s `open=` (sdílený nebo z exportu) otevře přehled.
-  Přehled je v `src/components/ItemDetail.tsx`, domény a odkazy v `src/lib/itemDetail.ts`.
-- **Rok**: roční timeline. Roční plán po typech akcí, značkách nebo doménách, publikace po kanálech.
-- **Vrstvy** (v Kalendáři a v Roce): tlačítkem „Vrstvy“ se k plánu a významným dnům dají přidat
-  státní svátky v CZ, SK, HU, RO, SI, HR a BG (počítané v `src/lib/publicHolidays.ts`, bez přesunů
-  volna a jednorázových volných dnů), aktivity z Marketingového plánu a akce konkurence. Nové vrstvy
-  jsou jen ke čtení a ve výchozím stavu vypnuté. Volba se pamatuje v prohlížeči a je v adrese
-  (`vrstvy=`). Vrstvy z Marketingového plánu čtou jeho Google Tabulku, až když je někdo zapne, a
-  jen když je tabulka v záložce Marketingový plán připojená.
-- **Seznam**: totéž jako tabulka po měsících, s exportem pro Excel.
-- **Prodejny**: publikaci i akci jde přiřadit ke kamenným prodejnám Růžového slona; filtr v levém
-  panelu a v ročním přehledu řádky po prodejnách.
-- **Šablony publikací**: co který tým zadává pořád stejně (kanály, domény, prodejny, délka). V nové
-  publikaci se vyberou jedním kliknutím, appka si u každého pamatuje naposledy použitou (v prohlížeči)
-  a rovnou ji předvyplní. Šablony jsou společné pro tým (`plan_settings/templates`), spravují se
-  v Nastavení nebo se uloží přímo z formuláře publikace.
-- **Nápověda po najetí myší**: tlačítka „+ Publikace“ a „+ Akce“, přepínač Roční plán / Publikace
-  a otazník v záhlaví obou formulářů vysvětlí rozdíl mezi akcí a publikací (texty v `src/lib/help.ts`).
-  Na telefonu se otazník otevře ťuknutím.
-- **Odkazy** (Basecamp, soupis produktů, rodný list, grafika, SMS) u akce i publikace: vyplněné pole má
-  vedle sebe „Otevřít“, v seznamu jsou odkazy jako štítky. Nabízí se jen webové adresy (`isWebLink`).
-- **Náklady kampaně**: u akce z ročního plánu řádky „částka, za co, štítek Brand / Performance,
-  přímý / vedlejší náklad“. Přímý náklad platí kampaň sama za to, aby se dostala k lidem (média,
-  honoráře, kredit v reklamních systémech), vedlejší je všechno kolem (výroba spotu, grafika, tisk,
-  překlady, licence). Starší náklady bez tohoto údaje se počítají jako přímé. Správci financí mají
-  u nákladů tlačítko **Přidat z faktur**: nabídne schválené faktury z finančního plánu kolem termínu
-  kampaně (ty, které v popisu zmiňují její název, jsou první), jde v nich hledat a štítek i druh
-  nákladu se odhadne z rozpočtové řádky. Částka se do kampaně zkopíruje a jde upravit; u faktury je
-  vidět, jestli už ji má jiná akce. Ve finančním plánu se nic nemění.
-  Součty (přímé, vedlejší, Brand, Performance) jsou vidět ve formuláři, v seznamu i v exportu
-  do CSV.
-- **Marketingový plán**: klik na aktivitu (v kalendáři, v týdenním přehledu na telefonu i
-  v seznamu) otevře přehled jen ke čtení: termín, kanál, značky a země, odpovědný, sleva, kód
-  ke zkopírování, popis a odkazy (Basecamp, Disk, grafika, rodný list, Targito), které se
-  otevírají v novém panelu. Klikací je jen to, co začíná `http://` nebo `https://`. Do úpravy
-  vede tužka: na řádku v týdenním přehledu a v seznamu, nebo tlačítko „Upravit“ v přehledu.
-  Přehled je v `src/marketing/ui/Detail.tsx`, texty a odkazy v `src/marketing/lib/detail.ts`.
-  Akce konkurence se zapisují rovnou do listu „Konkurence“ v jeho tabulce; v kalendáři je ukáže
-  vrstva „Konkurence“ (v Marketingovém plánu přepínač, v Kalendáři a Roce tlačítko „Vrstvy“).
-- **Kdo vidí náklady**: náklady kampaní vidí jen lidé ze seznamu v Nastavení
-  (`plan_access/finance`), ne celá firma. Hlídají to pravidla ve Firestore.
-- **Co v appce už není** (6. 12. 2026): dashboard, měsíční report, Avengers, stránka Konkurence
-  a vyhodnocení a výsledky kampaní. Tahle appka je jen publikační plán s náklady kampaní; čísla
-  dostanou vlastní appku. Data ve Firestore zůstala, ranní úloha je dál obnovuje a staré odkazy
-  (`?v=dashboard`, `?v=report`, `?v=avengers`, `?v=konkurence`) otevřou kalendář. Co kde bylo
-  a jak to vrátit, je v `docs/dalsi-appka.md`.
-- **Nastavení**: seznamy domén, kanálů, prodejen a typů akcí, šablony publikací, významné dny na
-  další rok, přístup k nákladům, import ze staré appky a záloha.
+**Plán se píše do Google Tabulky „Publikační plán“, appka ho jen ukazuje** (od 6. 12. 2026). Co se
+v tabulce změní, appka ukáže do minuty sama: čte ji znovu každou minutu, když je stránka otevřená,
+a hned, když se k ní člověk vrátí. Tlačítko s šipkami vedle „z tabulky v 10:42“ ji načte hned.
 
-Filtry (značka, země, kanál, hledání) i otevřený záznam jsou v adrese stránky, takže jde poslat
-odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publikaci.
+- **Tabulka** má tři listy:
+  - *Publikace*: jeden řádek na publikaci (newsletter, IG post, banner, SMS). Sloupce Od, Do, Název,
+    Kanál, Další kanály, jeden sloupec na značku (Růžový Slon, Kondomshop, Flagranti: země oddělené
+    čárkou, nebo „vše“), Akce (název akce z listu Akce), Popis, Připraveno (zaškrtávátko), odkazy
+    (Basecamp, Soupis produktů, Rodný list, Grafika, Nastavení SMS), Prodejny a ID.
+  - *Akce*: roční plán. Od, Do, Název, Typ, značky, Dárek / benefit, Informace, **náklady**
+    (Náklady Brand, Náklady Performance, Z toho vedlejší, vše v Kč bez DPH, a Za co), odkazy,
+    Prodejny a ID. Typ „Významný den“ se v kalendáři ukáže v záhlaví dne.
+  - *Seznamy*: co se nabízí ve výběrech (typy akcí, kanály, prodejny, značky a země). Nová položka
+    se připíše na konec sloupce.
+- Sloupce appka hledá podle názvu v prvním řádku, ne podle pořadí: jdou přesouvat, skrývat i přidávat
+  vlastní. Povinné jsou jen Od a Název. Do může chybět (publikace je na jeden den). Datum jde psát
+  jako `1. 12. 2026` i `1.12.2026`.
+- **ID** vyplňuje appka: řádku bez ID ho dopíše (jen když má přihlášený člověk právo tabulku
+  upravovat), aby odkaz na položku platil i po seřazení tabulky. Kopie řádku včetně ID dostane nové.
+- **Řádky k opravě**: co appka nepřečte (chybí název nebo datum Od, datum není datum, Do je dřív
+  než Od, akce v listu Akce není), ukáže nad kalendářem s číslem řádku a odkazem rovnou na něj.
+- **Kalendář**: měsíc s publikacemi a akcemi, vpravo „Co jde ven“ na 14 dní. Přepínačem **Měsíc /
+  Rok** se přepne na roční timeline (roční plán po typech akcí, značkách, doménách nebo prodejnách,
+  publikace po kanálech). V Roce jsou v záhlaví součty nákladů akcí, které v tom roce začínají.
+- **Přehled akce a publikace**: klik otevře přehled jen ke čtení: stav, termín, typ nebo kanály,
+  domény po značkách, prodejny, dárek / benefit, informace nebo popis, odkazy, u akce náklady a její
+  publikace. Klikací je jen to, co začíná `http://` nebo `https://`. **Tužka** (v přehledu a na
+  počítači i na akci či publikaci v kalendáři po najetí myší) a tlačítko „Upravit v tabulce“ otevřou
+  řádek v tabulce. Odkaz s `open=` otevře přehled. Kód: `src/components/ItemDetail.tsx`,
+  `src/lib/itemDetail.ts`.
+- **+ Publikace** a **+ Akce** (a „+“ nahoře na telefonu) otevřou list v tabulce na prvním volném
+  řádku. **Tabulka s plánem** v menu otevře celou tabulku.
+- **Vrstvy** (v Kalendáři i v Roce): státní svátky v CZ, SK, HU, RO, SI, HR a BG (počítané
+  v `src/lib/publicHolidays.ts`), aktivity z Marketingového plánu a akce konkurence. Jsou jen ke
+  čtení a ve výchozím stavu vypnuté; volba se pamatuje v prohlížeči a je v adrese (`vrstvy=`).
+- **Marketingový plán**: vlastní stránka nad tabulkou „Marketingový plán – data“ (přehled aktivity,
+  tužka na úpravu, vyhodnocení, doporučení). Kód v `src/marketing/`. Akce konkurence se zapisují
+  rovnou do listu „Konkurence“ v jeho tabulce.
+- **Náklady kampaní vidí všichni**, kdo vidí tabulku s plánem.
+- **Co v appce už není** (6. 12. 2026): formuláře, přetahování v kalendáři, Seznam s exportem do CSV,
+  Nastavení (seznamy, šablony publikací, přístup k nákladům, import, záloha), „Přidat z faktur“,
+  export plánu do tabulky; dřív i dashboard, měsíční report, Avengers, stránka Konkurence
+  a vyhodnocení kampaní. Staré odkazy (`?v=seznam`, `?v=nastaveni`, `?v=dashboard`…) otevřou kalendář.
+  Co kde bylo a jak to vrátit: `docs/dalsi-appka.md`.
+
+Filtry (značka, země, prodejna, kanál, hledání) i otevřený záznam jsou v adrese stránky, takže jde
+poslat odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publikaci.
 
 ## Jak to funguje
 
@@ -86,20 +74,20 @@ odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publika
   (`isIos` v `src/google/signInWay.ts`). Kdyby se přesměrování ztratilo i tak,
   appka to při dalším otevření pozná podle značky z odchodu na Google (do 15 minut), napíše to a
   vrátí se k oknu Googlu (`src/google/signInWay.ts`).
-- Kolekce: `plan_akce` (roční plán), `plan_publikace`, `plan_settings`. Staré kolekce `campaigns` a
-  `yearlyPlans` zůstávají, jak byly, dokud stará appka běží.
-- Peníze jsou zvlášť, aby je pravidla mohla schovat: `plan_finance/{id akce}` (náklady; starší
-  výsledky a vyhodnocení tam zůstávají a při uložení se nemění), `plan_access/finance` (`admins` a `viewers`, e-maily malými písmeny; dokud dokument
-  neexistuje, nevidí peníze nikdo, první verzi je potřeba založit ručně), `plan_metrics` a
-  `plan_invoices` (schválené faktury po letech; čtou je jen správci financí, zapisuje ranní úloha).
-- Data dashboardu (`plan_metrics`) a komentáře k reportu (`plan_reports`) appka už nečte. Zůstávají
-  pro další appku a ranní úloha ze `scripts/dashboard` je dál obnovuje (viz *Automatické obnovení
-  dat dashboardu*), spolu se schválenými fakturami pro tlačítko „Přidat z faktur“.
+- **Plán čte appka z Google Tabulky** přímo v prohlížeči, pod účtem přihlášeného člověka
+  (`src/data/planSheet.ts`, převod buněk v `src/lib/sheetPlan.ts`). Kdo tabulku nevidí, nevidí ani
+  plán; o přístupu rozhoduje sdílení tabulky v Googlu. Přístup k Tabulkám se povoluje jedním
+  tlačítkem „Připojit Google Tabulky“ a platí zhruba hodinu, pak se obnoví dalším klepnutím (stejně
+  jako u Marketingového plánu). ID tabulky je `PLAN_SHEET_ID` v `src/data/planSheet.ts`; není tajné,
+  obsah chrání sdílení.
+- Firestore appka už nepoužívá. Kolekce z dřívějška (`plan_akce`, `plan_publikace`, `plan_settings`,
+  `plan_finance`, `plan_access`, `plan_metrics`, `plan_invoices`, `plan_export`, `plan_reports`,
+  staré `campaigns` a `yearlyPlans`) zůstaly beze změny i s pravidly; plán v nich je ve stavu
+  ze 6. 12. 2026, kdy se přenesl do tabulky. Data dashboardu (`plan_metrics`) dál obnovuje ranní
+  úloha ze `scripts/dashboard` (viz *Automatické obnovení dat dashboardu*) pro další appku.
   Repozitář je veřejný: zdrojové tabulky, odkazy na ně ani čísla z nich do něj nepatří.
-- Export do Google tabulky (`plan_export/state`: kam se zapisuje a jak dopadl poslední běh) zapisuje
-  jen úloha, která exportuje, číst ho smí správci. Viz *Export do Google tabulky*.
 - Stav (V přípravě / Ke spuštění / Aktivní / Ukončená) se počítá z data. Ručně se nastavuje jen
-  „Vše připraveno“.
+  „Připraveno“ (zaškrtávátko v tabulce).
 
 ## Spuštění (jednou)
 
@@ -118,8 +106,8 @@ zase ruční.
      `FIREBASE_SERVICE_ACCOUNT` (JSON klíč servisního účtu `firebase-adminsdk…` s přidanými rolemi
      *Firebase Rules Admin* a *Service Usage Viewer*; jiný servisní účet potřebuje i *Firebase
      Hosting Admin*); workflow `deploy-publikacni-plan.yml` pak nasazuje sám.
-3. **Data**: přihlásit se → Nastavení → *Import ze staré appky* → Importovat. Pak *Významné dny*
-   → 2027 → Přidat. Import jde pustit znovu, nic nezdvojí.
+3. **Data**: plán je v Google Tabulce „Publikační plán“ (přenesený z Firestore 6. 12. 2026). Kdo ho
+   má v appce vidět, musí mít tabulku nasdílenou aspoň pro čtení; kdo ho má psát, pro úpravy.
 
 Na Netlify jde appka nasadit taky (`netlify.toml`, Base directory `publikacni-plan`); pak je
 potřeba přidat její adresu do Authentication → Settings → Authorized domains.
@@ -135,8 +123,9 @@ Když se má přihlašovat i jiná doména (např. `kondomshop.cz`), přidej ji 
 
 ## Automatické obnovení dat dashboardu
 
-Appka dashboard už neukazuje (viz `docs/dalsi-appka.md`), úloha ale běží dál: připravuje data pro
-další appku a schválené faktury pro náklady kampaní.
+Appka dashboard už neukazuje (viz `docs/dalsi-appka.md`), úloha ale běží dál a připravuje data pro
+další appku. Pozor: kampaně čte z `plan_akce` ve Firestore, kde je plán ve stavu z 6. 12. 2026.
+Kampaně zapsané později do tabulky v jejích číslech nejsou; další appka je má brát z tabulky.
 
 Úloha `.github/workflows/dashboard-publikacni-plan.yml` třikrát denně (7:23, 10:23 a 14:23 zimního
 času, v létě o hodinu později) stáhne čtyři zdrojové tabulky, spočítá z nich data dashboardu a uloží
@@ -276,62 +265,14 @@ python3 scripts/dashboard/refresh.py --files avengers=a.xlsx finplan=f.xlsx driv
 npm run test:dashboard        # testy úlohy na vymyšlených tabulkách
 ```
 
-## Export do Google tabulky
-
-Aby plán mohly číst i nástroje, které se do appky přihlásit neumí, přepisuje se dvakrát denně
-(kolem 6:00 a 13:00 našeho času) do Google tabulky. Správci v Nastavení vidí, jak dopadl poslední
-běh, a mají tam odkaz na tabulku.
-
-- **Listy**: *Akce* a *Publikace* (jeden řádek na položku, seřazené podle data od) a *Stav exportu*
-  (čas, počty, chyby). Každý export listy přepíše celé; jiné listy v tabulce nechá být.
-- **Všechno je text**: data jako `RRRR-MM-DD`, domény, kanály a prodejny oddělené čárkou, časy
-  úprav v pražském čase. Poslední sloupec je odkaz, který položku otevře v appce.
-- **Peníze se neexportují**: úloha čte jen `plan_akce` a `plan_publikace`.
-- Když se plán nepodaří přečíst, tabulka zůstane, jak byla, a chyba se zapíše do *Stav exportu*
-  a do Nastavení.
-
-Exportuje úloha GitHub Actions **publikacni-plan export do tabulky**
-(`.github/workflows/export-publikacni-plan.yml`, kód ve `scripts/export/`). Projekt je na bezplatném
-tarifu Firebase, kde plánovač ani funkce na serveru nejsou, proto to dělá GitHub:
-
-- **Kdy**: krátce před 6:00 a 13:00. Spouští ho Google Apps Script (viz *Spouštění z Google Apps
-  Scriptu*), protože vlastní plánované běhy GitHub zpožďuje o hodiny nebo vynechá. Časy v souboru
-  úlohy zůstávají jako záloha. Kdy export opravdu proběhl, je v listu *Stav exportu* a v Nastavení.
-- **Ručně**: GitHub → Actions → *publikacni-plan export do tabulky* → *Run workflow* (odkaz je
-  i v Nastavení appky). Potřebuje přístup do repozitáře. Tlačítko přímo v appce není: bez serveru
-  ho nemá kdo obsloužit.
-- **Pod kým zapisuje**: pod servisním účtem, jehož klíč má GitHub v tajné hodnotě
-  `FIREBASE_SERVICE_ACCOUNT` (stejný klíč jako úloha dashboardu). Klíč není v repozitáři a ve
-  výpisu úlohy se neobjeví. Tabulka je s tím účtem nasdílená jako editor.
-- Když běh selže, úloha skončí červeně a GitHub pošle e-mail tomu, kdo ji naposledy upravil.
-
-### Nastavení (jednou)
-
-1. Google Cloud console → APIs & Services → Library → **Google Sheets API** → Enable (v projektu
-   Firebase, kam patří servisní účet).
-2. Založit tabulku a **nasdílet ji servisnímu účtu jako editor** (jeho adresa je v klíči, pole
-   `client_email`).
-3. Do Firestore zapsat, kam se exportuje: dokument `plan_export/state`, pole `sheet` = odkaz na
-   tabulku (nebo její ID). Z appky to nejde, dokument smí měnit jen úloha.
-4. Tajná hodnota `FIREBASE_SERVICE_ACCOUNT` v repozitáři (viz *Automatické obnovení dat dashboardu*).
-   Bez ní se úloha přeskočí.
-
-Odkaz na tabulku ani její ID do repozitáře nepatří. Repozitář i výpis úlohy jsou veřejné: úloha
-vypisuje jen to, jak běh dopadl a kolik položek zapsala.
-
 ## Spouštění z Google Apps Scriptu
 
 GitHub plánované běhy zpožďuje o hodiny, nebo je vůbec nespustí (5. 12. 2026 neproběhl ani jeden).
-Export a data dashboardu proto v pevný čas spouští skript `scripts/apps-script/spoustec.gs` v Google
-Apps Scriptu. Ten jen řekne GitHubu „spusť úlohu“, nic nečte ani nezapisuje.
-
-| Úloha | Kdy (pražský čas, ± 15 minut) |
-|---|---|
-| Export do tabulky | 5:45 a 12:45 |
-| Data dashboardu | 7:30, 10:30 a 14:30 |
-
-Export spuštěný skriptem pošle `planovane=true`, takže se v appce i v listu *Stav exportu* ukáže
-jako automatický.
+Data dashboardu proto v pevný čas (7:30, 10:30 a 14:30 pražského času, ± 15 minut) spouští skript
+`scripts/apps-script/spoustec.gs` v Google Apps Scriptu. Ten jen řekne GitHubu „spusť úlohu“, nic
+nečte ani nezapisuje. Export plánu do tabulky, který skript dřív spouštěl taky, už není: plán je
+přímo v tabulce. Kdo má skript nastavený ze dřívějška, vloží do projektu novou verzi a spustí
+`nastavitCasovace` (časovač exportu tím zmizí).
 
 ### Nastavení (jednou)
 
@@ -345,8 +286,8 @@ jako automatický.
 4. ⚙ Nastavení projektu → Vlastnosti skriptu → přidat vlastnost `GITHUB_TOKEN` s tokenem z bodu 1.
 5. Nahoře vybrat funkci `vyzkouset` → Spustit. Google se zeptá na oprávnění (připojení k externí
    službě a spouštění v čase); u hlášky, že aplikace není ověřená, Rozšířené → Přejít na projekt.
-   V GitHubu → Actions musí naskočit oba běhy.
-6. Vybrat funkci `nastavitCasovace` → Spustit. V levém menu *Spouštěče* (budík) má být pět časovačů.
+   V GitHubu → Actions musí naskočit běh úlohy dashboardu.
+6. Vybrat funkci `nastavitCasovace` → Spustit. V levém menu *Spouštěče* (budík) mají být tři časovače.
    U každého jde nastavit, ať Google pošle e-mail hned, když spuštění selže.
 
 Token zůstává jen ve vlastnostech skriptu, do repozitáře ani do kódu nepatří. Smí jen spouštět úlohy
@@ -361,20 +302,10 @@ npm run emulators        # Firebase emulátory (potřebuje Javu)
 npm run dev:emulators    # appka proti emulátorům, s testovacím přihlášením
 ```
 
-Export jde zkusit proti emulátoru: `npm --prefix scripts/export ci`, `npm --prefix scripts/export run build`
-a `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 node scripts/export/lib/main.js`. S proměnnou
-`SHEETS_API_URL` (jen s emulátorem) volá místo Googlu zadanou adresu.
+Ukázka bez Firebase a bez Google Tabulky (bez přihlášení, s vymyšleným plánem
+z `src/data/planExample.ts`) jako jeden HTML soubor: `npm run build:demo` → `dist-demo/ukazka.html`.
 
-Ukázka bez Firebase (bez přihlášení, data jen v prohlížeči) jako jeden HTML soubor:
-
-```
-npm run build:demo                                        # prázdná ukázka
-npx vite build --mode demo --outDir dist-demo && node scripts/bundle-demo.mjs export-stare-appky.json
-```
-
-Třetí argument `bundle-demo.mjs` je datový soubor ranní úlohy; ukázka z něj vezme schválené faktury
-pro „Přidat z faktur“. Soubor se skutečnými čísly nech jen u sebe, nikam ho nenahrávej.
-
-Kontroly: `npm run lint`, `npm run typecheck`, `npm test` (logika: data, stavy, převod starých dat,
-významné dny, náklady, přehled akce, vrstvy kalendáře, řádky a zápis exportu do tabulky), `npm run test:rules` (pravidla ve Firestore proti emulátoru)
-a `npm run test:dashboard` (úloha, která obnovuje data dashboardu; potřebuje Python a `scripts/dashboard/requirements.txt`).
+Kontroly: `npm run lint`, `npm run typecheck`, `npm test` (logika: čtení plánu z tabulky a zápis ID,
+data, stavy, přehled akce, vrstvy kalendáře, Marketingový plán), `npm run test:rules` (pravidla ve
+Firestore proti emulátoru) a `npm run test:dashboard` (úloha, která obnovuje data dashboardu; potřebuje
+Python a `scripts/dashboard/requirements.txt`).

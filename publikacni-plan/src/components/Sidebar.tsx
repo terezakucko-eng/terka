@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarHeart, ClipboardList, GanttChart, List, LogOut, Monitor, Moon, Plus, Settings, Store, Sun, X } from 'lucide-react'
+import { CalendarDays, CalendarHeart, ClipboardList, ExternalLink, FileSpreadsheet, LogOut, Monitor, Moon, Plus, Store, Sun, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { isDemo } from '../config'
 import { logOut } from '../data/store'
@@ -8,14 +8,12 @@ import { HELP } from '../lib/help'
 import { brandsOf, countriesOf, type Lists, type Person } from '../lib/model'
 import { useTheme, type ThemePref } from '../lib/theme'
 import { type View } from '../lib/urlState'
-import { Button, cx, Hint, toggle } from './ui'
+import { cx, Hint, LinkButton, toggle } from './ui'
 
+/** The month and the year are one page with a switch; the plan itself is edited in the spreadsheet. */
 const NAV: [View, string, typeof CalendarDays][] = [
   ['kalendar', 'Kalendář', CalendarDays],
-  ['rok', 'Rok', GanttChart],
-  ['seznam', 'Seznam', List],
   ['marketing', 'Marketingový plán', ClipboardList],
-  ['nastaveni', 'Nastavení', Settings],
 ]
 
 const SHOWN_CHANNELS = 8
@@ -30,8 +28,9 @@ interface Props {
   brandCounts: Map<string, number>
   person: Person
   photo: string | null
-  onNewPublikace: () => void
-  onNewAkce: () => void
+  /** The spreadsheet with the plan, and its tabs on the first free row; missing in the preview. */
+  sheet: { all?: string; publikace?: string; akce?: string }
+  onNoSheet: () => void
   onClose?: () => void
 }
 
@@ -52,7 +51,7 @@ function SectionTitle({ children, action }: { children: string; action?: ReactNo
   )
 }
 
-export function Sidebar({ view, onView, lists, filters, onFilters, showChannels, brandCounts, person, photo, onNewPublikace, onNewAkce, onClose }: Props) {
+export function Sidebar({ view, onView, lists, filters, onFilters, showChannels, brandCounts, person, photo, sheet, onNoSheet, onClose }: Props) {
   const [allChannels, setAllChannels] = useState(false)
   const brands = brandsOf(lists.domains)
   const countries = countriesOf(lists.domains)
@@ -78,28 +77,49 @@ export function Sidebar({ view, onView, lists, filters, onFilters, showChannels,
       </div>
 
       <div className="grid grid-cols-[1fr_auto] gap-2 px-1">
-        <Hint text={HELP.publikace}><Button variant="primary" className="flex-1" onClick={onNewPublikace}><Plus className="size-4" /> Publikace</Button></Hint>
-        <Hint text={HELP.akce}><Button onClick={onNewAkce}><Plus className="size-4" /> Akce</Button></Hint>
+        <Hint text={`${HELP.publikace} ${HELP.novyRadek('Publikace')}`}>
+          <LinkButton variant="primary" className="flex-1" href={sheet.publikace} onMissing={onNoSheet}><Plus className="size-4" /> Publikace</LinkButton>
+        </Hint>
+        <Hint text={`${HELP.akce} ${HELP.novyRadek('Akce')}`}>
+          <LinkButton href={sheet.akce} onMissing={onNoSheet}><Plus className="size-4" /> Akce</LinkButton>
+        </Hint>
       </div>
 
       <nav aria-label="Pohledy" className="space-y-0.5">
-        {NAV.map(([v, label, Icon]) => (
-          <button
-            key={v}
-            type="button"
-            onClick={() => go(v)}
-            aria-current={view === v ? 'page' : undefined}
-            className={cx(
-              'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition',
-              view === v ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-raised hover:text-ink',
-            )}
-          >
-            <Icon className="size-[18px]" /> {label}
-          </button>
-        ))}
+        {NAV.map(([v, label, Icon]) => {
+          const on = view === v || (v === 'kalendar' && view === 'rok')
+          return (
+            <button
+              key={v}
+              type="button"
+              onClick={() => go(v)}
+              aria-current={on ? 'page' : undefined}
+              className={cx(
+                'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition',
+                on ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-raised hover:text-ink',
+              )}
+            >
+              <Icon className="size-[18px]" /> {label}
+            </button>
+          )
+        })}
+        <a
+          href={sheet.all}
+          target="_blank"
+          rel="noreferrer noopener"
+          onClick={(e) => {
+            if (sheet.all) return
+            e.preventDefault()
+            onNoSheet()
+          }}
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-muted transition hover:bg-raised hover:text-ink"
+          title="Plán se píše do Google Tabulky. Co v ní změníš, appka do minuty ukáže."
+        >
+          <FileSpreadsheet className="size-[18px]" /> Tabulka s plánem <ExternalLink className="ml-auto size-3.5 text-faint" aria-hidden />
+        </a>
       </nav>
 
-      {view !== 'nastaveni' && view !== 'marketing' && (
+      {view !== 'marketing' && (
         <div className="space-y-5">
           <section>
             <SectionTitle action={isFiltered(filters) && (

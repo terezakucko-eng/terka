@@ -16,7 +16,7 @@ describe('calendar layers in the address', () => {
     expect(serialize(s)).toContain('vrstvy=plan%2Csvatky%2Ckonkurence')
     expect(parse(serialize(s)).layers).toEqual(s.layers)
     // Only the calendar and the timeline have layers; other views keep their address short.
-    expect(serialize({ ...s, view: 'seznam' })).not.toMatch(/vrstvy/)
+    expect(serialize({ ...s, view: 'marketing' })).not.toMatch(/vrstvy/)
   })
 
   it('can switch everything off', () => {
@@ -33,8 +33,14 @@ describe('calendar layers in the address', () => {
 })
 
 describe('pages that left the plan', () => {
-  it('opens the calendar for an old link to the dashboard, the report, Avengers or the competition', () => {
-    for (const v of ['dashboard', 'report', 'avengers', 'konkurence']) expect(parse(`?v=${v}&m=2026-12`).view).toBe('kalendar')
+  it('opens the calendar for an old link to the dashboard, the report, Avengers, the competition, the list or the settings', () => {
+    for (const v of ['dashboard', 'report', 'avengers', 'konkurence', 'seznam', 'nastaveni']) expect(parse(`?v=${v}&m=2026-12`).view).toBe('kalendar')
     expect(parse('?v=marketing').view).toBe('marketing')
+    expect(parse('?v=rok').view).toBe('rok')
+  })
+
+  it('shows the plan items for the list\'s old "everything" mode', () => {
+    expect(parse('?v=rok&zobrazit=vse').mode).toBe('akce')
+    expect(parse('?v=rok&zobrazit=publikace').mode).toBe('publikace')
   })
 })

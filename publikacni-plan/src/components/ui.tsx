@@ -15,18 +15,29 @@ const VARIANTS: Record<Variant, string> = {
   danger: 'text-danger ring-1 ring-danger/30 hover:bg-danger/10',
 }
 
+const BUTTON = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50'
+
 export function Button({ variant = 'secondary', className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
-  return (
-    <button
-      type="button"
-      {...props}
-      className={cx(
-        'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50',
-        VARIANTS[variant],
-        className,
-      )}
-    />
-  )
+  return <button type="button" {...props} className={cx(BUTTON, VARIANTS[variant], className)} />
+}
+
+/**
+ * A button that opens a page in a new tab (the plan's spreadsheet). Without an address (the preview has no real
+ * spreadsheet) it stays a button and `onMissing` explains why nothing opens.
+ */
+export function LinkButton({ href, onMissing, variant = 'secondary', className, children, title, 'aria-label': label, 'aria-describedby': describedBy }: {
+  href: string | undefined
+  onMissing?: () => void
+  variant?: Variant
+  className?: string
+  children: ReactNode
+  title?: string
+  'aria-label'?: string
+  'aria-describedby'?: string
+}) {
+  const props = { className: cx(BUTTON, VARIANTS[variant], className), title, 'aria-label': label, 'aria-describedby': describedBy }
+  if (!href) return <button type="button" {...props} onClick={onMissing}>{children}</button>
+  return <a href={href} target="_blank" rel="noreferrer noopener" {...props}>{children}</a>
 }
 
 /** Toggle chip; with a hue it shows a colored dot and a tinted fill when on. */

@@ -60,6 +60,8 @@ export interface RestSheets {
   batchGet(ranges: string[]): Promise<string[][][]>
   /** Writes into the range. `null` cells are left as they are; formats, drop-downs and formulas stay. */
   update(range: string, values: Cell[][]): Promise<void>
+  /** Tab titles and their numbers (the gid in a link that opens a tab). */
+  sheetIds(): Promise<Record<string, number>>
 }
 
 export function restSheets(spreadsheetId: string, getToken: TokenSource, fetcher: Fetcher = (...a) => fetch(...a)): RestSheets {
@@ -103,6 +105,11 @@ export function restSheets(spreadsheetId: string, getToken: TokenSource, fetcher
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ range, majorDimension: 'ROWS', values }),
       }, true)
+    },
+    async sheetIds() {
+      const res = await call(`${BASE}/${id}?fields=sheets.properties.sheetId,sheets.properties.title`, {}, false)
+      const body = await res.json() as { sheets?: { properties?: { sheetId?: number; title?: string } }[] }
+      return Object.fromEntries((body.sheets ?? []).flatMap(({ properties: p }) => (p?.title != null && p.sheetId != null ? [[p.title, p.sheetId]] : [])))
     },
   }
 }

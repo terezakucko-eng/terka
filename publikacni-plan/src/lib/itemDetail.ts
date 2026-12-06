@@ -1,5 +1,6 @@
 import { hostOf, webUrl } from '../marketing/lib/detail'
-import { domainsByBrand, LINK_LABELS, type Links, type Publikace, splitDomain } from './model'
+import { money } from '../marketing/lib/parse'
+import { costTotal, type Costs, domainsByBrand, LINK_LABELS, type Links, type Publikace, splitDomain } from './model'
 
 export interface BrandLine {
   brand: string
@@ -39,3 +40,24 @@ export function linkLines(links: Links): LinkLine[] {
 /** Publications linked to a plan item, by date. */
 export const linkedTo = (akceId: string, publikace: Publikace[]): Publikace[] =>
   publikace.filter((p) => p.akceId === akceId).sort((a, b) => a.dateFrom.localeCompare(b.dateFrom) || a.name.localeCompare(b.name, 'cs'))
+
+export interface CostLines {
+  /** Brand + Performance; 0 when nothing is written in. */
+  total: number
+  /** The three boxes of the detail: Brand, Performance, together. */
+  parts: [string, string][]
+  /** How much of it is indirect and what it is for, as one sentence. */
+  detail: string
+}
+
+/** Costs of a campaign as the detail shows them. */
+export function costLines(c: Costs | undefined): CostLines {
+  const total = costTotal(c)
+  const indirect = c?.indirect ? `Z toho vedlejší ${money(c.indirect)}.` : ''
+  const note = c?.note.trim() ? `Za co: ${c.note.trim()}` : ''
+  return {
+    total,
+    parts: [['Brand', money(c?.brand) || '–'], ['Performance', money(c?.performance) || '–'], ['Celkem', money(total) || '–']],
+    detail: [indirect, note].filter(Boolean).join(' '),
+  }
+}
