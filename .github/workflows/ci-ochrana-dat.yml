@@ -5,12 +5,16 @@ on:
     paths:
       - 'ochrana-dat/**'
       - '.claude/hooks/ochrana.py'
+      - '.claude/agents/**'
+      - 'marketing-tym/**'
       - '.claude/settings.json'
       - '.github/workflows/ci-ochrana-dat.yml'
   pull_request:
     paths:
       - 'ochrana-dat/**'
       - '.claude/hooks/ochrana.py'
+      - '.claude/agents/**'
+      - 'marketing-tym/**'
       - '.claude/settings.json'
       - '.github/workflows/ci-ochrana-dat.yml'
 
@@ -28,6 +32,9 @@ jobs:
       - name: Testy rozpoznání jmen
         working-directory: ochrana-dat
         run: python3 test_jmena.py
+      - name: Kontrola agentů (jen čtení, bez Gmailu a zápisu)
+        working-directory: ochrana-dat
+        run: python3 test_agenti.py
       - name: Testy hooků
         working-directory: ochrana-dat
         run: python3 test_hooks.py

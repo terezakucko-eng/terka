@@ -17,6 +17,10 @@ Podrobnosti, matice agentů a postup při úniku: `ochrana-dat/README.md`.
 - Když chceš zjistit, jestli se něco dělo: `python3 ochrana-dat/prehled.py`.
 - Soukromí (nastaveno v `.claude/settings.json`): telemetrie, hlášení chyb, `/feedback`, `/share` a průzkumy jsou vypnuté. Transkripty nikam neposílej a neuváděj je v PR ani v Basecampu.
 
+## Marketingový tým (agenti)
+
+21 seniorních specialistů je v `.claude/agents/`, společná pravidla v `marketing-tym/ZAKLAD.md`, přehled a použití v `marketing-tym/README.md`. Úkol přes víc oborů dávej `head-marketingu`. Agenti jen čtou a navrhují, nic neodesílají a nemají Gmail ani zápis.
+
 ## Maskot slon (visualbook, aktualizováno 30. 11. 2026)
 
 Zdroj: https://ruzovyslon.visualbook.pro/graficke-prvky a /strategie-znacky. Platí přednostně před starším textem v `brand-radce/`.
