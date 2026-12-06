@@ -49,19 +49,20 @@ Tajemství, platební karty a rodná čísla se nikdy neposílají a nejde je po
 | IBAN, číslo účtu (kontrolní součet) | maskuj | |
 | IČO (jen s popiskem), DIČ | maskuj | |
 | adresa (ulice, číslo, PSČ) | maskuj | |
-| jména osob a firem | maskuj | oslovení („paní Nováková“) automaticky, ostatní ze seznamu |
+| jména osob a firem | maskuj | automaticky: oslovení, hlavičky e-mailů a dvojice „Křestní Příjmení“ (i skloňované, podle veřejného seznamu `krestni_jmena.txt`). Dál otisky příjmení (`OCHRANA_JMENA_HASHE`) a čitelný seznam (`OCHRANA_JMENA`, hlavně firmy) |
 | čísla objednávek | maskuj | vlastní vzor v `pravidla.local.json` |
 
 ### Co se nezachytí (to drží jen pravidlo „červená nikdy“, ne kód)
 
-- Jména bez oslovení, která nejsou v seznamu. Čeština má skloňování a jména se dají poznat spolehlivě jen ze seznamu.
+- Samotné křestní jméno bez příjmení, příjmení bez křestního jména, které není v otiscích, a jména napsaná malými písmeny. Seznam křestních jmen je veřejný a nepokrývá všechna cizí jména.
 - Kontext, ze kterého jde člověka poznat i bez jména („největší zákazník ze Zlína, 40 % obratu“). Pseudonymizace není anonymizace.
 - Marže, nákupní ceny a smlouvy. Čísla detektor nepozná, drží je jen třída „červená“.
 - Údaje na obrázcích a v PDF, pokud se nepřečtou jako text.
 
 ## 3. Nastavení (jednorázově)
 
-0. **Seznam jmen v cloudové session (doporučeno):** kontejner se při každé nové session vytvoří znovu, soubor by zmizel a jména by se musela diktovat do chatu. Proto je vlož do **nastavení prostředí jako proměnnou `OCHRANA_JMENA`** (formulář v aplikaci, ne chat). Jména odděluj středníkem, hvězdička na konci je kmen pro skloňování: `Novák*; Dvořák*; Název firmy s.r.o.`. Hook si ji přečte při každém startu a při startu přestane varovat. Do chatu se jména dostat nemusí, ale **proměnná prostředí není tajná**: podle dokumentace ji může přečíst každý, kdo prostředí používá, i příkazy uvnitř session. Zákaz `printenv` a pravidlo v `CLAUDE.md` Claudovi čtení zakazují, ale u příkazů to není bezpečnostní hranice. Dávej sem proto jen příjmení a názvy firem, ne nic citlivějšího, a počítej s tím, že seznam jmen je „oranžová“, ne „červená“ informace.
+0a. **Otisky příjmení (doporučeno, jména nejsou čitelná):** otevři stránku `ochrana-dat/hash-jmen.html` (publikovaná jako soukromý artifact), napiš do ní jména (jedno na řádek) a ona vyrobí řádek `OCHRANA_JMENA_HASHE=...`. Počítá se jen v tvém prohlížeči, nic se neposílá. Řádek vlož do **Environment variables** v nastavení prostředí. Otisk je 64 bitů ze SHA-256 kmene příjmení (všechny pády a rody mají stejný otisk), takže v nastavení nikdo jméno nepřečte. Není to šifra: kdo zná seznam jmen, může hádat. Dá se vyrobit i skriptem: `python3 ochrana-dat/jmena.py jmena.txt`. Otisk kryje jedno slovo, u firem zaškrtni „otisk každého slova“ nebo je dej čitelně do `OCHRANA_JMENA`.
+0. **Čitelný seznam jmen v cloudové session:** kontejner se při každé nové session vytvoří znovu, soubor by zmizel a jména by se musela diktovat do chatu. Proto je vlož do **nastavení prostředí jako proměnnou `OCHRANA_JMENA`** (formulář v aplikaci, ne chat). Jména odděluj středníkem, hvězdička na konci je kmen pro skloňování: `Novák*; Dvořák*; Název firmy s.r.o.`. Hook si ji přečte při každém startu a při startu přestane varovat. Do chatu se jména dostat nemusí, ale **proměnná prostředí není tajná**: podle dokumentace ji může přečíst každý, kdo prostředí používá, i příkazy uvnitř session. Zákaz `printenv` a pravidlo v `CLAUDE.md` Claudovi čtení zakazují, ale u příkazů to není bezpečnostní hranice. Dávej sem proto jen příjmení a názvy firem, ne nic citlivějšího, a počítej s tím, že seznam jmen je „oranžová“, ne „červená“ informace.
 1. Alternativa pro lokální práci: zkopíruj `pravidla.local.example.json` jako `pravidla.local.json` (soubor je mimo git) a doplň:
    - `jmena`: zákazníci, dodavatelé, zaměstnanci. Hvězdička na konci je kmen: `Novák*` zachytí Novák, Nováková, Novákovi.
    - `cisla_objednavek`: regulární výraz podle vašich čísel objednávek.
@@ -152,6 +153,7 @@ Sloupce se řídí podle názvu (`pravidla.json`, klíč `sloupce`): marže a n�
 
 ```
 python3 ochrana-dat/test_scrubber.py   # jádro: detekce, validace, mapa, obnova
+python3 ochrana-dat/test_jmena.py      # jména: křestní jména, otisky, shoda JS a Pythonu
 python3 ochrana-dat/test_hooks.py      # hooky jako podproces, upozornění, log bez hodnot, odolnost proti chybě
 python3 ochrana-dat/test_exporty.py    # čištění exportů po sloupcích
 ```
@@ -182,8 +184,10 @@ Když krok 2 nefunguje (v kontextu jsou skutečné adresy), hook nemá na výstu
 | `pravidla.json` | obecná pravidla, id klíče, které se nemění |
 | `pravidla.local.example.json` | vzor pro lokální seznam jmen (skutečný soubor je mimo git) |
 | `KONTROLNI-SEZNAM-claude-ai.md` | kroky pro Claude na webu, v aplikaci a v Cowork (bez hooků, jen nastavení účtu) |
+| `jmena.py`, `krestni_jmena.txt` | rozpoznání jmen bez seznamu zákazníků (křestní jména, otisky příjmení) |
+| `hash-jmen.html` | stránka, která v prohlížeči vyrobí otisky jmen (nic se neposílá) |
 | `exporty.py` | očištění CSV exportů po sloupcích (výstup do `data-cisty/`) |
 | `prehled.py` | přehled událostí a rizik z logu |
-| `test_scrubber.py`, `test_hooks.py`, `test_exporty.py` | testy |
+| `test_scrubber.py`, `test_jmena.py`, `test_hooks.py`, `test_exporty.py` | testy |
 | `../.claude/hooks/ochrana.py` | tři hooky (prompt, výstup, odchozí) |
 | `../.claude/settings.json` | zapojení hooků, `deny`, `ask` |

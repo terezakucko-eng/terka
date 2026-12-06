@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Otisky jmen pro ochranu dat</title>
+<style>
+  :root { color-scheme: light dark; --ruzova: #DC004E; }
+  body { font: 17px/1.5 -apple-system, system-ui, Roboto, sans-serif; margin: 0; padding: 20px; max-width: 640px; margin-inline: auto; }
+  h1 { font-size: 1.4rem; margin: 0 0 .3em; }
+  p, li { margin: .4em 0; }
+  textarea, output { display: block; width: 100%; box-sizing: border-box; font: 16px/1.4 ui-monospace, Menlo, monospace; padding: 12px; border-radius: 10px; border: 1px solid #8886; background: transparent; color: inherit; }
+  textarea { min-height: 9em; }
+  output { min-height: 4em; word-break: break-all; white-space: pre-wrap; margin-top: 10px; }
+  button { font: inherit; padding: 12px 18px; margin: 10px 8px 0 0; border: 0; border-radius: 999px; background: var(--ruzova); color: #fff; cursor: pointer; }
+  button.druhy { background: transparent; color: inherit; border: 1px solid #8886; }
+  label { display: block; margin-top: 10px; }
+  .pozn { font-size: .9rem; opacity: .75; }
+  .ok { color: #1a7f37; }
+</style>
+</head>
+<body>
+<h1>Otisky jmen pro ochranu dat</h1>
+<p>Napiš sem jména, která chceš maskovat (jedno na řádek). Stránka z nich udělá krátké otisky. Všechno se počítá jen v tomto okně, nic se nikam neposílá.</p>
+<textarea id="jmena" placeholder="Jedno jméno na řádek (celé jméno nebo jen příjmení; u firmy zaškrtni volbu níže)" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+<label><input type="checkbox" id="vse"> Otisk každého slova (ne jen posledního; pro firmy a dvě příjmení)</label>
+<button id="spocitat">Vyrobit otisky</button><button class="druhy" id="vymazat">Smazat vše</button>
+<output id="vystup" aria-live="polite"></output>
+<button class="druhy" id="kopirovat" hidden>Zkopírovat</button> <span id="stav" class="pozn"></span>
+<p class="pozn">Celý řádek z okna vlož do pole <b>Environment variables</b> v nastavení prostředí (Edit environment). Jména v něm pak nejsou čitelně. Otisk není šifra: chrání před náhodným přečtením, ne před cíleným hádáním.</p>
+<script>
+"use strict";
+// Stejný výpočet jako jmena.py: kmen příjmení bez koncovky, SHA-256, prvních 16 hex znaků.
+const KONCOVKY = ["ovych","ovymi","ovou","ovym","ovi","ova","ove","ovu","eho","emu","iho","imu","ych","ymi","ach",
+  "ou","ym","im","em","um","a","e","i","y","u","o"];
+function fold(t) { return t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+function koren(slovo) {
+  const s = fold(slovo);
+  for (const k of KONCOVKY) if (s.endsWith(k) && s.length - k.length >= 3) return s.slice(0, -k.length);
+  return s;
+}
+function sha256(bytes) {
+  const K = new Uint32Array(64), H = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+  for (let i = 0, n = 2; i < 64; n++) { let p = true; for (let d = 2; d * d <= n; d++) if (n % d === 0) { p = false; break; }
+    if (p) K[i++] = Math.floor((Math.cbrt(n) % 1) * 4294967296); }
+  const len = bytes.length, total = ((len + 9 + 63) >> 6) << 6, buf = new Uint8Array(total);
+  buf.set(bytes); buf[len] = 0x80;
+  const dv = new DataView(buf.buffer); dv.setUint32(total - 4, (len * 8) >>> 0); dv.setUint32(total - 8, Math.floor(len * 8 / 4294967296));
+  const w = new Uint32Array(64), rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < total; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) { const a = w[i-15], b = w[i-2];
+      w[i] = (w[i-16] + (rotr(a,7) ^ rotr(a,18) ^ (a >>> 3)) + w[i-7] + (rotr(b,17) ^ rotr(b,19) ^ (b >>> 10))) >>> 0; }
+    let [a,b,c,d,e,f,g,h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (rotr(e,6) ^ rotr(e,11) ^ rotr(e,25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((rotr(a,2) ^ rotr(a,13) ^ rotr(a,22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0]+=a; H[1]+=b; H[2]+=c; H[3]+=d; H[4]+=e; H[5]+=f; H[6]+=g; H[7]+=h;
+  }
+  return Array.from(H, x => x.toString(16).padStart(8, "0")).join("");
+}
+function otisk(slovo) { return sha256(new TextEncoder().encode(koren(slovo))).slice(0, 16); }
+function otisky(text, vse) {
+  const ven = [];
+  for (const radek of text.split(/[;\n]/)) {
+    const slova = radek.match(/[A-Za-zÁ-Žá-ž]{3,}/g) || [];
+    for (const w of (vse ? slova : slova.slice(-1))) { const o = otisk(w); if (!ven.includes(o)) ven.push(o); }
+  }
+  return "OCHRANA_JMENA_HASHE=" + ven.join(",");
+}
+if (typeof document !== "undefined") {
+  const $ = id => document.getElementById(id);
+  $("spocitat").onclick = () => { $("vystup").textContent = otisky($("jmena").value, $("vse").checked); $("kopirovat").hidden = false; $("stav").textContent = ""; };
+  $("vymazat").onclick = () => { $("jmena").value = ""; $("vystup").textContent = ""; $("kopirovat").hidden = true; $("stav").textContent = ""; };
+  $("kopirovat").onclick = async () => {
+    try { await navigator.clipboard.writeText($("vystup").textContent); $("stav").textContent = "Zkopírováno."; $("stav").className = "pozn ok"; }
+    catch (e) { $("stav").textContent = "Kopírování nešlo. Označ text v okně a zkopíruj ho ručně."; }
+  };
+} else { module.exports = { koren, otisk, otisky, sha256 }; }
+</script>
+</body>
+</html>

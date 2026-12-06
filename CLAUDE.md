@@ -7,6 +7,7 @@ Odpovídej Tereze česky. Pravidla značky a texty: `brand-radce/CLAUDE.md`. Kon
 Podrobnosti, matice agentů a postup při úniku: `ochrana-dat/README.md`.
 - **Červená data nikdy do Claude:** e-maily, telefony, adresy a objednávky zákazníků, smlouvy, marže, nákupní ceny, hesla, tokeny, rodná čísla, karty. Oranžová (výsledky kampaní, tržby) jen agregovaně a bez jmen. Zelená (visualbook, texty kampaní, veřejný web) smí všude.
 - **Tokeny jako `<EMAIL_1>`, `<OSOBA_2>`, `[UTAJENO:…]` jsou záměr** (hooky v `.claude/hooks/ochrana.py`). Nesnaž se je „opravit“ ani odhadnout původní hodnotu. Do konceptů e-mailů a na Disk je piš tak, jak jsou, hook je při volání nástroje vrátí na skutečné hodnoty.
+- Jména osob se zachytí i bez seznamu: dvojice „Křestní Příjmení“ (veřejný seznam křestních jmen) a otisky příjmení z proměnné `OCHRANA_JMENA_HASHE`. Otisky vyrábí stránka `ochrana-dat/hash-jmen.html`, jména se nikdy nepíšou do chatu. Samotné křestní jméno, příjmení bez křestního jména mimo otisky a jména na obrázcích zůstávají nezachycená.
 - Nečti `ochrana-dat/.mapa/` ani `ochrana-dat/pravidla.local.json` a nikam je nevypisuj.
 - Jména, e-maily ani čísla zákazníků nezapisuj do souborů v repozitáři, do commitů, PR ani do Basecampu. Exporty se zákazníky patří do `data-private/` (mimo git).
 - Odeslání, přeposlání, sdílení a mazání (Gmail, Disk) vždy potvrzuje Tereza.
