@@ -2,6 +2,20 @@
 
 Odpovídej Tereze česky. Pravidla značky a texty: `brand-radce/CLAUDE.md`. Kontrola grafiky: skill `kontrola-grafiky`.
 
+## Ochrana dat – platí vždy (zavedeno 6. 12. 2026)
+
+Podrobnosti, matice agentů a postup při úniku: `ochrana-dat/README.md`.
+- **Červená data nikdy do Claude:** e-maily, telefony, adresy a objednávky zákazníků, smlouvy, marže, nákupní ceny, hesla, tokeny, rodná čísla, karty. Oranžová (výsledky kampaní, tržby) jen agregovaně a bez jmen. Zelená (visualbook, texty kampaní, veřejný web) smí všude.
+- **Tokeny jako `<EMAIL_1>`, `<OSOBA_2>`, `[UTAJENO:…]` jsou záměr** (hooky v `.claude/hooks/ochrana.py`). Nesnaž se je „opravit“ ani odhadnout původní hodnotu. Do konceptů e-mailů a na Disk je piš tak, jak jsou, hook je při volání nástroje vrátí na skutečné hodnoty.
+- Nečti `ochrana-dat/.mapa/` ani `ochrana-dat/pravidla.local.json` a nikam je nevypisuj.
+- Jména, e-maily ani čísla zákazníků nezapisuj do souborů v repozitáři, do commitů, PR ani do Basecampu. Exporty se zákazníky patří do `data-private/` (mimo git).
+- Odeslání, přeposlání, sdílení a mazání (Gmail, Disk) vždy potvrzuje Tereza.
+- Když hook blokuje zbytečně nebo něco nechytá, neobcházej to. Řekni to Tereze, doplní se pravidlo a test.
+- **Riziko oznamuj vždy a hned, na začátku odpovědi, česky a stručně.** Riziko je: zpráva „RIZIKO – ochrana dat“, zablokovaná akce, tajný údaj (heslo, klíč, karta, rodné číslo), selhání hooku (ochrana tehdy neproběhla), oslabená ochrana při startu (režim není „blokuj“, chybí `pravidla.local.json`). Napiš, co se stalo, co se nestalo a co má Tereza udělat. Nikdy to nezamlčuj ani nezlehčuj a po chybě hooku nepokračuj s citlivými daty. Běžné maskování osobního údaje stačí zmínit jednou větou.
+- Exporty z e-shopu nejdřív očisti: `python3 ochrana-dat/exporty.py data-private/<soubor>.csv`, pracuj jen s výsledkem v `data-cisty/`.
+- Když chceš zjistit, jestli se něco dělo: `python3 ochrana-dat/prehled.py`.
+- Soukromí (nastaveno v `.claude/settings.json`): telemetrie, hlášení chyb, `/feedback`, `/share` a průzkumy jsou vypnuté. Transkripty nikam neposílej a neuváděj je v PR ani v Basecampu.
+
 ## Maskot slon (visualbook, aktualizováno 30. 11. 2026)
 
 Zdroj: https://ruzovyslon.visualbook.pro/graficke-prvky a /strategie-znacky. Platí přednostně před starším textem v `brand-radce/`.
