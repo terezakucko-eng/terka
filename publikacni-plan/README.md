@@ -3,63 +3,52 @@
 Plán kampaní a publikací pro Růžový Slon, Kondomshop a Flagranti. Nahrazuje starou appku na
 rs-publikacni-plan.netlify.app.
 
-**Plán se píše do Google Tabulky „Publikační plán“, appka ho jen ukazuje** (od 6. 12. 2026). Po
-každé změně v tabulce ho skript *Plán do appky* (Google Apps Script) pošle do appky. Appka si ho
-načte každou minutu, když je stránka otevřená, a hned, když se k ní člověk vrátí, takže změna je
-v appce do dvou minut. Stačí přihlášení firemním účtem, Google Tabulky se v appce připojovat nemusí.
-Tlačítko s šipkami vedle „z tabulky v 10:42“ plán načte hned. Když skript neběží, appka čte tabulku
-přímo a chce „Připojit Google Tabulky“ (viz *Plán do appky bez připojování*).
+**Plán se píše přímo v appce.** Appka zná jen **publikace**: newsletter, IG post, banner, SMS,
+ale i kampaň nebo významný den. Co bylo dřív „akce“, je teď publikace s kanálem ze skupiny
+**Kampaně**. Google Tabulka „Publikační plán“, ve které plán byl 6. 12. 2026, zůstala jako archiv;
+do appky se z ní plán jednou přenese (viz *Přenos z tabulky*). Na běžnou práci stačí přihlášení
+firemním účtem, Google Tabulky se připojovat nemusí (na iPadu se otevře jen jedno okno Googlu).
 
-- **Tabulka** má tři listy:
-  - *Publikace*: jeden řádek na publikaci (newsletter, IG post, banner, SMS). Sloupce Od, Do, Název,
-    Kanál, Další kanály, jeden sloupec na značku (Růžový Slon, Kondomshop, Flagranti: země oddělené
-    čárkou, nebo „vše“), Akce (název akce z listu Akce), Popis, Připraveno (zaškrtávátko), odkazy
-    (Basecamp, Soupis produktů, Rodný list, Grafika, Nastavení SMS), Prodejny a ID.
-  - *Akce*: roční plán. Od, Do, Název, Typ, značky, Dárek / benefit, Informace, **náklady**
-    (Náklady Brand, Náklady Performance, Z toho vedlejší, vše v Kč bez DPH, a Za co), odkazy,
-    Prodejny a ID. Typ „Významný den“ se v kalendáři ukáže v záhlaví dne.
-  - *Seznamy*: co se nabízí ve výběrech (typy akcí, kanály, prodejny, značky a země). Nová položka
-    se připíše na konec sloupce. Vedle kanálu je *Skupina kanálu* (výběr z nabídky), podle ní se
-    kanály seskupí ve filtru. Kanál bez skupiny appka zařadí podle výchozího rozdělení v
-    `src/lib/model.ts` (`DEFAULT_CHANNEL_GROUPS`), jinak do Ostatní.
-- Sloupce appka hledá podle názvu v prvním řádku, ne podle pořadí: jdou přesouvat, skrývat i přidávat
-  vlastní. Povinné jsou jen Od a Název. Do může chybět (publikace je na jeden den). Datum jde psát
-  jako `1. 12. 2026` i `1.12.2026`.
-- **ID** vyplňuje appka: řádku bez ID ho dopíše (jen když má přihlášený člověk právo tabulku
-  upravovat), aby odkaz na položku platil i po seřazení tabulky. Kopie řádku včetně ID dostane nové.
-- **Odkazy** (Basecamp, Soupis produktů, Rodný list, Grafika, Nastavení SMS) ukazuje tabulka krátce:
-  v buňce je název sloupce a adresa je pod ním jako odkaz. Stačí vložit celou adresu, appka ji při
-  dalším načtení sama zkrátí (jen když má přihlášený člověk právo tabulku upravovat; buňku těsně
-  před zápisem znovu zkontroluje). Appka čte adresu pod textem (`hyperlinks` v
-  `src/google/sheetsRest.ts`, `withLinks` a `longLinks` v `src/lib/sheetPlan.ts`).
-- **Řádky k opravě**: co appka nepřečte (chybí název nebo datum Od, datum není datum, Do je dřív
-  než Od, akce v listu Akce není), ukáže nad kalendářem s číslem řádku a odkazem rovnou na něj.
-- **Kalendář**: měsíc s publikacemi a akcemi, vpravo „Co jde ven“ na 14 dní. Přepínačem **Měsíc /
-  Rok** se přepne na roční timeline (roční plán po typech akcí, značkách, doménách nebo prodejnách,
-  publikace po kanálech). V Roce jsou v záhlaví součty nákladů akcí, které v tom roce začínají.
-- **Přehled akce a publikace**: klik otevře přehled jen ke čtení: stav, termín, typ nebo kanály,
-  domény po značkách, prodejny, dárek / benefit, informace nebo popis, odkazy, u akce náklady a její
-  publikace. Klikací je jen to, co začíná `http://` nebo `https://`. **Tužka** (v přehledu a na
-  počítači i na akci či publikaci v kalendáři po najetí myší) a tlačítko „Upravit v tabulce“ otevřou
-  řádek v tabulce. Odkaz s `open=` otevře přehled. Kód: `src/components/ItemDetail.tsx`,
-  `src/lib/itemDetail.ts`.
-- **+ Publikace** a **+ Akce** (a „+“ nahoře na telefonu) otevřou list v tabulce na prvním volném
-  řádku. **Tabulka s plánem** v menu otevře celou tabulku.
+- **Nová publikace** (tlačítko v menu, nad kalendářem a „+“ nahoře na telefonu) otevře formulář:
+  Název, Od, Do, Kanály (po skupinách), Domény (klik na značku vybere všechny její země), Prodejny,
+  Popis, Odkazy (Basecamp, Soupis produktů, Rodný list, Grafika, Nastavení SMS), Vše připraveno a
+  lidem ze seznamu pro peníze i **Náklady bez DPH** (Brand, Performance, z toho vedlejší, za co).
+  Povinné jsou název, obě data a aspoň jeden kanál. Kód: `src/components/PublikaceForm.tsx`.
+- **Kampaně**: publikace s kanálem ze skupiny Kampaně (Hlavní kampaň, Sekundární kampaň, Vendor,
+  Kupon do objednávek…) jsou v kalendáři pruh nad ostatním plánem. Publikace s kanálem **Významný
+  den** se ukáže v záhlaví dne; filtry značek, zemí, prodejen a kanálů ji neschovají, jen hledání.
+  Kanály ve skupině Kampaně jde měnit v Nastavení (`CAMPAIGN_GROUP` a `campaignChannels`
+  v `src/lib/model.ts`).
+- **Přehled publikace**: klik otevře přehled jen ke čtení: stav, termín, kanály, domény po značkách,
+  prodejny, popis, odkazy a u kampaní náklady. **Tužka** (v přehledu a na počítači i na publikaci
+  v kalendáři po najetí myší) a tlačítko Upravit otevřou formulář. Ve formuláři je Smazat, Duplikovat
+  (bez nákladů a bez „Vše připraveno“) a zkopírování odkazu. Odkaz s `open=p:<id>` otevře přehled;
+  starý odkaz na akci (`open=a:<id>`) otevře publikaci, která z ní vznikla. Kód:
+  `src/components/ItemDetail.tsx`, `src/lib/itemDetail.ts`.
+- **Kalendář**: měsíc s publikacemi, vpravo „Co jde ven“ na 14 dní. Přepínačem **Měsíc / Rok** se
+  přepne na roční timeline po kanálech, skupinách kanálů, značkách, doménách nebo prodejnách. V Roce
+  je v záhlaví součet nákladů publikací, které v tom roce začínají (jen pro seznam pro peníze).
 - **Vrstvy** (v Kalendáři i v Roce): kampaně a publikace, významné dny a státní svátky v CZ, SK, HU,
   RO, SI, HR a BG (počítané v `src/lib/publicHolidays.ts`). Svátky jsou jen ke čtení a ve výchozím
   stavu vypnuté; volba se pamatuje v prohlížeči a je v adrese (`vrstvy=`).
-- **Náklady kampaní vidí všichni**, kdo vidí tabulku s plánem.
-- **Co v appce už není** (6. 12. 2026): formuláře, přetahování v kalendáři, Seznam s exportem do CSV,
-  Nastavení (seznamy, šablony publikací, přístup k nákladům, import, záloha), „Přidat z faktur“,
-  export plánu do tabulky; dřív i dashboard, měsíční report, Avengers, stránka Konkurence
-  a vyhodnocení kampaní; Marketingový plán a jeho vrstvy v kalendáři (Marketingový plán, Konkurence).
-  Staré odkazy (`?v=seznam`, `?v=nastaveni`, `?v=dashboard`, `?v=marketing`…) otevřou kalendář.
-  Co kde bylo a jak to vrátit: `docs/dalsi-appka.md`.
+- **Náklady vidí a zapisují jen lidé ze seznamu pro peníze** (Nastavení → Kdo vidí peníze). Ostatním
+  je appka neukáže a Firestore jim je ani nevydá (pravidla `plan_costs` ve `firestore.rules`).
+- **Nastavení**: *Seznamy* (kanály po skupinách, domény, prodejny; odebraná položka u starších
+  publikací zůstane, jen nepůjde vybrat znovu), *Kdo vidí peníze* (mění jen správci seznamu) a
+  *Přenést plán z tabulky* (jen správci seznamu pro peníze; dokud seznam správce nemá, kdokoli z týmu).
+  Kód: `src/components/SettingsView.tsx`.
+- **Co v appce už není**: samostatné akce (jsou z nich publikace s kanálem ze skupiny Kampaně),
+  přetahování v kalendáři, Seznam s exportem do CSV, šablony publikací, záloha, „Přidat z faktur“,
+  export plánu do tabulky, skript *Plán do appky*; dřív i dashboard, měsíční report, Avengers,
+  stránka Konkurence a vyhodnocení kampaní; Marketingový plán a jeho vrstvy v kalendáři
+  (Marketingový plán, Konkurence). Staré odkazy (`?v=seznam`, `?v=dashboard`, `?v=marketing`…)
+  otevřou kalendář. Co kde bylo a jak to vrátit: `docs/dalsi-appka.md`.
 
 - **Filtr Kanály** je po skupinách (Newsletter a SMS, Web a e-shop, Instagram, Výkon a partneři,
-  Offline, Ostatní). Zaškrtávátko u skupiny označí nebo zruší celou skupinu najednou, šipka ukáže
-  jednotlivé kanály, částečně vybraná skupina má pomlčku a počet („7 z 8“). **Označit vše** vybere
-  všechny kanály (pak jde pár odškrtnout), **Zrušit** výběr smaže. Nic nevybraného = vidět je všechno.
+  Offline, Kampaně, Ostatní). Zaškrtávátko u skupiny označí nebo zruší celou skupinu najednou, šipka
+  ukáže jednotlivé kanály, částečně vybraná skupina má pomlčku a počet („7 z 8“). **Označit vše**
+  vybere všechny kanály (pak jde pár odškrtnout), **Zrušit** výběr smaže. Nic nevybraného = vidět je
+  všechno.
 
 Filtry (značka, země, prodejna, kanál, hledání) i otevřený záznam jsou v adrese stránky, takže jde
 poslat odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní publikaci.
@@ -87,36 +76,31 @@ poslat odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní 
   (`isIos` v `src/google/signInWay.ts`). Kdyby se přesměrování ztratilo i tak,
   appka to při dalším otevření pozná podle značky z odchodu na Google (do 15 minut), napíše to a
   vrátí se k oknu Googlu (`src/google/signInWay.ts`).
-- **Plán čte appka z kopie ve Firestore** (dokument `plan_sheet/current`), kterou posílá skript
-  *Plán do appky* pod účtem toho, kdo ho nastavil (`scripts/apps-script/plan-do-appky/`, v appce
-  `src/data/planRelay.ts`). Kopii smí číst každý přihlášený s ověřeným e-mailem firemní domény
-  (pravidla `plan_sheet` ve `firestore.rules`), i když tabulku sdílenou nemá; zapsat ji přes appku
-  nesmí nikdo. **Náklady** (sloupce Náklady Brand, Náklady Performance, Z toho vedlejší, Za co v listu
-  Akce) jsou ve zvláštním dokumentu `plan_sheet/naklady`, který vidí jen lidé ze seznamu pro peníze
-  (`plan_access/finance`, stejně jako `plan_finance`). Ostatním appka náklady neukáže vůbec. Skript
-  tabulku čte stejně jako appka a stejně jako ona doplňuje ID a zkracuje odkazy.
-- Když kopie chybí nebo je starší než 20 minut (skript přestal běžet), appka čte **tabulku přímo**
-  v prohlížeči, pod účtem přihlášeného člověka (`src/data/planSheet.ts`, převod buněk
-  v `src/lib/sheetPlan.ts`), a napíše, odkdy skript neposlal nic nového. Pak rozhoduje sdílení
-  tabulky a přístup se povoluje tlačítkem „Připojit Google Tabulky“ (platí zhruba hodinu). ID tabulky
-  je `PLAN_SHEET_ID` v `src/lib/relay.ts`; není tajné, obsah chrání sdílení.
-- Jinak appka Firestore nepoužívá. Kolekce z dřívějška (`plan_akce`, `plan_publikace`, `plan_settings`,
-  `plan_finance`, `plan_access`, `plan_metrics`, `plan_invoices`, `plan_export`, `plan_reports`,
-  staré `campaigns` a `yearlyPlans`) zůstaly beze změny i s pravidly; plán v nich je ve stavu
-  ze 6. 12. 2026, kdy se přenesl do tabulky. Data dashboardu (`plan_metrics`) dál obnovuje ranní
-  úloha ze `scripts/dashboard` (viz *Automatické obnovení dat dashboardu*) pro další appku.
-  Repozitář je veřejný: zdrojové tabulky, odkazy na ně ani čísla z nich do něj nepatří.
+- **Data jsou ve Firestore**: `plan_publikace` (publikace; číst a psát smí každý přihlášený
+  s ověřeným e-mailem firemní domény), `plan_costs` (náklady, id dokumentu = id publikace; jen seznam
+  pro peníze), `plan_settings/lists` (seznamy), `plan_settings/import` (kdy a kdo naposledy přenesl
+  plán z tabulky, jen počty) a `plan_access/finance` (seznam pro peníze: `admins`, `viewers`; mění ho
+  jen správci). Appka je čte živě, změna od kolegy se ukáže hned, a pamatuje si je v prohlížeči
+  (`src/data/firebase.ts`, `src/data/store.ts`).
+- **Google Tabulku** appka čte jen při přenosu plánu, v prohlížeči pod účtem přihlášeného člověka
+  (`src/data/planSheet.ts`, převod buněk v `src/lib/sheetPlan.ts` a `src/lib/importSheet.ts`). Proto
+  jen tehdy chce „Připojit Google Tabulky“. ID tabulky je `PLAN_SHEET_ID` v `src/data/planSheet.ts`;
+  není tajné, obsah chrání sdílení.
+- Kolekce z dřívějška (`plan_akce`, `plan_finance`, `plan_metrics`, `plan_invoices`, `plan_export`,
+  `plan_reports`, staré `campaigns` a `yearlyPlans`) zůstaly beze změny i s pravidly. `plan_akce`
+  a `plan_finance` jsou ve stavu ze 6. 12. 2026 a appka je už nečte. Data dashboardu (`plan_metrics`)
+  dál obnovuje ranní úloha ze `scripts/dashboard` (viz *Automatické obnovení dat dashboardu*) pro
+  další appku. Repozitář je veřejný: zdrojové tabulky, odkazy na ně ani čísla z nich do něj nepatří.
 - Stav (V přípravě / Ke spuštění / Aktivní / Ukončená) se počítá z data. Ručně se nastavuje jen
-  „Připraveno“ (zaškrtávátko v tabulce).
+  „Vše připraveno“ ve formuláři.
 
 ## Spuštění (jednou)
 
 Appka běží na **Firebase Hosting** ve stejném projektu jako data:
 **https://publikacni-plan.web.app**. Tahle adresa je pro přihlášení povolená automaticky.
 
-Stav k 3. 12. 2026: kroky 1 a 2 jsou hotové (Google přihlášení je zapnuté, appka i pravidla jsou
-nasazené ručně). Secret pro automatické nasazování zatím nastavený není, další nasazení je tedy
-zase ruční.
+Kroky 1 a 2 jsou hotové. Secret `FIREBASE_SERVICE_ACCOUNT` je nastavený, appka i pravidla se
+tedy po každé změně v `main` nasadí samy (workflow `deploy-publikacni-plan.yml`).
 
 1. **Google přihlášení**: Firebase console → projekt *publikacni-plan* → Authentication →
    Sign-in method → Google → Enable.
@@ -126,9 +110,8 @@ zase ruční.
      `FIREBASE_SERVICE_ACCOUNT` (JSON klíč servisního účtu `firebase-adminsdk…` s přidanými rolemi
      *Firebase Rules Admin* a *Service Usage Viewer*; jiný servisní účet potřebuje i *Firebase
      Hosting Admin*); workflow `deploy-publikacni-plan.yml` pak nasazuje sám.
-3. **Data**: plán je v Google Tabulce „Publikační plán“ (přenesený z Firestore 6. 12. 2026). Kdo ho
-   má psát, musí mít tabulku nasdílenou pro úpravy. Do appky ho posílá skript *Plán do appky*
-   (nastavení níže); bez něj ho v appce uvidí jen ti, kdo mají tabulku nasdílenou aspoň pro čtení.
+3. **Data**: plán je ve Firestore. Po nasazení verze se zápisem v appce ho správce seznamu pro peníze
+   jednou přenese z Google Tabulky (viz *Přenos z tabulky*).
 
 Na Netlify jde appka nasadit taky (`netlify.toml`, Base directory `publikacni-plan`); pak je
 potřeba přidat její adresu do Authentication → Settings → Authorized domains.
@@ -142,53 +125,34 @@ Když se má přihlašovat i jiná doména (např. `kondomshop.cz`), přidej ji 
 - `firestore.rules`: `matches('.*@(ruzovyslon[.]cz|kondomshop[.]cz)$')`
 - při buildu: `VITE_ALLOWED_DOMAINS=ruzovyslon.cz,kondomshop.cz`
 
-## Plán do appky bez připojování
+## Přenos z tabulky (jednou)
 
-Skript *Plán do appky* běží v Google Apps Scriptu pod vaším účtem. Po každé změně v tabulce
-a nejpozději každých 5 minut přečte plán, doplní chybějící ID, zkrátí dlouhé odkazy a pošle plán do
-Firestore: plán bez nákladů pro celý tým a list Akce s náklady jen pro seznam lidí, kteří smí vidět
-peníze (`plan_access/finance`; kdo na něm není, náklady v appce nevidí). Appka si ho odtud bere jen s přihlášením, takže nikdo nemusí „Připojit Google Tabulky“
-a na iPadu se při přihlášení otevře jen jedno okno Googlu. Když se v plánu nic nezměnilo, skript
-každých 5 minut jen zapíše čas kontroly; podle něj appka pozná, že skript běží.
+Od 6. 12. 2026 se plán krátce psal do Google Tabulky „Publikační plán“. Do appky ho jednou přenese
+správce seznamu pro peníze (jen on přenese i náklady):
 
-Zdroj je v `scripts/apps-script/plan-do-appky/` (převod tabulky je společný s appkou,
-`src/lib/sheetPlan.ts`). Do Apps Scriptu se vkládá vyrobený soubor
-`scripts/apps-script/plan-do-appky.gs` (`npm run build:apps-script`; test hlídá, že odpovídá kódu).
+1. Na počítači otevřete appku → **Nastavení** → *Přenést plán z tabulky* → **Načíst tabulku**.
+   Appka se jednou zeptá na přístup ke Google Tabulkám (okno Googlu).
+2. Appka napíše, kolik publikací a akcí v tabulce je a kolik akcí má náklady, a vypíše řádky, které
+   se nepřenesou (chybí název nebo datum Od, datum není datum, Do je dřív než Od). Opravte je
+   v tabulce a dejte **Načíst znovu**.
+3. **Přenést do appky**. Z listu Publikace vzniknou publikace. Z listu Akce taky publikace, s kanálem
+   podle typu akce (Hlavní kampaň, Vendor, Významný den…); typy se přidají do skupiny Kampaně.
+   Dárek / benefit a Informace se zapíšou do popisu, náklady k publikaci. Seznamy (kanály se
+   skupinami, domény, prodejny) se převezmou z listu Seznamy. ID zůstanou, takže staré odkazy
+   platí; když má publikace stejné ID jako akce, dostane předponu `P-`. Název delší než 300 znaků
+   se zkrátí (víc Firestore nepřijme).
+4. Publikace, které v tabulce nejsou, se z appky smažou. Přenos jde zopakovat, ale přepíše, co se
+   mezitím zapsalo v appce. Proto ho udělejte jen jednou, hned po nasazení, a pak pište jen v appce.
+   Tabulka zůstane beze změny jako archiv; skript *Plán do appky* nastavovat nemusíte.
 
-### Nastavení (jednou)
-
-Účet, pod kterým skript poběží, musí smět tabulku upravovat a zapisovat do Firestore projektu
-`publikacni-plan`. Vlastník projektu (kdo ho založil) smí obojí; jinému účtu přidejte v Google Cloud
-Console → IAM a správa → IAM role *Cloud Datastore User* a *Service Usage Consumer*.
-
-1. **Projekt**: script.google.com → Nový projekt, pojmenujte ho *Plán do appky*. Samostatný projekt,
-   ne skript v tabulce.
-2. ⚙ Nastavení projektu → zaškrtněte *Zobrazit v editoru soubor manifestu „appsscript.json“*.
-3. V Editoru otevřete `appsscript.json` a nahraďte jeho obsah obsahem
-   `scripts/apps-script/plan-do-appky.appsscript.json`. Obsah `Kód.gs` (anglicky `Code.gs`) nahraďte
-   obsahem `scripts/apps-script/plan-do-appky.gs` (na GitHubu tlačítko *Copy raw file*). Uložte.
-4. Nahoře vyberte funkci `odeslat` → Spustit. Google se zeptá na oprávnění (tabulky, Firestore,
-   připojení k externí službě, časovače); u hlášky, že aplikace není ověřená, Rozšířené → Přejít na
-   projekt. V protokolu má být „Hotovo, plán je v appce“ s počtem řádků.
-5. Vyberte funkci `nastavit` → Spustit. V levém menu *Spouštěče* (budík) mají být dva: `poZmene`
-   (při změně tabulky) a `kontrola` (každých 5 minut). U obou jde nastavit, ať Google pošle e-mail,
-   když spuštění selže.
-
-Po nové verzi skriptu (změna v `plan-do-appky.gs`) stačí znovu vložit `Kód.gs` a uložit.
-
-### Když něco nejde
-
-- Protokol (Spuštění v levém menu) vypíše, co se stalo a co udělat, třeba která role v IAM chybí.
-  Píše jen počty řádků, nikdy obsah plánu.
-- Když skript 20 minut nic nepošle, appka čte tabulku přímo a napíše, odkdy skript nic neposlal.
-  Plán pořád uvidí každý, kdo má tabulku nasdílenou a připojí Google Tabulky.
-- `zastavit` smaže oba časovače. Appka se pak po 20 minutách sama vrátí ke čtení tabulky.
+Kód: `importFromSheet` v `src/lib/importSheet.ts`, zápis `importPlan` v `src/data/store.ts`.
 
 ## Automatické obnovení dat dashboardu
 
 Appka dashboard už neukazuje (viz `docs/dalsi-appka.md`), úloha ale běží dál a připravuje data pro
 další appku. Pozor: kampaně čte z `plan_akce` ve Firestore, kde je plán ve stavu z 6. 12. 2026.
-Kampaně zapsané později do tabulky v jejích číslech nejsou; další appka je má brát z tabulky.
+Kampaně jsou teď publikace v `plan_publikace` s kanálem ze skupiny Kampaně (`plan_settings/lists`)
+a náklady v `plan_costs`; úlohu je na to potřeba přepsat, až se bude stavět další appka.
 
 Úloha `.github/workflows/dashboard-publikacni-plan.yml` třikrát denně (7:23, 10:23 a 14:23 zimního
 času, v létě o hodinu později) stáhne čtyři zdrojové tabulky, spočítá z nich data dashboardu a uloží
@@ -333,8 +297,8 @@ npm run test:dashboard        # testy úlohy na vymyšlených tabulkách
 GitHub plánované běhy zpožďuje o hodiny, nebo je vůbec nespustí (5. 12. 2026 neproběhl ani jeden).
 Data dashboardu proto v pevný čas (7:30, 10:30 a 14:30 pražského času, ± 15 minut) spouští skript
 `scripts/apps-script/spoustec.gs` v Google Apps Scriptu. Ten jen řekne GitHubu „spusť úlohu“, nic
-nečte ani nezapisuje. Export plánu do tabulky, který skript dřív spouštěl taky, už není: plán je
-přímo v tabulce. Kdo má skript nastavený ze dřívějška, vloží do projektu novou verzi a spustí
+nečte ani nezapisuje. Export plánu do tabulky, který skript dřív spouštěl taky, už není.
+Kdo má skript nastavený ze dřívějška, vloží do projektu novou verzi a spustí
 `nastavitCasovace` (časovač exportu tím zmizí).
 
 ### Nastavení (jednou)
@@ -365,10 +329,11 @@ npm run emulators        # Firebase emulátory (potřebuje Javu)
 npm run dev:emulators    # appka proti emulátorům, s testovacím přihlášením
 ```
 
-Ukázka bez Firebase a bez Google Tabulky (bez přihlášení, s vymyšleným plánem
-z `src/data/planExample.ts`) jako jeden HTML soubor: `npm run build:demo` → `dist-demo/ukazka.html`.
+Ukázka bez Firebase (bez přihlášení, s vymyšleným plánem z `src/data/planExample.ts`; co se
+v ní zapíše, zůstane jen do obnovení stránky) jako jeden HTML soubor: `npm run build:demo` →
+`dist-demo/ukazka.html`.
 
-Kontroly: `npm run lint`, `npm run typecheck`, `npm test` (logika: čtení plánu z tabulky a zápis ID,
-data, stavy, přehled akce, svátky v kalendáři), `npm run test:rules` (pravidla ve
+Kontroly: `npm run lint`, `npm run typecheck`, `npm test` (logika: přenos plánu z tabulky, data,
+stavy, kampaně a významné dny ve filtrech, náklady, svátky v kalendáři), `npm run test:rules` (pravidla ve
 Firestore proti emulátoru) a `npm run test:dashboard` (úloha, která obnovuje data dashboardu; potřebuje
 Python a `scripts/dashboard/requirements.txt`).

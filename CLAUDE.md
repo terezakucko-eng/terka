@@ -109,7 +109,7 @@ Ke každé kampani (bannery na HP) rovnou udělat i tyhle dva formáty, bez ptan
 
 ## Publikační plán a další appka (Tereza, 6. 12. 2026)
 
-- Publikační plán (`publikacni-plan/`) je jen plán publikací a akcí s náklady kampaní. Dashboard, report, Avengers, Konkurence a výsledky kampaní z něj odešly do další appky (dashboard pro Avengers, „co nejjednodušší na obsluhu a na čtení přehledné“).
+- Publikační plán (`publikacni-plan/`) je jen plán publikací (včetně kampaní) s náklady kampaní. Dashboard, report, Avengers, Konkurence a výsledky kampaní z něj odešly do další appky (dashboard pro Avengers, „co nejjednodušší na obsluhu a na čtení přehledné“).
 - Marketingový plán (stránka i jeho vrstvy Marketingový plán a Konkurence v kalendáři) Tereza z plánu odebrala jako zbytečný. Tabulka „Marketingový plán – data“ zůstala.
 - Co kde bylo, jak to vrátit a jaká data zůstala: `publikacni-plan/docs/dalsi-appka.md`.
-- Plán se píše do Google Tabulky „Publikační plán“ (listy Publikace, Akce s náklady, Seznamy; ID v `publikacni-plan/src/data/planSheet.ts`). Do appky ji po každé změně posílá Apps Script „Plán do appky“ (kopie ve Firestore `plan_sheet/current`, appka ji čte každou minutu; bez skriptu čte tabulku přímo). Firestore `plan_*` je ve stavu ze 6. 12. 2026.
+- Plán se píše zase přímo v appce, jen publikace (Tereza, 6. 12. 2026: „chci zapisovat do appky“, „jen publikace“). Kampaně jsou publikace s kanálem ze skupiny Kampaně, významné dny s kanálem Významný den. Náklady jsou u publikace (`plan_costs`, vidí je jen seznam pro peníze v `plan_access/finance`). Google Tabulka „Publikační plán“ je archiv; do appky se jednou přenese v Nastavení → Přenést plán z tabulky (ID v `publikacni-plan/src/data/planSheet.ts`). Apps Script „Plán do appky“ se nepoužívá. `plan_akce` a `plan_finance` jsou ve stavu z 6. 12. 2026.

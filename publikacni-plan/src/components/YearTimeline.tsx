@@ -4,13 +4,12 @@ import { tint } from '../lib/colors'
 import { daysInMonth, diffDays, formatDate, iso, MONTHS, type ISODate } from '../lib/dates'
 import { DEFAULT_LAYERS, type Layers } from '../lib/layers'
 import { layoutLanes } from '../lib/layout'
-import { type Akce } from '../lib/model'
+import { type Publikace } from '../lib/model'
 import { dayTitle, LayerDetail, type LayerDetailData, LayerLegend } from './Layers'
 import { cx } from './ui'
 
 export interface TimelineItem {
   id: string
-  kind: 'akce' | 'publikace'
   name: string
   dateFrom: ISODate
   dateTo: ISODate
@@ -27,11 +26,11 @@ interface Props {
   groupOrder: string[]
   /** Optional dot shown before a group label (brand or channel color). */
   groupHue?: (group: string) => string | undefined
-  significant: Akce[]
+  significant: Publikace[]
   /** Many short items (publications): lanes ignore label width, so a row shows the rhythm and labels fit inside the bar. */
   compact?: boolean
   emptyText?: string
-  onOpen: (kind: TimelineItem['kind'], id: string) => void
+  onOpen: (id: string) => void
   /** Which layers are on; left out, the timeline shows the plan and its significant days as it always did. */
   layers?: Layers
   /** Read-only layer: public holidays. */
@@ -110,10 +109,10 @@ export function YearTimeline({ year, today, items, groupOrder, groupHue, signifi
                 <button
                   key={a.id}
                   type="button"
-                  onClick={() => onOpen('akce', a.id)}
+                  onClick={() => onOpen(a.id)}
                   className="group absolute z-10 text-left"
                   style={{ left: pct(s), top: 5 + l * 22, height: 20, width: pct(Math.max(e - s + 1, labelDays(a.name, s))) }}
-                  title={`${a.name}${a.info ? ` – ${a.info}` : ''}`}
+                  title={`${a.name}${a.description ? ` – ${a.description.trim().split('\n')[0]}` : ''}`}
                 >
                   <span className="absolute top-0 left-0 max-w-full truncate text-[11px] leading-[14px] font-semibold text-info group-hover:underline">{a.name}</span>
                   <span className="absolute bottom-0 left-0 h-1 rounded-full bg-info/70" style={{ width: `${((e - s + 1) / Math.max(e - s + 1, labelDays(a.name, s))) * 100}%`, minWidth: 4 }} />
@@ -172,9 +171,9 @@ export function YearTimeline({ year, today, items, groupOrder, groupHue, signifi
               {layout.placed.map(({ item, start: s, end: e, lane: l, cutStart, cutEnd }) => {
                 return (
                   <button
-                    key={`${item.kind}-${item.id}`}
+                    key={item.id}
                     type="button"
-                    onClick={() => onOpen(item.kind, item.id)}
+                    onClick={() => onOpen(item.id)}
                     className={cx(
                       'absolute z-10 text-left font-semibold whitespace-nowrap text-ink hover:z-20 hover:brightness-[0.97]',
                       compact ? 'overflow-hidden text-[11px]' : 'overflow-visible text-xs',

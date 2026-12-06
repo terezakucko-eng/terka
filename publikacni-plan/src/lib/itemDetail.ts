@@ -1,6 +1,6 @@
 import { hostOf, webUrl } from './detail'
 import { money } from './parse'
-import { costTotal, type Costs, domainsByBrand, LINK_LABELS, type Links, type Publikace, splitDomain } from './model'
+import { costTotal, type Costs, domainsByBrand, LINK_LABELS, type Links, splitDomain } from './model'
 
 export interface BrandLine {
   brand: string
@@ -37,10 +37,6 @@ export function linkLines(links: Links): LinkLine[] {
     })
 }
 
-/** Publications linked to a plan item, by date. */
-export const linkedTo = (akceId: string, publikace: Publikace[]): Publikace[] =>
-  publikace.filter((p) => p.akceId === akceId).sort((a, b) => a.dateFrom.localeCompare(b.dateFrom) || a.name.localeCompare(b.name, 'cs'))
-
 export interface CostLines {
   /** Brand + Performance; 0 when nothing is written in. */
   total: number
@@ -50,7 +46,7 @@ export interface CostLines {
   detail: string
 }
 
-/** Costs of a campaign as the detail shows them. */
+/** Costs of a publication as the detail shows them. */
 export function costLines(c: Costs | undefined): CostLines {
   const total = costTotal(c)
   const indirect = c?.indirect ? `Z toho vedlejší ${money(c.indirect)}.` : ''

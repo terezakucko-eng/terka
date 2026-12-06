@@ -48,7 +48,7 @@ export async function failure(res: Response, writing: boolean): Promise<SheetsEr
     : 'Nepodařilo se spojit s Google Tabulkami. Zkus to znovu.')
 }
 
-/** Values of one range as text, row by row (the Apps Script "Plán do appky" reads them the same way). */
+/** Values of one range as text, row by row. */
 export const grid = (values: unknown): string[][] =>
   Array.isArray(values) ? values.map((r) => (Array.isArray(r) ? r.map((c) => (c == null ? '' : String(c))) : [])) : []
 

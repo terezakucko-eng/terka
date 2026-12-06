@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { brandLines, linkedTo, linkLines } from '../src/lib/itemDetail'
-import { emptyLinks, type Publikace } from '../src/lib/model'
+import { brandLines, costLines, linkLines } from '../src/lib/itemDetail'
+import { emptyLinks } from '../src/lib/model'
 
 const ALL = ['Růžový Slon CZ', 'Růžový Slon SK', 'Růžový Slon HU', 'Kondomshop CZ', 'Kondomshop SK', 'Flagranti CZ']
 
-describe('the overview of a campaign or a publication', () => {
+describe('the overview of a publication', () => {
   it('lists the domains one line per brand and says when a brand has all its countries', () => {
     expect(brandLines(['Kondomshop CZ', 'Růžový Slon SK', 'Růžový Slon CZ', 'Kondomshop SK'], ALL)).toEqual([
       { brand: 'Kondomshop', countries: 'všechny země' },
@@ -26,11 +26,12 @@ describe('the overview of a campaign or a publication', () => {
     expect(linkLines(emptyLinks())).toEqual([])
   })
 
-  it('lists the publications of a campaign by date', () => {
-    const pub = (id: string, dateFrom: string, akceId: string | null): Publikace => ({
-      id, name: id, dateFrom, dateTo: dateFrom, channels: [], domains: [], stores: [], akceId, description: '', links: emptyLinks(), ready: false,
+  it('shows costs as Brand, Performance and together, with the indirect part and what they are for', () => {
+    expect(costLines({ brand: 20000, performance: 5000, indirect: 3000, note: ' PPC ' })).toEqual({
+      total: 25000,
+      parts: [['Brand', '20\u00a0000 Kč'], ['Performance', '5\u00a0000 Kč'], ['Celkem', '25\u00a0000 Kč']],
+      detail: 'Z toho vedlejší 3\u00a0000 Kč. Za co: PPC',
     })
-    const list = [pub('banner', '2026-12-10', 'a1'), pub('newsletter', '2026-12-03', 'a1'), pub('jina', '2026-12-01', 'a2'), pub('bez akce', '2026-12-02', null)]
-    expect(linkedTo('a1', list).map((p) => p.id)).toEqual(['newsletter', 'banner'])
+    expect(costLines(undefined)).toEqual({ total: 0, parts: [['Brand', '–'], ['Performance', '–'], ['Celkem', '–']], detail: '' })
   })
 })

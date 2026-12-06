@@ -1,16 +1,26 @@
 import { getRedirectResult, GoogleAuthProvider, onAuthStateChanged, signInWithCredential, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth'
+import {
+  addDoc, collection, deleteDoc, doc, getDocs, onSnapshot, setDoc, updateDoc, writeBatch,
+  type DocumentData, type QuerySnapshot, type WriteBatch,
+} from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { allowedDomains, authOnOwnAddress, isAllowedEmail, useEmulators } from '../config'
 import { finishSheetsRedirect } from '../google/sheetsAuth'
 import { googleToken } from '../google/gis'
 import { LOST_SIGN_IN, markLeft, rememberWay, SIGN_IN_MARK, signInWay, type SignInWay, takeLeft } from '../google/signInWay'
-import { type Person } from '../lib/model'
-import { auth } from './firebase'
+import { type SheetImport } from '../lib/importSheet'
+import {
+  type Costs, DEFAULT_LISTS, emptyLinks, type FinanceAccess, groupChannels, groupOf, hasCosts, type Lists, NO_ACCESS, normalizeAccess,
+  type Person, type Publikace, type PublikaceInput,
+} from '../lib/model'
+import { auth, db } from './firebase'
 
 /**
- * Sign-in to the app. The plan itself is not here: it lives in a Google spreadsheet (`planSheet.ts`). The Firestore
- * collections of the earlier versions (plan_*) stay as they were; this app no longer reads them.
+ * Sign-in and the plan in Firestore: publications (plan_publikace), their costs (plan_costs, only for the people on
+ * the money list in plan_access/finance) and the lists of the form and filters (plan_settings/lists).
  */
+
+export const COL = { publikace: 'plan_publikace', costs: 'plan_costs', settings: 'plan_settings', access: 'plan_access' } as const
 
 // ---------- přihlášení ----------
 
@@ -86,3 +96,209 @@ export async function signInTestUser(email = `test@${allowedDomains[0]}`) {
 }
 
 export const logOut = () => signOut(auth)
+
+// ---------- čtení ----------
+
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+const text = (v: unknown): string => (typeof v === 'string' ? v : '')
+
+/** A stored publication with every field present; fields of older versions (akceId, team…) are left out. */
+export function toPublikace(id: string, raw: DocumentData): Publikace {
+  return {
+    id,
+    name: text(raw.name),
+    dateFrom: text(raw.dateFrom),
+    dateTo: text(raw.dateTo) || text(raw.dateFrom),
+    channels: strings(raw.channels),
+    domains: strings(raw.domains),
+    stores: strings(raw.stores),
+    description: text(raw.description),
+    links: { ...emptyLinks(), ...(raw.links ?? {}) },
+    ready: raw.ready === true,
+    createdAt: raw.createdAt,
+    createdBy: raw.createdBy,
+    updatedAt: raw.updatedAt,
+    updatedBy: raw.updatedBy,
+  }
+}
+
+const amount = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0)
+
+export const toCosts = (raw: DocumentData): Costs =>
+  ({ brand: amount(raw.brand), performance: amount(raw.performance), indirect: amount(raw.indirect), note: text(raw.note) })
+
+/** Saved lists with every channel in exactly one group, also when a channel was added without one. */
+export function toLists(raw: DocumentData | undefined): Lists {
+  if (!raw) return DEFAULT_LISTS
+  const list = (v: unknown, fallback: string[]) => (strings(v).length ? strings(v) : fallback)
+  const channels = list(raw.channels, DEFAULT_LISTS.channels)
+  const groups = Array.isArray(raw.channelGroups)
+    ? raw.channelGroups.map((g: { name?: unknown; channels?: unknown }) => ({ name: text(g?.name), channels: strings(g?.channels) })).filter((g) => g.name)
+    : []
+  return {
+    channels,
+    channelGroups: groupChannels(channels, groupOf(groups)),
+    stores: list(raw.stores, DEFAULT_LISTS.stores),
+    domains: list(raw.domains, DEFAULT_LISTS.domains),
+  }
+}
+
+export interface Live<T> {
+  data: T | null
+  error: string | null
+}
+
+/** Live query; results of a previous subscription are never returned for the current one. */
+function useLive<T>(subscribe: (ok: (v: T) => void, fail: (e: Error) => void) => () => void, deps: unknown[]): Live<T> {
+  const key = JSON.stringify(deps)
+  const [state, setState] = useState<Live<T> & { key: string }>({ key: '', data: null, error: null })
+  useEffect(() => {
+    return subscribe((data) => setState({ key, data, error: null }), (e) => setState({ key, data: null, error: e.message }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  return state.key === key ? state : { data: null, error: null }
+}
+
+const toList = (snap: QuerySnapshot) => snap.docs.map((d) => toPublikace(d.id, d.data()))
+
+/** The whole plan, kept up to date while the page is open: what a colleague saves shows up by itself. */
+export function usePublikace(enabled: boolean): Live<Publikace[]> {
+  return useLive<Publikace[]>((ok, fail) => {
+    if (!enabled) return () => {}
+    return onSnapshot(collection(db, COL.publikace), (s) => ok(toList(s)), fail)
+  }, [enabled])
+}
+
+/** Costs by publication id; only people on the money list may read them (`enabled` = they are on it). */
+export function useCosts(enabled: boolean): Map<string, Costs> {
+  const live = useLive<Map<string, Costs>>((ok, fail) => {
+    if (!enabled) return () => {}
+    return onSnapshot(collection(db, COL.costs), (s) => ok(new Map(s.docs.map((d) => [d.id, toCosts(d.data())]))), fail)
+  }, [enabled])
+  return live.data ?? NO_COSTS_MAP
+}
+
+const NO_COSTS_MAP = new Map<string, Costs>()
+
+export function useLists(enabled: boolean): Lists {
+  const live = useLive<Lists>((ok, fail) => {
+    if (!enabled) return () => {}
+    return onSnapshot(doc(db, COL.settings, 'lists'), (s) => ok(toLists(s.data())), fail)
+  }, [enabled])
+  return live.data ?? DEFAULT_LISTS
+}
+
+/**
+ * Who may see money in the plan; null while loading. Until somebody is listed in plan_access/finance,
+ * nobody is: the rules refuse the costs to everyone else.
+ */
+export function useFinanceAccess(enabled: boolean): FinanceAccess | null {
+  const live = useLive<FinanceAccess>((ok, fail) => {
+    if (!enabled) return () => {}
+    return onSnapshot(doc(db, COL.access, 'finance'), (s) => ok(normalizeAccess(s.data())), fail)
+  }, [enabled])
+  return live.data ?? (live.error ? NO_ACCESS : null)
+}
+
+// ---------- zápis ----------
+
+const stamp = (by: Person) => ({ updatedAt: Date.now(), updatedBy: by })
+
+const cleanCosts = (c: Costs): Costs => ({ brand: amount(c.brand), performance: amount(c.performance), indirect: amount(c.indirect), note: c.note.trim() })
+
+/** Saves a publication from the form; a new one gets its id from Firestore. */
+export async function savePublikace(data: PublikaceInput, id: string | null, by: Person): Promise<string> {
+  if (id) {
+    await updateDoc(doc(db, COL.publikace, id), { ...data, ...stamp(by) })
+    return id
+  }
+  const ref = await addDoc(collection(db, COL.publikace), { ...data, createdAt: Date.now(), createdBy: by, ...stamp(by) })
+  return ref.id
+}
+
+/** Costs of a publication; empty costs remove the record. Only for people on the money list. */
+export async function saveCosts(id: string, costs: Costs | null, by: Person): Promise<void> {
+  if (!costs || !hasCosts(costs)) await deleteDoc(doc(db, COL.costs, id))
+  else await setDoc(doc(db, COL.costs, id), { ...cleanCosts(costs), ...stamp(by) })
+}
+
+/** Deletes a publication; its costs go with it when the person may touch them. */
+export async function deletePublikace(id: string, withCosts: boolean): Promise<void> {
+  const batch = writeBatch(db)
+  batch.delete(doc(db, COL.publikace, id))
+  if (withCosts) batch.delete(doc(db, COL.costs, id))
+  await batch.commit()
+}
+
+export const saveLists = (lists: Lists) => setDoc(doc(db, COL.settings, 'lists'), {
+  channels: lists.channels, channelGroups: lists.channelGroups.map((g) => ({ name: g.name, channels: g.channels })), stores: lists.stores, domains: lists.domains,
+})
+
+export const saveFinanceAccess = (access: FinanceAccess) => setDoc(doc(db, COL.access, 'finance'), normalizeAccess(access))
+
+/** Firestore takes at most 500 writes in one batch. */
+async function inBatches(writes: ((b: WriteBatch) => void)[]): Promise<void> {
+  for (let i = 0; i < writes.length; i += 400) {
+    const batch = writeBatch(db)
+    writes.slice(i, i + 400).forEach((w) => w(batch))
+    await batch.commit()
+  }
+}
+
+export interface ImportResult {
+  saved: number
+  removed: number
+  costs: number
+}
+
+/** When the plan was last moved from the spreadsheet, and by whom; kept in plan_settings/import. */
+export interface ImportInfo extends ImportResult {
+  at: number
+  by: string
+}
+
+const toImportInfo = (raw: DocumentData | undefined): ImportInfo | null =>
+  raw && typeof raw.at === 'number'
+    ? { at: raw.at, by: text(raw.by), saved: amount(raw.saved), removed: amount(raw.removed), costs: amount(raw.costs) }
+    : null
+
+/** The last move from the spreadsheet; null before any (or while loading). */
+export function useImportInfo(enabled: boolean): ImportInfo | null {
+  const live = useLive<ImportInfo | null>((ok, fail) => {
+    if (!enabled) return () => {}
+    return onSnapshot(doc(db, COL.settings, 'import'), (s) => ok(toImportInfo(s.data())), fail)
+  }, [enabled])
+  return live.data ?? null
+}
+
+/**
+ * Replaces the plan in the app with the one from the spreadsheet: every row is written under its ID, publications
+ * that the sheet does not have are deleted, and the lists are replaced. Costs are written only by people on the money
+ * list (`withCosts`); for the others they stay as they were.
+ */
+export async function importPlan(plan: SheetImport, by: Person, withCosts: boolean): Promise<ImportResult> {
+  const ids = new Set(plan.items.map((i) => i.id))
+  const now = Date.now()
+  const existing = (await getDocs(collection(db, COL.publikace))).docs.map((d) => d.id)
+  const removed = existing.filter((id) => !ids.has(id))
+  const writes: ((b: WriteBatch) => void)[] = [
+    ...plan.items.map((i) => (b: WriteBatch) => b.set(doc(db, COL.publikace, i.id), { ...i.data, createdAt: now, createdBy: by, updatedAt: now, updatedBy: by })),
+    ...removed.map((id) => (b: WriteBatch) => b.delete(doc(db, COL.publikace, id))),
+  ]
+  let costs = 0
+  if (withCosts) {
+    const withMoney = plan.items.filter((i) => i.costs)
+    const keep = new Set(withMoney.map((i) => i.id))
+    const oldCosts = (await getDocs(collection(db, COL.costs))).docs.map((d) => d.id).filter((id) => !keep.has(id))
+    writes.push(
+      ...withMoney.map((i) => (b: WriteBatch) => b.set(doc(db, COL.costs, i.id), { ...cleanCosts(i.costs!), updatedAt: now, updatedBy: by })),
+      ...oldCosts.map((id) => (b: WriteBatch) => b.delete(doc(db, COL.costs, id))),
+    )
+    costs = withMoney.length
+  }
+  await inBatches(writes)
+  await saveLists(plan.lists)
+  const result = { saved: plan.items.length, removed: removed.length, costs }
+  await setDoc(doc(db, COL.settings, 'import'), { ...result, at: now, by: by.name })
+  return result
+}

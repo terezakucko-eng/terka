@@ -1,10 +1,15 @@
-import { describe, expect, it, vi } from 'vitest'
-import { AKCE_HEADERS, planExampleSeed, PUBLIKACE_HEADERS } from '../src/data/planExample'
-import { memorySource, shortenLinks, writeIds } from '../src/data/planSheet'
-import { costLines } from '../src/lib/itemDetail'
-import { DEFAULT_LISTS } from '../src/lib/model'
-import { akceFor, findColumn, longLinks, parseLists, parsePlan, PLAN_RANGES, sheetDate, sheetUrl, toTable, withLinks } from '../src/lib/sheetPlan'
-import { MemorySheets } from '../src/data/memorySheets'
+import { describe, expect, it } from 'vitest'
+import { examplePlan } from '../src/data/planExample'
+import { docId, importFromSheet } from '../src/lib/importSheet'
+import { campaignChannels, CAMPAIGN_GROUP, DEFAULT_LISTS, isCampaign, MAX_NAME, isSignificantDay, SIGNIFICANT_DAY } from '../src/lib/model'
+import { akceFor, DEFAULT_AKCE_TYPES, findColumn, parseLists, parsePlan, sheetDate, toTable, withLinks } from '../src/lib/sheetPlan'
+
+/** Columns of the plan's spreadsheet, in the order the sheet has them. The app finds columns by header, not by position. */
+const PUBLIKACE_HEADERS = ['Od', 'Do', 'Název', 'Kanál', 'Další kanály', 'Růžový Slon', 'Kondomshop', 'Flagranti', 'Akce', 'Popis', 'Připraveno',
+  'Basecamp', 'Soupis produktů', 'Rodný list', 'Grafika', 'Nastavení SMS', 'Prodejny', 'ID']
+const AKCE_HEADERS = ['Od', 'Do', 'Název', 'Typ', 'Růžový Slon', 'Kondomshop', 'Flagranti', 'Dárek / benefit', 'Informace',
+  'Náklady Brand (Kč)', 'Náklady Performance (Kč)', 'Z toho vedlejší (Kč)', 'Za co (náklady)',
+  'Basecamp', 'Soupis produktů', 'Rodný list', 'Grafika', 'Nastavení SMS', 'Prodejny', 'ID']
 
 /** A row of a tab, filled by header; everything else empty. */
 const row = (headers: string[], cells: Record<string, string>) => headers.map((h) => cells[h] ?? '')
@@ -47,7 +52,7 @@ describe('lists', () => {
   it('come from the Seznamy tab, with defaults for what is missing', () => {
     const lists = parseLists([['Kanály', 'Něco jiného'], ['Newsletter', 'x'], ['SMS', ''], ['SMS', '']])
     expect(lists.channels).toEqual(['Newsletter', 'SMS'])
-    expect(lists.akceTypes).toEqual(DEFAULT_LISTS.akceTypes)
+    expect(lists.akceTypes).toEqual(DEFAULT_AKCE_TYPES)
     expect(parseLists([]).domains).toEqual(DEFAULT_LISTS.domains)
   })
 
@@ -72,15 +77,12 @@ describe('lists', () => {
   })
 
   it('know a group for every default channel, and every channel is in exactly one group', () => {
-    expect(DEFAULT_LISTS.channelGroups.map((g) => g.name)).toEqual(['Newsletter a SMS', 'Web a e-shop', 'Instagram', 'Výkon a partneři', 'Offline'])
+    expect(DEFAULT_LISTS.channelGroups.map((g) => g.name)).toEqual(['Newsletter a SMS', 'Web a e-shop', 'Instagram', 'Výkon a partneři', 'Offline', CAMPAIGN_GROUP])
     expect(DEFAULT_LISTS.channelGroups.flatMap((g) => g.channels).sort()).toEqual([...DEFAULT_LISTS.channels].sort())
   })
 
   it('put a channel typed into the plan but missing from the list into its default group or Ostatní', () => {
-    const seed = planExampleSeed('2026-12-10')
-    seed.Publikace.push(row(PUBLIKACE_HEADERS, { Od: '12. 12. 2026', Název: 'Nový formát', Kanál: 'Kino', 'Další kanály': 'Vlastní kanál' }))
-    seed.Seznamy = [['Kanály'], ['Newsletter'], ['SMS']]
-    const { lists } = parsePlan({ publikace: seed.Publikace, akce: seed.Akce, seznamy: seed.Seznamy })
+    const { lists } = plan([], [{ Od: '12. 12. 2026', Název: 'Nový formát', Kanál: 'Kino', 'Další kanály': 'Vlastní kanál' }], [['Kanály'], ['Newsletter'], ['SMS']])
     const of = (c: string) => lists.channelGroups.find((g) => g.channels.includes(c))?.name
     expect(of('Kino')).toBe('Offline')
     expect(of('Vlastní kanál')).toBe('Ostatní')
@@ -109,11 +111,8 @@ describe('the plan from the sheet', () => {
   it('reads the costs of a campaign', () => {
     const p = plan([{ Od: '1. 12. 2026', Název: 'Vánoce', 'Náklady Brand (Kč)': '40 000', 'Náklady Performance (Kč)': '25000', 'Z toho vedlejší (Kč)': '8 000 Kč', 'Za co (náklady)': 'PPC', ID: 'A-1' }], [])
     expect(p.akce[0].costs).toEqual({ brand: 40000, performance: 25000, indirect: 8000, note: 'PPC' })
-    const lines = costLines(p.akce[0].costs)
-    expect(lines.total).toBe(65000)
-    expect(lines.parts.map(([label]) => label)).toEqual(['Brand', 'Performance', 'Celkem'])
-    expect(lines.detail).toBe('Z toho vedlejší 8 000 Kč. Za co: PPC')
-    expect(costLines(undefined).parts.map(([, v]) => v)).toEqual(['–', '–', '–'])
+    // The copy without money columns has no costs at all, not zero costs.
+    expect(parsePlan({ akce: [['Od', 'Název'], ['1. 12. 2026', 'Vánoce']], publikace: [PUBLIKACE_HEADERS], seznamy: LISTS }).akce[0].costs).toBeUndefined()
   })
 
   it('lists the rows it cannot show, with the reason, and shows the rest', () => {
@@ -150,7 +149,7 @@ describe('the plan from the sheet', () => {
     expect(akceFor('Valentýn', { dateFrom: '2026-02-14', dateTo: '2026-02-14' }, akce)).toBeNull()
   })
 
-  it('gives rows without an ID, or with a copied one, a stable new ID to write', () => {
+  it('gives rows without an ID, or with a copied one, a stable new ID', () => {
     const rows: Record<string, string>[] = [
       { Od: '3. 12. 2026', Název: 'První', ID: 'P-1' },
       { Od: '4. 12. 2026', Název: 'Kopie', ID: 'P-1' },
@@ -159,61 +158,7 @@ describe('the plan from the sheet', () => {
     const a = plan([], rows), b = plan([], rows)
     expect(a.publikace.map((p) => p.id)).toEqual(b.publikace.map((p) => p.id))
     expect(new Set(a.publikace.map((p) => p.id)).size).toBe(3)
-    expect(a.fills.map((f) => [f.row, f.was])).toEqual([[3, 'P-1'], [4, '']])
-  })
-
-  it('knows the first free row of each tab', () => {
-    const p = plan([{ Od: '1. 12. 2026', Název: 'A', ID: 'A-1' }], [{ Od: '1. 12. 2026', Název: 'P', ID: 'P-1' }, { Název: '' }, { Od: '2. 12. 2026', Název: 'Q', ID: 'P-2' }])
-    expect(p.nextRow).toEqual({ Publikace: 5, Akce: 3 })
-  })
-})
-
-describe('writing IDs back', () => {
-  const read = async (sheets: MemorySheets) => {
-    const [publikace, akce, seznamy] = await memorySource(sheets).batchGet(PLAN_RANGES)
-    return { grids: { publikace, akce, seznamy }, data: parsePlan({ publikace, akce, seznamy }) }
-  }
-
-  it('fills only the rows that still hold what was read', async () => {
-    const sheets = new MemorySheets({
-      Publikace: [PUBLIKACE_HEADERS, row(PUBLIKACE_HEADERS, { Od: '3. 12. 2026', Název: 'Nový' }), row(PUBLIKACE_HEADERS, { Od: '4. 12. 2026', Název: 'Druhý' })],
-      Akce: [AKCE_HEADERS],
-      Seznamy: LISTS,
-    })
-    const { grids, data } = await read(sheets)
-    // Meanwhile somebody renamed the second row: it keeps its empty ID until the next reading.
-    sheets.sheets.get('Publikace')![2][2] = 'Druhý, přejmenovaný'
-    expect(await writeIds(memorySource(sheets), data, { Publikace: grids.publikace[0], Akce: grids.akce[0] })).toBe(1)
-    const again = await read(sheets)
-    expect(again.data.publikace[0].id).toBe(data.publikace[0].id)
-    expect(again.data.fills.map((f) => f.row)).toEqual([3])
-  })
-
-  it('writes nothing when the columns moved since the reading', async () => {
-    const sheets = new MemorySheets({ Publikace: [PUBLIKACE_HEADERS, row(PUBLIKACE_HEADERS, { Od: '3. 12. 2026', Název: 'Nový' })], Akce: [AKCE_HEADERS], Seznamy: LISTS })
-    const { grids, data } = await read(sheets)
-    sheets.sheets.set('Publikace', sheets.sheets.get('Publikace')!.map((r) => [...r.slice(1), r[0]]))
-    expect(await writeIds(memorySource(sheets), data, { Publikace: grids.publikace[0], Akce: grids.akce[0] })).toBe(0)
-  })
-})
-
-describe('the example plan of the preview', () => {
-  it('reads like the real sheet, with one row to fix and one ID to fill', () => {
-    const seed = planExampleSeed('2026-12-10')
-    const p = parsePlan({ publikace: seed.Publikace, akce: seed.Akce, seznamy: seed.Seznamy })
-    expect(p.akce.length).toBe(6)
-    expect(p.publikace.length).toBe(12)
-    expect(p.problems.map((x) => x.text)).toEqual(['chybí datum Od'])
-    expect(p.fills.length).toBe(1)
-    expect(p.publikace.every((x) => x.akceId)).toBe(true)
-  })
-})
-
-describe('links to the sheet', () => {
-  it('open a tab on a row', () => {
-    expect(sheetUrl('abc')).toBe('https://docs.google.com/spreadsheets/d/abc/edit')
-    expect(sheetUrl('abc', 7, 15)).toBe('https://docs.google.com/spreadsheets/d/abc/edit#gid=7&range=A15')
-    expect(sheetUrl('abc', 7)).toBe('https://docs.google.com/spreadsheets/d/abc/edit#gid=7')
+    expect(a.publikace[0].id).toBe('P-1')
   })
 })
 
@@ -239,51 +184,97 @@ describe('links under a short text', () => {
     })
     expect(p.publikace[0].links.basecamp).toBe('https://example.com/bc')
   })
+})
 
-  it('a cell with a whole address is found, with its column name as the new text', () => {
-    expect(longLinks('Publikace', grid)).toEqual([{ tab: 'Publikace', row: 2, col: 3, url: 'https://example.com/g', label: 'Grafika' }])
+describe('the move from the sheet into the app', () => {
+  const sheet = () => plan(
+    [
+      { Od: '20. 11. 2026', Do: '30. 11. 2026', Název: 'Black Friday', Typ: 'Hlavní kampaň', 'Růžový Slon': 'vše', 'Dárek / benefit': 'Až 50 %', Informace: 'Týden slev.',
+        'Náklady Brand (Kč)': '30 000', 'Náklady Performance (Kč)': '45000', Grafika: 'https://example.com/bf', ID: 'A-1' },
+      { Od: '5. 12. 2026', Název: 'Den otevřených dveří', Typ: 'Významný den', ID: 'A-2' },
+      { Od: '1. 3. 2027', Název: 'Soutěž o dárky', Typ: 'Soutěž', ID: 'P-1' },
+      { Od: '2. 3. 2027', Název: 'Bez typu', ID: '' },
+    ],
+    [
+      { Od: '21. 11. 2026', Název: 'Black Friday startuje', Kanál: 'Newsletter', 'Růžový Slon': 'CZ', Akce: 'Black Friday', Připraveno: 'TRUE', ID: 'P-1' },
+      { Od: '3. 12. 2026', Název: 'Bez ID', Kanál: 'SMS' },
+    ],
+    [['Typy akcí', 'Kanály', 'Skupina kanálu'], ['Hlavní kampaň', 'Newsletter', ''], ['Významný den', 'SMS', ''], ['Soutěž', '', '']],
+  )
+
+  it('turns every plan item into a publication with its type as the channel, benefit and notes in the description, and its costs', () => {
+    const { items } = importFromSheet(sheet())
+    const bf = items.find((i) => i.id === 'A-1')!
+    expect(bf.tab).toBe('Akce')
+    expect(bf.data).toMatchObject({
+      name: 'Black Friday', dateFrom: '2026-11-20', dateTo: '2026-11-30', channels: ['Hlavní kampaň'], ready: false,
+      description: 'Dárek / benefit: Až 50 %\n\nTýden slev.',
+    })
+    expect(bf.data.domains).toContain('Růžový Slon SK')
+    expect(bf.data.links.graphics).toBe('https://example.com/bf')
+    expect(bf.costs).toEqual({ brand: 30000, performance: 45000, indirect: 0, note: '' })
+    expect(items.find((i) => i.id === 'A-2')).toMatchObject({ costs: null, data: { channels: [SIGNIFICANT_DAY], description: '' } })
+    // A row without a type gets no channel, rather than a made-up one.
+    expect(items.find((i) => i.data.name === 'Bez typu')!.data.channels).toEqual([])
+  })
+
+  it('shortens a name the Firestore rules would refuse, so one long row does not stop the whole move', () => {
+    const long = 'Dlouhý název '.repeat(40)
+    const { items } = importFromSheet(plan([{ Od: '1. 12. 2026', Název: long, Typ: 'Hlavní kampaň', ID: 'A-9' }], [], [['Typy akcí'], ['Hlavní kampaň']]))
+    expect(long.length).toBeGreaterThan(MAX_NAME)
+    expect(items[0].data.name).toBe(long.trim().slice(0, MAX_NAME))
+  })
+
+  it('keeps the publications as they are, without the plan item they belonged to', () => {
+    const { items } = importFromSheet(sheet())
+    const p = items.find((i) => i.data.name === 'Black Friday startuje')!
+    expect(p).toMatchObject({ tab: 'Publikace', costs: null })
+    expect(p.data).toEqual({
+      name: 'Black Friday startuje', dateFrom: '2026-11-21', dateTo: '2026-11-21', channels: ['Newsletter'], domains: ['Růžový Slon CZ'], stores: [],
+      description: '', links: p.data.links, ready: true,
+    })
+    expect(p.data).not.toHaveProperty('akceId')
+  })
+
+  it('gives every row its own id, keeping the sheet\'s IDs where they are unique', () => {
+    const { items } = importFromSheet(sheet())
+    const ids = items.map((i) => i.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    // The plan item „Soutěž o dárky“ came first with P-1, so the publication with the same ID gets one of its own.
+    expect(items.find((i) => i.data.name === 'Soutěž o dárky')!.id).toBe('P-1')
+    expect(items.find((i) => i.data.name === 'Black Friday startuje')!.id).toBe('P-P-1')
+    expect(ids.every((id) => id === docId(id))).toBe(true)
+    // Sorted by date, like the calendar.
+    expect(items.map((i) => i.data.dateFrom)).toEqual([...items.map((i) => i.data.dateFrom)].sort())
+  })
+
+  it('adds the types of plan items to the channels, in the Kampaně group unless the sheet groups them', () => {
+    const { items, lists } = importFromSheet(sheet())
+    expect(lists.channels).toEqual(['Newsletter', 'SMS', 'Hlavní kampaň', SIGNIFICANT_DAY, 'Soutěž'])
+    expect(lists.channelGroups.find((g) => g.name === CAMPAIGN_GROUP)!.channels).toEqual(['Hlavní kampaň', SIGNIFICANT_DAY, 'Soutěž'])
+    expect(lists.channelGroups.flatMap((g) => g.channels).sort()).toEqual([...lists.channels].sort())
+    // So the campaigns of the sheet are ribbons in the calendar, and the significant day is not.
+    const campaigns = campaignChannels(lists)
+    expect(items.filter((i) => isCampaign(i.data, campaigns)).map((i) => i.data.name)).toEqual(['Black Friday', 'Soutěž o dárky'])
+    expect(items.filter((i) => isSignificantDay(i.data)).map((i) => i.data.name)).toEqual(['Den otevřených dveří'])
+  })
+
+  it('makes ids Firestore accepts', () => {
+    expect(docId(' A/1 ')).toBe('A-1')
+    expect(docId('..')).toBe('')
+    expect(docId('__id__')).toBe('')
+    expect(docId('P-UK01')).toBe('P-UK01')
   })
 })
 
-describe('shortening long links in the sheet', () => {
-  const sheet = () => new MemorySheets({
-    Publikace: [PUBLIKACE_HEADERS, row(PUBLIKACE_HEADERS, { Od: '3. 12. 2026', Název: 'A', Basecamp: 'https://example.com/a', Grafika: 'https://example.com/g' }), row(PUBLIKACE_HEADERS, { Od: '4. 12. 2026', Název: 'B', Basecamp: 'https://example.com/b' })],
-    Akce: [AKCE_HEADERS, row(AKCE_HEADERS, { Od: '1. 12. 2026', Název: 'Vánoce', Grafika: 'https://example.com/v' })],
-    Seznamy: LISTS,
-  })
-  const grids = async (sheets: MemorySheets) => {
-    const [Publikace, Akce] = await memorySource(sheets).batchGet(PLAN_RANGES)
-    return { Publikace, Akce }
-  }
-  const cells = (requests: object[]) => requests.map((r) => {
-    const u = (r as { updateCells: { range: { sheetId: number; startRowIndex: number; startColumnIndex: number }; rows: { values: { userEnteredValue: { stringValue: string }; textFormatRuns: { format: { link: { uri: string } } }[] }[] }[] } }).updateCells
-    const v = u.rows[0].values[0]
-    return [u.range.sheetId, u.range.startRowIndex + 1, u.range.startColumnIndex, v.userEnteredValue.stringValue, v.textFormatRuns[0].format.link.uri]
-  })
-
-  it('puts the column name in the cell with the address behind it, skipping a cell changed meanwhile', async () => {
-    const sheets = sheet()
-    const read = await grids(sheets)
-    sheets.sheets.get('Publikace')![2][PUBLIKACE_HEADERS.indexOf('Basecamp')] = 'https://example.com/jina'
-    const batchUpdate = vi.fn(async (requests: object[]) => { void requests })
-    expect(await shortenLinks({ ...memorySource(sheets), batchUpdate }, read, { Publikace: 7, Akce: 8 })).toBe(3)
-    const col = (h: string, headers: string[]) => headers.indexOf(h)
-    expect(cells(batchUpdate.mock.calls[0][0])).toEqual([
-      [8, 2, col('Grafika', AKCE_HEADERS), 'Grafika', 'https://example.com/v'],
-      [7, 2, col('Basecamp', PUBLIKACE_HEADERS), 'Basecamp', 'https://example.com/a'],
-      [7, 2, col('Grafika', PUBLIKACE_HEADERS), 'Grafika', 'https://example.com/g'],
-    ])
-  })
-
-  it('leaves the sheet alone without the tab numbers, after columns moved, or with nothing to shorten', async () => {
-    const sheets = sheet()
-    const read = await grids(sheets)
-    const batchUpdate = vi.fn(async () => {})
-    expect(await shortenLinks({ ...memorySource(sheets), batchUpdate }, read, {})).toBe(0)
-    sheets.sheets.set('Publikace', sheets.sheets.get('Publikace')!.map((r) => [...r.slice(1), r[0]]))
-    sheets.sheets.set('Akce', sheets.sheets.get('Akce')!.map((r) => [...r.slice(1), r[0]]))
-    expect(await shortenLinks({ ...memorySource(sheets), batchUpdate }, read, { Publikace: 7, Akce: 8 })).toBe(0)
-    expect(await shortenLinks({ ...memorySource(sheets), batchUpdate }, { Publikace: [PUBLIKACE_HEADERS], Akce: [AKCE_HEADERS] }, { Publikace: 7, Akce: 8 })).toBe(0)
-    expect(batchUpdate).not.toHaveBeenCalled()
+describe('the example plan of the preview', () => {
+  it('has campaigns with costs, a significant day and publications, around the day it is opened', () => {
+    const { publikace, costs } = examplePlan('2026-12-10')
+    const campaigns = campaignChannels(DEFAULT_LISTS)
+    expect(publikace.filter((p) => isCampaign(p, campaigns)).length).toBe(5)
+    expect(publikace.filter(isSignificantDay).map((p) => p.dateFrom)).toEqual(['2026-12-15'])
+    expect([...costs.keys()].every((id) => publikace.some((p) => p.id === id))).toBe(true)
+    expect(new Set(publikace.map((p) => p.id)).size).toBe(publikace.length)
+    expect(publikace.every((p) => p.dateFrom <= p.dateTo && p.channels.every((c) => DEFAULT_LISTS.channels.includes(c)))).toBe(true)
   })
 })

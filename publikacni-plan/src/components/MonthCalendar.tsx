@@ -6,7 +6,7 @@ import { formatRange, monthOf, monthWeeks, WEEKDAYS, yearOf, type ISODate } from
 import { domainSummary, storeSummary } from '../lib/format'
 import { DEFAULT_LAYERS, type Layers, LAYERS } from '../lib/layers'
 import { layoutLanes } from '../lib/layout'
-import { type Akce, brandsOf, type Publikace, SIGNIFICANT_DAY, STATUS, statusOf } from '../lib/model'
+import { brandsOf, isCampaign, isSignificantDay, type Publikace, STATUS, statusOf } from '../lib/model'
 import { holidayShortLabel, holidayWhere, type PublicHoliday } from '../lib/publicHolidays'
 import { type ColorBy } from '../lib/urlState'
 import { dayTitle, HOLIDAY_TAG, LayerDetail, type LayerDetailData, LayerLegend } from './Layers'
@@ -18,15 +18,14 @@ interface Props {
   month0: number
   today: ISODate
   publikace: Publikace[]
-  akce: Akce[]
+  /** Channels whose publications are drawn as ribbons above the rest (campaigns). */
+  campaigns: Set<string>
   allDomains: string[]
   allStores: string[]
   colorBy: ColorBy
-  onOpenPublikace: (id: string) => void
-  onOpenAkce: (id: string) => void
-  /** The pencil on a campaign or publication: straight to its row in the spreadsheet, past the overview a click opens. */
-  editHref?: (kind: 'akce' | 'publikace', id: string) => string | undefined
-  onNoSheet?: () => void
+  onOpen: (id: string) => void
+  /** The pencil on a campaign or publication: straight to its form, past the overview a click opens. */
+  onEdit?: (id: string) => void
   onLegend?: (key: string) => void
   activeLegend?: string[]
   /** Which layers are on; left out, the calendar shows the plan and its significant days as it always did. */
@@ -39,35 +38,37 @@ interface Props {
 const CHIP_PENCIL =
   'absolute inset-y-0 right-0 flex w-6 items-center justify-center rounded-md bg-surface text-muted opacity-0 shadow-sm ring-1 ring-line transition-opacity group-hover/chip:opacity-100 hover:text-accent focus-visible:opacity-100 pointer-coarse:hidden [&>svg]:size-3.5'
 
-/** The key a publication is colored by: its first channel, its brand, or its plan item. */
-export function colorKey(p: Publikace, colorBy: ColorBy, akceById: Map<string, Akce>): string {
-  if (colorBy === 'akce') return (p.akceId && akceById.get(p.akceId)?.name) || ''
+/** The key a publication is colored by: its first channel or its brand. */
+export function colorKey(p: Publikace, colorBy: ColorBy): string {
   if (colorBy === 'znacka') return brandsOf(p.domains)[0] ?? ''
   return p.channels[0] ?? ''
 }
 
-export const pubHue = (p: Publikace, colorBy: ColorBy, akceById: Map<string, Akce>): string => {
-  const key = colorKey(p, colorBy, akceById)
+export const pubHue = (p: Publikace, colorBy: ColorBy): string => {
+  const key = colorKey(p, colorBy)
   return key ? hue(key) : NEUTRAL_HUE
 }
 
-/** Day number, significant-day labels, plan ribbons, publication lanes, then free space to click into. */
+/** The first line of a description, for a tooltip. */
+const firstLine = (text: string): string => text.trim().split('\n')[0] ?? ''
+
+/** Day number, significant-day labels, campaign ribbons, publication lanes, then free space to click into. */
 function tracks(markers: number, bands: number, pubs: number): string {
   return ['30px', ...Array(markers).fill('18px'), ...Array(bands).fill('22px'), ...Array(pubs).fill('24px'), 'minmax(24px, 1fr)'].join(' ')
 }
 
-export function MonthCalendar({ year, month0, today, publikace: allPublikace, akce, allDomains, allStores, colorBy, onOpenPublikace, onOpenAkce, editHref, onNoSheet, onLegend, activeLegend = [], layers = DEFAULT_LAYERS, overlay = NO_OVERLAY }: Props) {
+export function MonthCalendar({ year, month0, today, publikace: all, campaigns, allDomains, allStores, colorBy, onOpen, onEdit, onLegend, activeLegend = [], layers = DEFAULT_LAYERS, overlay = NO_OVERLAY }: Props) {
   const weeks = monthWeeks(year, month0)
-  const akceById = new Map(akce.map((a) => [a.id, a]))
-  const publikace = layers.plan ? allPublikace : []
-  const dayMarkers = layers.dny ? akce.filter((a) => a.type === SIGNIFICANT_DAY && a.dateFrom === a.dateTo) : []
+  const days = all.filter(isSignificantDay)
+  const publikace = layers.plan ? all.filter((p) => !isSignificantDay(p) && !isCampaign(p, campaigns)) : []
+  const dayMarkers = layers.dny ? days.filter((a) => a.dateFrom === a.dateTo) : []
   // Significant days longer than a day are ribbons too, but they belong to their own layer.
-  const bands = akce.filter((a) => (a.type === SIGNIFICANT_DAY ? layers.dny && a.dateFrom !== a.dateTo : layers.plan))
+  const bands = [...(layers.dny ? days.filter((a) => a.dateFrom !== a.dateTo) : []), ...(layers.plan ? all.filter((p) => isCampaign(p, campaigns)) : [])]
   const [detail, setDetail] = useState<LayerDetailData | null>(null)
 
   const monthStart = weeks[0][0]
   const monthEnd = weeks.at(-1)![6]
-  const legend = [...new Set(publikace.filter((p) => p.dateFrom <= monthEnd && p.dateTo >= monthStart).map((p) => colorKey(p, colorBy, akceById)))]
+  const legend = [...new Set(publikace.filter((p) => p.dateFrom <= monthEnd && p.dateTo >= monthStart).map((p) => colorKey(p, colorBy)))]
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b, 'cs'))
 
@@ -152,18 +153,18 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation()
-                        onOpenAkce(m.id)
+                        onOpen(m.id)
                       }}
                       className={cx('z-10 mx-2 truncate text-left text-[11px] leading-[18px] font-semibold text-info hover:underline')}
                       style={{ gridColumn: i + 1, gridRow: 2 + j }}
-                      title={`${m.name}${m.info ? ` – ${m.info}` : ''}`}
+                      title={`${m.name}${m.description ? ` – ${firstLine(m.description)}` : ''}`}
                     >
                       ✦ {m.name}
                     </button>
                   )),
                 )}
                 {bandLayout.placed.map(({ item: a, start, end, lane, cutStart, cutEnd }) => {
-                  const h = hue(a.type)
+                  const h = hue(a.channels[0] ?? '')
                   return (
                     <div
                       key={`${a.id}-${weekStart}`}
@@ -174,7 +175,7 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation()
-                          onOpenAkce(a.id)
+                          onOpen(a.id)
                         }}
                         className={cx(
                           'min-w-0 flex-1 truncate px-2 text-left text-[11px] leading-4 font-bold text-ink hover:brightness-[0.97]',
@@ -183,16 +184,16 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
                           statusOf(a, today) === 'ukoncena' && 'opacity-60',
                         )}
                         style={{ background: tint(h, 20), boxShadow: cutStart ? undefined : `inset 3px 0 0 ${h}` }}
-                        title={[`${a.type}: ${a.name}`, a.benefit, a.stores.length ? `Prodejny: ${storeSummary(a.stores, allStores)}` : '', 'Klikni pro přehled, tužkou otevřeš řádek v tabulce'].filter(Boolean).join('\n')}
+                        title={[`${a.channels[0] ?? ''}: ${a.name}`, firstLine(a.description), a.stores.length ? `Prodejny: ${storeSummary(a.stores, allStores)}` : '', 'Klikni pro přehled, tužkou upravíš'].filter(Boolean).join('\n')}
                       >
                         {a.name}
                       </button>
-                      {editHref && <EditPencil name={a.name} href={editHref('akce', a.id)} onMissing={onNoSheet} className={CHIP_PENCIL} />}
+                      {onEdit && <EditPencil name={a.name} onEdit={() => onEdit(a.id)} className={CHIP_PENCIL} />}
                     </div>
                   )
                 })}
                 {pubLayout.placed.map(({ item: p, start, end, lane, cutStart, cutEnd }) => {
-                  const h = pubHue(p, colorBy, akceById)
+                  const h = pubHue(p, colorBy)
                   const status = statusOf(p, today)
                   const span = end > start || cutStart || cutEnd
                   const done = status === 'ukoncena'
@@ -207,7 +208,7 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
                         data-pub={p.id}
                         onClick={(e) => {
                           e.stopPropagation()
-                          onOpenPublikace(p.id)
+                          onOpen(p.id)
                         }}
                         className={cx(
                           'flex min-w-0 flex-1 items-center gap-1.5 truncate px-1.5 text-left text-[12px] font-medium transition-colors',
@@ -223,7 +224,7 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
                           p.channels.join(', '),
                           domainSummary(p.domains, allDomains),
                           p.stores.length ? `Prodejny: ${storeSummary(p.stores, allStores)}` : '',
-                          'Klikni pro přehled, tužkou otevřeš řádek v tabulce',
+                          'Klikni pro přehled, tužkou upravíš',
                         ].filter(Boolean).join('\n')}
                       >
                         <Dot hue={h} status={status} />
@@ -231,7 +232,7 @@ export function MonthCalendar({ year, month0, today, publikace: allPublikace, ak
                         {p.stores.length > 0 && <Store className="size-3 shrink-0 text-faint" aria-label="pro prodejny" />}
                         {status === 'kespusteni' && <Check className="size-3 shrink-0 text-info" aria-label="připraveno" />}
                       </button>
-                      {editHref && <EditPencil name={p.name} href={editHref('publikace', p.id)} onMissing={onNoSheet} className={CHIP_PENCIL} />}
+                      {onEdit && <EditPencil name={p.name} onEdit={() => onEdit(p.id)} className={CHIP_PENCIL} />}
                     </div>
                   )
                 })}

@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarHeart, ChevronDown, ExternalLink, FileSpreadsheet, LogOut, Monitor, Moon, Plus, Store, Sun, X } from 'lucide-react'
+import { CalendarDays, CalendarHeart, ChevronDown, LogOut, Monitor, Moon, Plus, Settings, Store, Sun, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { isDemo } from '../config'
 import { logOut } from '../data/store'
@@ -8,11 +8,12 @@ import { HELP } from '../lib/help'
 import { brandsOf, type ChannelGroup, countriesOf, type Lists, type Person } from '../lib/model'
 import { useTheme, type ThemePref } from '../lib/theme'
 import { type View } from '../lib/urlState'
-import { cx, Hint, LinkButton, toggle } from './ui'
+import { Button, cx, Hint, toggle } from './ui'
 
-/** The month and the year are one page with a switch; the plan itself is edited in the spreadsheet. */
+/** The month and the year are one page with a switch. */
 const NAV: [View, string, typeof CalendarDays][] = [
   ['kalendar', 'Kalendář', CalendarDays],
+  ['nastaveni', 'Nastavení', Settings],
 ]
 
 interface Props {
@@ -25,9 +26,7 @@ interface Props {
   brandCounts: Map<string, number>
   person: Person
   photo: string | null
-  /** The spreadsheet with the plan, and its tabs on the first free row; missing in the preview. */
-  sheet: { all?: string; publikace?: string; akce?: string }
-  onNoSheet: () => void
+  onNew: () => void
   onClose?: () => void
 }
 
@@ -122,7 +121,7 @@ function ChannelFilter({ groups, all, picked, onChange }: { groups: ChannelGroup
   )
 }
 
-export function Sidebar({ view, onView, lists, filters, onFilters, showChannels, brandCounts, person, photo, sheet, onNoSheet, onClose }: Props) {
+export function Sidebar({ view, onView, lists, filters, onFilters, showChannels, brandCounts, person, photo, onNew, onClose }: Props) {
   const brands = brandsOf(lists.domains)
   const countries = countriesOf(lists.domains)
   const go = (v: View) => {
@@ -145,12 +144,9 @@ export function Sidebar({ view, onView, lists, filters, onFilters, showChannels,
         )}
       </div>
 
-      <div className="grid grid-cols-[1fr_auto] gap-2 px-1">
-        <Hint text={`${HELP.publikace} ${HELP.novyRadek('Publikace')}`}>
-          <LinkButton variant="primary" className="flex-1" href={sheet.publikace} onMissing={onNoSheet}><Plus className="size-4" /> Publikace</LinkButton>
-        </Hint>
-        <Hint text={`${HELP.akce} ${HELP.novyRadek('Akce')}`}>
-          <LinkButton href={sheet.akce} onMissing={onNoSheet}><Plus className="size-4" /> Akce</LinkButton>
+      <div className="grid px-1">
+        <Hint text={HELP.publikace} className="w-full">
+          <Button variant="primary" className="flex-1" onClick={() => { onNew(); onClose?.() }}><Plus className="size-4" /> Nová publikace</Button>
         </Hint>
       </div>
 
@@ -172,20 +168,6 @@ export function Sidebar({ view, onView, lists, filters, onFilters, showChannels,
             </button>
           )
         })}
-        <a
-          href={sheet.all}
-          target="_blank"
-          rel="noreferrer noopener"
-          onClick={(e) => {
-            if (sheet.all) return
-            e.preventDefault()
-            onNoSheet()
-          }}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-muted transition hover:bg-raised hover:text-ink"
-          title="Plán se píše do Google Tabulky. Co v ní změníš, appka do minuty ukáže."
-        >
-          <FileSpreadsheet className="size-[18px]" /> Tabulka s plánem <ExternalLink className="ml-auto size-3.5 text-faint" aria-hidden />
-        </a>
       </nav>
 
       <div className="space-y-5">

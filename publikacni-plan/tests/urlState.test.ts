@@ -34,13 +34,16 @@ describe('calendar layers in the address', () => {
 })
 
 describe('pages that left the plan', () => {
-  it('opens the calendar for an old link to the dashboard, the report, Avengers, the competition, the marketing plan, the list or the settings', () => {
-    for (const v of ['dashboard', 'report', 'avengers', 'konkurence', 'marketing', 'seznam', 'nastaveni']) expect(parse(`?v=${v}&m=2026-12`).view).toBe('kalendar')
+  it('opens the calendar for an old link to the dashboard, the report, Avengers, the competition, the marketing plan or the list', () => {
+    for (const v of ['dashboard', 'report', 'avengers', 'konkurence', 'marketing', 'seznam']) expect(parse(`?v=${v}&m=2026-12`).view).toBe('kalendar')
     expect(parse('?v=rok').view).toBe('rok')
+    expect(parse('?v=nastaveni').view).toBe('nastaveni')
   })
 
-  it('shows the plan items for the list\'s old "everything" mode', () => {
-    expect(parse('?v=rok&zobrazit=vse').mode).toBe('akce')
-    expect(parse('?v=rok&zobrazit=publikace').mode).toBe('publikace')
+  it('ignores what links from the time of the yearly plan chose: its mode and its colors by plan item', () => {
+    const s = parse('?v=rok&zobrazit=publikace&barvy=akce&open=a:A-UK1')
+    expect(s.colors).toBe('kanal')
+    expect(s.open).toBe('a:A-UK1')
+    expect(serialize(s)).not.toContain('zobrazit')
   })
 })

@@ -1,8 +1,10 @@
 # Další appka: čísla a dashboard pro Avengers
 
 Poznámka k zapamatování (6. 12. 2026). Tereza rozhodla, že **publikační plán bude jen publikační
-plán s náklady kampaní**. Týž den se plán přestěhoval do Google Tabulky „Publikační plán“ (listy
-Publikace, Akce s náklady a Seznamy); appka ho z ní jen čte (`src/data/planSheet.ts`). Všechno o číslech (dashboard, report, Avengers, konkurence, výsledky
+plán s náklady kampaní**. Týž den se plán na chvíli přestěhoval do Google Tabulky „Publikační plán“
+a hned zase zpátky do appky (Tereza: „chci zapisovat do appky“, „nechci tam mít publikace a akce, jen
+publikace“). Píše se v appce, akce jsou teď publikace s kanálem ze skupiny Kampaně a náklady jsou
+u publikace (`plan_costs`); tabulka zůstala jako archiv. Všechno o číslech (dashboard, report, Avengers, konkurence, výsledky
 kampaní) z něj odešlo a dostane vlastní appku. Přání pro ni: **„co nejjednodušší na obsluhu a na
 čtení přehledné“**.
 
@@ -30,7 +32,11 @@ git checkout 597e4bc1 -- publikacni-plan/src/avengers
 
 ### Odebráno s přechodem na tabulku (6. 12. 2026)
 
-Poslední stav s formuláři je `main` před tímto přechodem (commit `186fec62`):
+Se zápisem v appce se vrátil formulář publikace (nový `src/components/PublikaceForm.tsx`), odkazy a
+výběry (`LinkFields.tsx`, `pickers.tsx`), Nastavení se seznamy a přístupem k nákladům (nový
+`SettingsView.tsx`) a čtení a zápis ve Firestore (`src/data/store.ts`, `demoStore.ts`). Formulář akce,
+šablony, „Přidat z faktur“, Seznam s CSV, import ze staré appky, záloha a export zůstaly pryč.
+Poslední stav s nimi je `main` před přechodem na tabulku (commit `186fec62`):
 `git checkout 186fec62 -- publikacni-plan/src/components/AkceModal.tsx` apod.
 
 | Co | Soubory (v commitu `186fec62`) |
@@ -56,12 +62,14 @@ commit **`3af51525`** (main před odebráním):
 
 Pomocné funkce, které používá i publikační plán, se přestěhovaly: čtení čísel a odkazů do
 `src/lib/parse.ts` a `src/lib/detail.ts`, čtení data do `src/lib/dates.ts`, tabulka v paměti
-(ukázka a testy) do `src/data/memorySheets.ts`. Tabulka „Marketingový plán – data“ zůstala, jak byla.
+(ukázka a testy) do `src/data/memorySheets.ts` (ta se se zápisem v appce odebrala, vrátí se z commitu
+`20cff021`). Tabulka „Marketingový plán – data“ zůstala, jak byla.
 
 ## Co v publikačním plánu zůstalo
 
-- Náklady kampaní: sloupce Náklady Brand, Náklady Performance, Z toho vedlejší a Za co v listu Akce
-  tabulky. Appka je ukazuje v přehledu akce a součet za rok v záhlaví Roku.
+- Náklady kampaní: u publikace (Brand, Performance, z toho vedlejší, za co) v `plan_costs`, id
+  dokumentu = id publikace. Vidí a píšou je jen lidé ze seznamu v `plan_access/finance`. Appka je
+  ukazuje v přehledu a součet za rok v záhlaví Roku.
 - Vrstvy kalendáře: kampaně a publikace, významné dny a státní svátky.
 
 ## Data, která zůstala (nic se nesmazalo, pravidla ve Firestore beze změny)
@@ -72,13 +80,17 @@ Pomocné funkce, které používá i publikační plán, se přestěhovaly: čte
 - `plan_reports/{měsíc}__{trhy}`: komentáře k reportu (Co se stalo / Proč / Co dál).
 - `plan_finance/{id akce}`: vedle nákladů i `results` (tržby, objednávky, návštěvy, zhlédnutí),
   `summary`, `link`, `evaluated`, `skipped`. Publikační plán je při uložení akce nechává beze změny.
-- `plan_akce`, `plan_publikace`, `plan_settings`: plán ve stavu z 6. 12. 2026, kdy se přenesl do
-  tabulky. Nic je už neaktualizuje. **Kampaně v `plan_metrics/campaigns` počítá ranní úloha právě
-  z `plan_akce`**, takže nové kampaně z tabulky v nich nejsou; další appka je má brát z tabulky.
+- `plan_akce`: akce ve stavu z 6. 12. 2026. Nic je už neaktualizuje. **Kampaně
+  v `plan_metrics/campaigns` počítá ranní úloha právě z `plan_akce`**, takže nové kampaně v nich
+  nejsou. Kampaně jsou teď v `plan_publikace`: publikace, jejíž kanál je ve skupině Kampaně
+  (`plan_settings/lists`, `campaignChannels` v `src/lib/model.ts`), kromě kanálu Významný den.
+  Úlohu (nebo další appku) je potřeba přepnout na ně.
+- `plan_publikace`, `plan_settings`: plán, který se zase píše v appce (po jednorázovém přenosu
+  z tabulky).
 - `plan_invoices/<rok>`: schválené faktury (ranní úloha je dál obnovuje; publikační plán je už
   nepoužívá).
-- Kdo smí čísla vidět, říkal dosud `plan_access/finance` (`admins`, `viewers`). Publikační plán ho
-  už nečte: náklady v tabulce vidí každý, kdo tabulku vidí.
+- Kdo smí čísla vidět, říká `plan_access/finance` (`admins`, `viewers`). Publikační plán ho zase
+  používá pro náklady publikací (Nastavení → Kdo vidí peníze).
 
 ## Na co myslet při stavbě
 
