@@ -4,11 +4,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { content } from "@/db/schema";
 import { nextDeadline, parseCountdown } from "@/lib/countdown";
 import { pragueLocalToDate } from "@/lib/dates";
-import { testDb } from "./helpers";
+import { testDb, withoutSonicka } from "./helpers";
 
 let h: Awaited<ReturnType<typeof testDb>>;
 beforeAll(async () => {
   h = await testDb();
+  // the state before Zumba pro Soničku took the bar and the pop-up for a day (0208)
+  await withoutSonicka(h.db);
 });
 afterAll(async () => h.close());
 

@@ -81,3 +81,29 @@ export async function replay(db: Awaited<ReturnType<typeof testDb>>["db"], file:
   for (const statement of readFileSync(`drizzle/${file}`, "utf8").split("--> statement-breakpoint"))
     if (statement.includes(match)) await db.execute(sql.raw(statement));
 }
+
+/** The bar and pop-up fields 0208 (Zumba pro Soničku, until Mon 7 Dec 17:00) takes over and backs up. */
+export const SONICKA_KEYS = [
+  "promoBar.text", "promoBar.linkLabel", "promoBar.linkUrl", "promoBar.linkLabel2", "promoBar.linkUrl2",
+  "promoBar.until", "promoBar.showSpots", "promoBar.countdown", "promoBarNext.from",
+  "popup.title", "popup.text", "popup.image", "popup.imageMobile", "popup.image2",
+  "popup.buttonLabel", "popup.buttonUrl", "popup.buttonLabel2", "popup.buttonUrl2", "popup.buttonLabel3", "popup.buttonUrl3",
+  "popup.repeatDay", "popup.showSpots", "popup.until", "popup.countdown", "popupNext.from",
+];
+
+/**
+ * Puts the bar and the pop-up back as they were before 0208, the way its 17:00 undo does – tests of older
+ * migrations then see their state whether or not 0208 ran (it only runs before Mon 7 Dec 17:00).
+ */
+export async function withoutSonicka(db: Awaited<ReturnType<typeof testDb>>["db"]) {
+  const keys = SONICKA_KEYS.map((k) => `'${k}'`).join(", ");
+  const done = `EXISTS (SELECT 1 FROM "content" h WHERE h."key" = 'zaloha.sonicka.hotovo')`;
+  await db.execute(
+    sql.raw(`UPDATE "content" c SET "value" = b."value" FROM "content" b WHERE b."key" = 'zaloha.sonicka.' || c."key" AND c."key" IN (${keys}) AND ${done}`),
+  );
+  await db.execute(
+    sql.raw(`DELETE FROM "content" c WHERE c."key" IN (${keys}) AND ${done} AND NOT EXISTS (SELECT 1 FROM "content" b WHERE b."key" = 'zaloha.sonicka.' || c."key")`),
+  );
+  await db.execute(sql.raw(`DELETE FROM "content" WHERE "key" LIKE 'zaloha.sonicka.%'`));
+}
+
