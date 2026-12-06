@@ -25,6 +25,9 @@ jobs:
       - name: Testy jádra
         working-directory: ochrana-dat
         run: python3 test_scrubber.py
+      - name: Testy rozpoznání jmen
+        working-directory: ochrana-dat
+        run: python3 test_jmena.py
       - name: Testy hooků
         working-directory: ochrana-dat
         run: python3 test_hooks.py

@@ -30,6 +30,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Optional
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jmena as _jmena  # noqa: E402
+
 KOREN = Path(__file__).resolve().parent
 PRAVIDLA = Path(os.environ.get("OCHRANA_PRAVIDLA", KOREN / "pravidla.json"))
 PRAVIDLA_LOKALNI = Path(os.environ.get("OCHRANA_PRAVIDLA_LOKALNI", KOREN / "pravidla.local.json"))
@@ -212,6 +215,8 @@ def nacti_pravidla() -> dict:
         "povolene_domeny": [],
         "povolene_hodnoty": [],
         "jmena": [],
+        "jmena_hashe": [],
+        "krestni_jmena": True,
         "cisla_objednavek": [],
         "preskocit_klice": [],
         "povolene_cesty_zapisu": [],
@@ -236,6 +241,9 @@ def nacti_pravidla() -> dict:
     # Jména z proměnné prostředí (zadává se v nastavení prostředí, ne v chatu); oddělovač je středník.
     z_env = [j.strip() for j in re.split(r"[;\n]", os.environ.get("OCHRANA_JMENA", "")) if j.strip()]
     cfg["jmena"] = cfg["jmena"] + z_env
+    # Otisky příjmení (OCHRANA_JMENA_HASHE): jména v nastavení prostředí nejsou čitelně. Viz jmena.py.
+    z_hashu = [h.strip() for h in re.split(r"[,;\s]+", os.environ.get("OCHRANA_JMENA_HASHE", "")) if h.strip()]
+    cfg["jmena_hashe"] = list(cfg["jmena_hashe"]) + z_hashu
     return cfg
 
 
@@ -360,6 +368,18 @@ def najdi(text: str, cfg: Optional[dict] = None) -> list[Nalez]:
                 continue
             trida = tridy.get(det.typ, det.trida)
             kandidati.append((priorita, od, do, Nalez(det.typ, trida, od, do, hodnota)))
+    # Jména bez seznamu: nejdřív „Křestní Příjmení“, pak otisky příjmení (nižší priorita než vše výše).
+    jmenne: list[tuple[int, int]] = []
+    if cfg.get("krestni_jmena", True):
+        jmenne += _jmena.najdi_krestni(text)
+    jmenne_otisky = _jmena.najdi_otisky(text, cfg.get("jmena_hashe", []))
+    for skupina in (jmenne, jmenne_otisky):
+        priorita += 1
+        for od, do in skupina:
+            hodnota = text[od:do]
+            if hodnota.lower() in povolene:
+                continue
+            kandidati.append((priorita, od, do, Nalez("OSOBA", tridy.get("OSOBA", "maskuj"), od, do, hodnota)))
     # Přednost má dřívější detektor; při shodě delší nález.
     kandidati.sort(key=lambda k: (k[0], -(k[2] - k[1]), k[1]))
     vybrane: list[Nalez] = []
