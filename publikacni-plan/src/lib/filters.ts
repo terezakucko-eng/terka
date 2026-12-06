@@ -1,4 +1,4 @@
-import { type Akce, type Publikace, SIGNIFICANT_DAY, splitDomain } from './model'
+import { isSignificantDay, type Publikace, splitDomain } from './model'
 
 export interface Filters {
   brands: string[]
@@ -31,17 +31,13 @@ function textMatch(f: Filters, ...texts: string[]): boolean {
   return q === '' || texts.some((t) => norm(t).includes(q))
 }
 
+/** Significant days belong to everyone: brand, country, store and channel filters keep them, only the search does not. */
 export function matchPublikace(p: Publikace, f: Filters): boolean {
+  if (isSignificantDay(p)) return textMatch(f, p.name, p.description)
   return domainsMatch(p.domains, f)
     && storesMatch(p.stores, f)
     && (f.channels.length === 0 || p.channels.some((c) => f.channels.includes(c)))
     && textMatch(f, p.name, p.description)
-}
-
-/** Significant days and plan items without a domain belong to everyone, so domain and store filters keep them. */
-export function matchAkce(a: Akce, f: Filters): boolean {
-  const universal = a.type === SIGNIFICANT_DAY || a.domains.length === 0
-  return (universal || (domainsMatch(a.domains, f) && storesMatch(a.stores, f))) && textMatch(f, a.name, a.info, a.benefit)
 }
 
 /** How much of a group of channels the filter has: all of it, some of it, or none. */

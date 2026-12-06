@@ -2,7 +2,7 @@ import { AlertTriangle } from 'lucide-react'
 import { hue } from '../lib/colors'
 import { addDays, diffDays, formatDate, formatRange, WEEKDAYS, weekday, type ISODate } from '../lib/dates'
 import { domainSummary, storeSummary } from '../lib/format'
-import { type Akce, type Publikace, SIGNIFICANT_DAY, statusOf } from '../lib/model'
+import { isCampaign, isSignificantDay, type Publikace, statusOf } from '../lib/model'
 import { Dot } from './MonthCalendar'
 import { cx } from './ui'
 
@@ -13,10 +13,10 @@ const SOON = 7
 interface Props {
   today: ISODate
   publikace: Publikace[]
-  akce: Akce[]
+  campaigns: Set<string>
   allDomains: string[]
   allStores: string[]
-  onOpen: (kind: 'akce' | 'publikace', id: string) => void
+  onOpen: (id: string) => void
   className?: string
 }
 
@@ -29,7 +29,7 @@ function dayLabel(day: ISODate, today: ISODate): string {
 
 function Item({ p, allDomains, allStores, onOpen, today }: { p: Publikace; allDomains: string[]; allStores: string[]; onOpen: Props['onOpen']; today: ISODate }) {
   return (
-    <button type="button" onClick={() => onOpen('publikace', p.id)} className="flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-raised">
+    <button type="button" onClick={() => onOpen(p.id)} className="flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-raised">
       <span className="mt-[5px]"><Dot hue={hue(p.channels[0] ?? '')} status={statusOf(p, today)} /></span>
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[13px] leading-snug font-medium text-ink">{p.name}</span>
@@ -42,9 +42,11 @@ function Item({ p, allDomains, allStores, onOpen, today }: { p: Publikace; allDo
 }
 
 /** What goes out next, independent of the month on screen. */
-export function Agenda({ today, publikace, akce, allDomains, allStores, onOpen, className }: Props) {
+export function Agenda({ today, publikace: all, campaigns, allDomains, allStores, onOpen, className }: Props) {
   const end = addDays(today, DAYS - 1)
-  const runningAkce = akce.filter((a) => a.type !== SIGNIFICANT_DAY && a.dateFrom <= today && a.dateTo >= today)
+  const marks = all.filter(isSignificantDay)
+  const runningCampaigns = all.filter((a) => isCampaign(a, campaigns) && a.dateFrom <= today && a.dateTo >= today)
+  const publikace = all.filter((p) => !isSignificantDay(p) && !isCampaign(p, campaigns))
   const runningPubs = publikace.filter((p) => p.dateFrom < today && p.dateTo >= today)
   const upcoming = publikace.filter((p) => p.dateFrom >= today && p.dateFrom <= end).sort((a, b) => a.dateFrom.localeCompare(b.dateFrom) || a.name.localeCompare(b.name, 'cs'))
   const attention = upcoming.filter((p) => !p.ready && diffDays(today, p.dateFrom) < SOON)
@@ -52,7 +54,7 @@ export function Agenda({ today, publikace, akce, allDomains, allStores, onOpen, 
     .map((day) => ({
       day,
       pubs: upcoming.filter((p) => p.dateFrom === day),
-      marks: akce.filter((a) => a.type === SIGNIFICANT_DAY && a.dateFrom === day),
+      marks: marks.filter((a) => a.dateFrom === day),
     }))
     .filter((d) => d.pubs.length || d.marks.length)
 
@@ -74,16 +76,19 @@ export function Agenda({ today, publikace, akce, allDomains, allStores, onOpen, 
         </section>
       )}
 
-      {(runningAkce.length > 0 || runningPubs.length > 0) && (
+      {(runningCampaigns.length > 0 || runningPubs.length > 0) && (
         <section>
           <h3 className="mb-1.5 px-2 text-[11px] font-bold tracking-[0.08em] text-faint uppercase">Právě běží</h3>
           <div className="space-y-1">
-            {runningAkce.map((a) => (
-              <button key={a.id} type="button" onClick={() => onOpen('akce', a.id)} className="block w-full rounded-lg px-2.5 py-1.5 text-left transition hover:brightness-[0.97]" style={{ background: `color-mix(in oklab, ${hue(a.type)} 14%, var(--surface))`, boxShadow: `inset 3px 0 0 ${hue(a.type)}` }}>
-                <span className="block text-[13px] font-semibold text-ink">{a.name}</span>
-                <span className="block text-[11px] text-muted">do {formatDate(a.dateTo, false)}{a.benefit ? ` · ${a.benefit}` : ''}</span>
-              </button>
-            ))}
+            {runningCampaigns.map((a) => {
+              const h = hue(a.channels[0] ?? '')
+              return (
+                <button key={a.id} type="button" onClick={() => onOpen(a.id)} className="block w-full rounded-lg px-2.5 py-1.5 text-left transition hover:brightness-[0.97]" style={{ background: `color-mix(in oklab, ${h} 14%, var(--surface))`, boxShadow: `inset 3px 0 0 ${h}` }}>
+                  <span className="block text-[13px] font-semibold text-ink">{a.name}</span>
+                  <span className="block text-[11px] text-muted">do {formatDate(a.dateTo, false)} · {a.channels.join(', ')}</span>
+                </button>
+              )
+            })}
             {runningPubs.map((p) => <Item key={p.id} p={p} allDomains={allDomains} allStores={allStores} onOpen={onOpen} today={today} />)}
           </div>
         </section>
@@ -98,7 +103,7 @@ export function Agenda({ today, publikace, akce, allDomains, allStores, onOpen, 
               <h3 className={cx('mb-1 flex items-baseline gap-2 px-2 text-xs font-bold', day === today ? 'text-accent' : 'text-ink')}>
                 {dayLabel(day, today)}
                 {marks.map((m) => (
-                  <button key={m.id} type="button" onClick={() => onOpen('akce', m.id)} className="truncate font-semibold text-info hover:underline">✦ {m.name}</button>
+                  <button key={m.id} type="button" onClick={() => onOpen(m.id)} className="truncate font-semibold text-info hover:underline">✦ {m.name}</button>
                 ))}
               </h3>
               {pubs.map((p) => <Item key={p.id} p={p} allDomains={allDomains} allStores={allStores} onOpen={onOpen} today={today} />)}

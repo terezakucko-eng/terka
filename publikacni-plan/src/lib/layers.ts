@@ -9,8 +9,8 @@ export type Layers = Record<Layer, boolean>
 export const DEFAULT_LAYERS: Layers = { plan: true, dny: true, svatky: false }
 
 export const LAYER_TEXT: Record<Layer, { label: string; hint: string }> = {
-  plan: { label: 'Kampaně a publikace', hint: 'Roční plán a publikace, jak je znáš.' },
-  dny: { label: 'Významné dny', hint: 'Valentýn, MDŽ, Den matek a další dny uložené v plánu.' },
+  plan: { label: 'Kampaně a publikace', hint: 'Celý plán: kampaně jako pruh nahoře a pod nimi publikace.' },
+  dny: { label: 'Významné dny', hint: 'Valentýn, MDŽ, Den matek a další publikace s kanálem Významný den.' },
   svatky: { label: 'Státní svátky v zemích', hint: 'Dny pracovního klidu v CZ, SK, HU, RO, SI, HR a BG. Bez přesunů volna na jiný den a bez jednorázových volných dnů.' },
 }
 

@@ -52,21 +52,13 @@ describe.skipIf(!host)('firestore.rules', () => {
     }
   })
 
-  it('lets only the team read the plan the script sends, and nobody write it from the app', async () => {
-    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'plan_sheet/current'), { data: 'x', format: 1 }))
-    await assertSucceeds(getDoc(doc(team(), 'plan_sheet/current')))
-    await assertFails(setDoc(doc(team(), 'plan_sheet/current'), { data: 'y', format: 1 }))
-    await assertFails(deleteDoc(doc(team(), 'plan_sheet/current')))
-    await assertFails(setDoc(doc(team(), 'plan_sheet/jiny'), { data: 'y', format: 1 }))
-    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'plan_sheet/current')))
-  })
-
   it('rejects broken records', async () => {
     const db = team()
     await assertFails(setDoc(doc(db, 'plan_publikace/p'), { ...pub, name: '' }))
     await assertFails(setDoc(doc(db, 'plan_publikace/p'), { ...pub, dateFrom: '1. 2. 2027' }))
     await assertFails(setDoc(doc(db, 'plan_publikace/p'), { ...pub, dateFrom: '2027-02-10', dateTo: '2027-02-01' }))
     await assertFails(setDoc(doc(db, 'plan_publikace/p'), { ...pub, channels: 'Newsletter' }))
+    await assertFails(setDoc(doc(db, 'plan_publikace/p'), { ...pub, domains: 'Růžový Slon CZ' }))
     await assertFails(setDoc(doc(db, 'plan_akce/a'), { ...akce, type: 5 }))
   })
 
@@ -75,13 +67,16 @@ describe.skipIf(!host)('firestore.rules', () => {
     const seedAccess = (data: object) => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'plan_access/finance'), data))
     const finance = { costs: [{ amount: 1000, tag: 'Brand', note: 'TV' }], results: { revenue: null, orders: null, sessions: null, views: null }, summary: '', link: '', evaluated: false }
     const access = { admins: ['tereza@ruzovyslon.cz'], viewers: ['ppc@ruzovyslon.cz'] }
+    const costs = { brand: 20000, performance: 5000, indirect: 0, note: 'PPC' }
 
     it('shows money to nobody until the access list exists, and the app cannot create the list', async () => {
       const db = team()
       await assertFails(getDocs(collection(db, 'plan_finance')))
       await assertFails(setDoc(doc(db, 'plan_finance/a1'), finance))
       await assertFails(getDoc(doc(db, 'plan_metrics/2026-11')))
-      await assertFails(getDoc(doc(db, 'plan_sheet/naklady')))
+      await assertFails(getDocs(collection(db, 'plan_costs')))
+      await assertFails(getDoc(doc(db, 'plan_costs/p1')))
+      await assertFails(setDoc(doc(db, 'plan_costs/p1'), costs))
       await assertFails(setDoc(doc(db, 'plan_access/finance'), access))
       await assertSucceeds(getDoc(doc(db, 'plan_access/finance')))
     })
@@ -93,8 +88,9 @@ describe.skipIf(!host)('firestore.rules', () => {
         await assertSucceeds(setDoc(doc(db, 'plan_finance/a1'), finance))
         await assertSucceeds(getDocs(collection(db, 'plan_finance')))
         await assertSucceeds(getDoc(doc(db, 'plan_metrics/2026-11')))
-        await assertSucceeds(getDoc(doc(db, 'plan_sheet/naklady')))
-        await assertFails(setDoc(doc(db, 'plan_sheet/naklady'), { data: 'y', format: 1 }))
+        await assertSucceeds(setDoc(doc(db, 'plan_costs/p1'), costs))
+        await assertSucceeds(getDocs(collection(db, 'plan_costs')))
+        await assertSucceeds(deleteDoc(doc(db, 'plan_costs/p1')))
       }
       await assertSucceeds(deleteDoc(doc(as('ppc@ruzovyslon.cz'), 'plan_finance/a1')))
     })
@@ -112,7 +108,9 @@ describe.skipIf(!host)('firestore.rules', () => {
         await assertFails(getDoc(doc(db, 'plan_finance/a1')))
         await assertFails(setDoc(doc(db, 'plan_finance/a1'), finance))
         await assertFails(getDoc(doc(db, 'plan_metrics/2026-11')))
-        await assertFails(getDoc(doc(db, 'plan_sheet/naklady')))
+        await assertFails(getDocs(collection(db, 'plan_costs')))
+        await assertFails(getDoc(doc(db, 'plan_costs/p1')))
+        await assertFails(setDoc(doc(db, 'plan_costs/p1'), costs))
         await assertFails(setDoc(doc(db, 'plan_access/finance'), { admins: ['prodejna@ruzovyslon.cz'], viewers: [] }))
       }
     })

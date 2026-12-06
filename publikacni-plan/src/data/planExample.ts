@@ -1,62 +1,68 @@
 import { addDays, todayISO, type ISODate } from '../lib/dates'
-import { DEFAULT_LISTS, groupOf } from '../lib/model'
-import { sheetDateText } from '../lib/sheetPlan'
-
-/** Columns of the plan's spreadsheet, in the order the sheet has them. The app finds columns by header, not by position. */
-export const PUBLIKACE_HEADERS = ['Od', 'Do', 'Název', 'Kanál', 'Další kanály', 'Růžový Slon', 'Kondomshop', 'Flagranti', 'Akce', 'Popis', 'Připraveno',
-  'Basecamp', 'Soupis produktů', 'Rodný list', 'Grafika', 'Nastavení SMS', 'Prodejny', 'ID']
-export const AKCE_HEADERS = ['Od', 'Do', 'Název', 'Typ', 'Růžový Slon', 'Kondomshop', 'Flagranti', 'Dárek / benefit', 'Informace',
-  'Náklady Brand (Kč)', 'Náklady Performance (Kč)', 'Z toho vedlejší (Kč)', 'Za co (náklady)',
-  'Basecamp', 'Soupis produktů', 'Rodný list', 'Grafika', 'Nastavení SMS', 'Prodejny', 'ID']
+import { type Costs, emptyLinks, type Links, type Publikace } from '../lib/model'
 
 /**
- * A made-up plan in the spreadsheet's format, around today, for the preview build and the tests. Nothing in it is
- * real: names, links and amounts are invented.
+ * A made-up plan around today, for the preview build. Nothing in it is real: names, links and amounts are invented.
  */
-export function planExampleSeed(today: ISODate = todayISO()): Record<string, string[][]> {
-  const d = (offset: number) => sheetDateText(addDays(today, offset))
-  const link = (what: string) => `https://example.com/ukazka/${what}`
-  const group = groupOf(DEFAULT_LISTS.channelGroups)
+export interface ExamplePlan {
+  publikace: Publikace[]
+  costs: Map<string, Costs>
+}
 
-  const akce = (from: number, to: number, name: string, type: string, rs: string, ks: string, fl: string, benefit: string, info: string,
-    brand: string, perf: string, indirect: string, note: string, id: string) =>
-    [d(from), d(to), name, type, rs, ks, fl, benefit, info, brand, perf, indirect, note, id ? link(`basecamp-${id}`) : '', '', '', '', '', '', id]
+const RS = ['Růžový Slon CZ', 'Růžový Slon SK']
+const RS_ALL = ['Růžový Slon CZ', 'Růžový Slon SK', 'Růžový Slon HU', 'Růžový Slon RO', 'Růžový Slon SI', 'Růžový Slon HR', 'Růžový Slon BG']
+const KS = ['Kondomshop CZ', 'Kondomshop SK']
+const FL = ['Flagranti CZ', 'Flagranti SK']
 
-  const pub = (from: number, to: number, name: string, channel: string, more: string, rs: string, ks: string, fl: string, parent: string,
-    description: string, ready: boolean, id: string, stores = '') =>
-    [from === Infinity ? '' : d(from), to === Infinity ? '' : d(to), name, channel, more, rs, ks, fl, parent, description, ready ? 'TRUE' : 'FALSE',
-      '', '', '', parent ? link(`grafika-${id || 'nova'}`) : '', channel === 'SMS' ? link('sms') : '', stores, id]
+export function examplePlan(today: ISODate = todayISO()): ExamplePlan {
+  const d = (offset: number) => addDays(today, offset)
+  const link = (what: string): Links => ({ ...emptyLinks(), graphics: `https://example.com/ukazka/${what}` })
+  const costs = new Map<string, Costs>()
+  const publikace: Publikace[] = []
 
-  return {
-    Akce: [
-      AKCE_HEADERS,
-      akce(-38, -31, 'Black Friday', 'Hlavní kampaň', 'vše', 'CZ, SK', 'CZ, SK', 'Až 50 % na vybrané zboží', 'Týden slev napříč značkami.', '30000', '45000', '6000', 'PPC, srovnávače, výroba videa', 'A-UK1'),
-      akce(-9, 14, 'Vánoční dárky', 'Hlavní kampaň', 'vše', 'CZ, SK', '', 'Dárkové balení zdarma', 'Hlavní kampaň sezóny. Dárky podle typu obdarovaného, garance doručení do Vánoc.', '40000', '25000', '8000', 'Influenceři, PPC, tisk do prodejen', 'A-UK2'),
-      akce(3, 9, 'Týden lubrikantů', 'Vendor', 'CZ, SK', '', '', 'Druhý kus za polovinu', 'Akce s dodavatelem, hradí část nákladů.', '', '6000', '', 'Newsletter a PPC', 'A-UK3'),
-      akce(5, 5, 'Den otevřených dveří prodejen', 'Významný den', 'CZ', '', '', '', '', '', '', '', '', 'A-UK4'),
-      akce(16, 30, 'Kupon VIP10', 'Kupon do objednávek', 'vše', '', 'CZ', '10 % na celý nákup', 'Kupon pro stálé zákazníky.', '', '', '', '', 'A-UK5'),
-      akce(60, 74, 'Valentýn', 'Hlavní kampaň', 'vše', 'CZ, SK', 'CZ, SK', 'Párové sady se slevou', '', '20000', '', '', 'Influenceři', 'A-UK6'),
-    ],
-    Publikace: [
-      PUBLIKACE_HEADERS,
-      pub(-37, -37, 'Black Friday startuje', 'Newsletter', '', 'CZ, SK', '', '', 'Black Friday', 'Hlavní newsletter kampaně.', true, 'P-UK01'),
-      pub(-38, -31, 'Black Friday banner', 'HP Banner', '', 'vše', 'CZ, SK', '', 'Black Friday', '', true, 'P-UK02'),
-      pub(-8, -8, 'Vánoční dárky pro ni', 'Newsletter', 'IG - post', 'CZ, SK', '', '', 'Vánoční dárky', 'Výběr dárků, odkaz na průvodce dárky.', true, 'P-UK03'),
-      pub(-9, 14, 'Vánoční banner', 'HP Banner', '', 'vše', 'CZ, SK', '', 'Vánoční dárky', '', true, 'P-UK04'),
-      pub(-2, -2, 'Tipy na dárky do 500 Kč', 'IG - reels', '', 'CZ, SK', '', '', 'Vánoční dárky', '', true, 'P-UK05'),
-      pub(0, 0, 'Dárky pro něj', 'Newsletter', '', 'CZ, SK', '', '', 'Vánoční dárky', 'Druhý vánoční newsletter.', true, 'P-UK06'),
-      pub(1, 1, 'Poslední den dopravy zdarma', 'SMS', '', 'CZ', '', '', 'Vánoční dárky', 'Krátká SMS s odkazem.', false, 'P-UK07'),
-      pub(3, 3, 'Týden lubrikantů', 'Newsletter', '', 'CZ, SK', '', '', 'Týden lubrikantů', '', false, 'P-UK08'),
-      pub(4, 4, 'Plakáty do prodejen', 'Prodejny', '', 'CZ', '', '', 'Vánoční dárky', 'Tisk A1 do všech prodejen v Praze.', false, 'P-UK09', 'Praha – Westfield Chodov, Praha – Quadrio'),
-      pub(6, 6, 'Kouzlo intimity: dárky na poslední chvíli', 'IG - kouzlo intimity', '', 'CZ, SK', '', '', 'Vánoční dárky', '', false, 'P-UK10'),
-      pub(8, 8, 'Last call před Vánoci', 'Newsletter', 'SMS', 'vše', 'CZ', '', 'Vánoční dárky', '', false, ''),
-      pub(16, 16, 'Kupon VIP10 pro stálé zákazníky', 'Newsletter', '', 'vše', '', 'CZ', 'Kupon VIP10', '', false, 'P-UK12'),
-      pub(Infinity, Infinity, 'Silvestrovský newsletter', 'Newsletter', '', 'CZ, SK', '', '', '', 'Datum ještě není jasné.', false, 'P-UK13'),
-    ],
-    Seznamy: [
-      ['Typy akcí', 'Kanály', 'Skupina kanálu', 'Prodejny', 'Značky a země'],
-      ...Array.from({ length: Math.max(DEFAULT_LISTS.akceTypes.length, DEFAULT_LISTS.channels.length, DEFAULT_LISTS.stores.length, DEFAULT_LISTS.domains.length) }, (_, i) =>
-        [DEFAULT_LISTS.akceTypes[i] ?? '', DEFAULT_LISTS.channels[i] ?? '', group.get(DEFAULT_LISTS.channels[i]) ?? '', DEFAULT_LISTS.stores[i] ?? '', DEFAULT_LISTS.domains[i] ?? '']),
-    ],
+  const add = (id: string, from: number, to: number, name: string, channels: string[], domains: string[], o: {
+    description?: string; ready?: boolean; stores?: string[]; links?: Links; costs?: Costs
+  } = {}) => {
+    publikace.push({
+      id, name, dateFrom: d(from), dateTo: d(to), channels, domains, stores: o.stores ?? [], description: o.description ?? '',
+      links: o.links ?? emptyLinks(), ready: o.ready ?? from < 0,
+    })
+    if (o.costs) costs.set(id, o.costs)
   }
+
+  add('UK-A1', -38, -31, 'Black Friday', ['Hlavní kampaň'], [...RS_ALL, ...KS, ...FL], {
+    description: 'Dárek / benefit: Až 50 % na vybrané zboží\n\nTýden slev napříč značkami.',
+    costs: { brand: 30000, performance: 45000, indirect: 6000, note: 'PPC, srovnávače, výroba videa' },
+  })
+  add('UK-A2', -9, 14, 'Vánoční dárky', ['Hlavní kampaň'], [...RS_ALL, ...KS], {
+    description: 'Dárek / benefit: Dárkové balení zdarma\n\nHlavní kampaň sezóny. Dárky podle typu obdarovaného, garance doručení do Vánoc.',
+    costs: { brand: 40000, performance: 25000, indirect: 8000, note: 'TV sponzoring, PPC' },
+  })
+  add('UK-A3', 3, 9, 'Týden lubrikantů', ['Vendor'], RS, {
+    description: 'Dárek / benefit: Druhý kus za polovinu\n\nAkce s dodavatelem, hradí část nákladů.',
+    costs: { brand: 0, performance: 6000, indirect: 0, note: 'Newsletter a PPC' },
+  })
+  add('UK-A4', 5, 5, 'Den otevřených dveří prodejen', ['Významný den'], ['Růžový Slon CZ'])
+  add('UK-A5', 16, 30, 'Kupon VIP10', ['Kupon do objednávek'], [...RS_ALL, 'Flagranti CZ'], { description: 'Dárek / benefit: 10 % na celý nákup\n\nKupon pro stálé zákazníky.' })
+  add('UK-A6', 60, 74, 'Valentýn', ['Hlavní kampaň'], [...RS_ALL, ...KS, ...FL], {
+    description: 'Dárek / benefit: Párové sady se slevou', costs: { brand: 20000, performance: 0, indirect: 0, note: 'Influenceři' },
+  })
+
+  add('UK-P01', -37, -37, 'Black Friday startuje', ['Newsletter'], RS, { description: 'Hlavní newsletter kampaně.', links: link('black-friday') })
+  add('UK-P02', -38, -31, 'Black Friday banner', ['HP Banner'], [...RS_ALL, ...KS], { links: link('black-friday-banner') })
+  add('UK-P03', -8, -8, 'Vánoční dárky pro ni', ['Newsletter', 'IG - post'], RS, { description: 'Výběr dárků, odkaz na průvodce dárky.', links: link('pro-ni') })
+  add('UK-P04', -9, 14, 'Vánoční banner', ['HP Banner'], [...RS_ALL, ...KS], { links: link('vanoce-banner') })
+  add('UK-P05', -2, -2, 'Tipy na dárky do 500 Kč', ['IG - reels'], RS)
+  add('UK-P06', 0, 0, 'Dárky pro něj', ['Newsletter'], RS, { description: 'Druhý vánoční newsletter.', ready: true, links: link('pro-nej') })
+  add('UK-P07', 1, 1, 'Poslední den dopravy zdarma', ['SMS'], ['Růžový Slon CZ'], {
+    description: 'Krátká SMS s odkazem.', links: { ...emptyLinks(), sms: 'https://example.com/ukazka/sms' },
+  })
+  add('UK-P08', 3, 3, 'Týden lubrikantů', ['Newsletter'], RS)
+  add('UK-P09', 4, 4, 'Plakáty do prodejen', ['Prodejny'], ['Růžový Slon CZ'], {
+    description: 'Tisk A1 do všech prodejen v Praze.', stores: ['Praha – Westfield Chodov', 'Praha – Quadrio'],
+  })
+  add('UK-P10', 6, 6, 'Kouzlo intimity: dárky na poslední chvíli', ['IG - kouzlo intimity'], RS)
+  add('UK-P11', 8, 8, 'Last call před Vánoci', ['Newsletter', 'SMS'], [...RS_ALL, 'Kondomshop CZ'])
+  add('UK-P12', 16, 16, 'Kupon VIP10 pro stálé zákazníky', ['Newsletter'], [...RS_ALL, 'Flagranti CZ'])
+  return { publikace, costs }
 }

@@ -1,12 +1,12 @@
 import { parseDate } from './dates'
-import { colLetter, norm, parseNumber, sheetRef, splitList } from './parse'
-import { type ISODate, diffDays, fromISO } from './dates'
-import { type Akce, type Costs, DEFAULT_LISTS, domainsByBrand, emptyLinks, groupChannels, groupOf, isWebLink, type Links, type Lists, type Publikace, uniq } from './model'
+import { norm, parseNumber, sheetRef, splitList } from './parse'
+import { type ISODate, diffDays } from './dates'
+import { type Costs, DEFAULT_LISTS, domainsByBrand, emptyLinks, groupChannels, groupOf, isWebLink, type Links, type Lists, type Publikace, SIGNIFICANT_DAY, uniq } from './model'
 
 /**
- * The plan lives in a Google spreadsheet: one row per publication, one row per plan item, and a small tab with the
- * choices offered in its drop-downs. This file turns the cells into the app's records. Columns are found by their
- * header, so people may move, add or hide columns in the sheet.
+ * The plan was kept in a Google spreadsheet from 6 Dec 2026 (one row per publication, one row per plan item, and a
+ * small tab with the choices offered in its drop-downs) until it moved back into the app. This file reads that
+ * spreadsheet for the one-time move (src/lib/importSheet.ts). Columns are found by their header.
  */
 export const TABS = { publikace: 'Publikace', akce: 'Akce', seznamy: 'Seznamy' } as const
 export type Tab = typeof TABS.publikace | typeof TABS.akce
@@ -64,15 +64,42 @@ export interface IdFill {
   was: string
 }
 
+/** A publication as the sheet has it: the plan item it belongs to (by name in the sheet) and its row. */
+export interface SheetPublikace extends Omit<Publikace, 'costs'> {
+  akceId: string | null
+  row: number
+}
+
+/** Item of the sheet's yearly plan: Black Friday, a vendor promo, a coupon, a significant day… */
+export interface Akce {
+  id: string
+  row: number
+  name: string
+  type: string
+  dateFrom: ISODate
+  dateTo: ISODate
+  domains: string[]
+  stores: string[]
+  benefit: string
+  info: string
+  links: Links
+  /** Costs as written in the spreadsheet, in CZK without VAT; none when the tab has no money columns. */
+  costs?: Costs
+}
+
+/** The lists of the sheet: the app's lists and the types of the yearly plan. */
+export interface SheetLists extends Lists {
+  akceTypes: string[]
+}
+
+export const DEFAULT_AKCE_TYPES = ['Hlavní kampaň', 'Sekundární kampaň', 'Vendor', 'Kupon do objednávek', SIGNIFICANT_DAY]
+
 export interface PlanData {
-  publikace: Publikace[]
+  publikace: SheetPublikace[]
   akce: Akce[]
-  lists: Lists
-  /** Rows that are not shown, or not shown as typed, and what to fix. */
+  lists: SheetLists
+  /** Rows that are left out, or not read as typed, and what to fix. */
   problems: Problem[]
-  fills: IdFill[]
-  /** First free row of each tab, for "add a row". */
-  nextRow: Record<Tab, number>
 }
 
 /** A header row and the records below it, addressed by header. */
@@ -95,8 +122,7 @@ export function toTable(grid: string[][]): SheetTable {
 /** Columns of the Akce tab with money: costs and what they are for. */
 const COST_KEYS = ['brandCost', 'performanceCost', 'indirectCost', 'costNote'] as const
 
-/** Where the money columns are; only the people on the finance list see them in the copy the script sends. */
-export const costColumns = (headers: string[]): number[] => COST_KEYS.map((k) => findColumn(headers, COL[k])).filter((c) => c >= 0)
+const costColumns = (headers: string[]): number[] => COST_KEYS.map((k) => findColumn(headers, COL[k])).filter((c) => c >= 0)
 
 export function findColumn(headers: string[], names: readonly string[]): number {
   const wanted = names.map(norm)
@@ -138,7 +164,7 @@ export function shortHash(text: string): string {
  * Lists of the drop-downs: one column per list, found by header. A missing or empty column falls back to the defaults.
  * „Skupina kanálu“ goes with „Kanály“ row by row: the group of the channel on the same row.
  */
-export function parseLists(grid: string[][]): Lists {
+export function parseLists(grid: string[][]): SheetLists {
   const headers = grid[0] ?? []
   const cell = (r: string[], c: number) => (c < 0 ? '' : String(r[c] ?? '').trim())
   const column = (names: string[], fallback: string[]) => {
@@ -151,7 +177,7 @@ export function parseLists(grid: string[][]): Lists {
   const groupCol = findColumn(headers, ['Skupina kanálu', 'Skupiny kanálů', 'Skupina'])
   const named = new Map(grid.slice(1).flatMap((r) => (cell(r, channelCol) && cell(r, groupCol) ? [[cell(r, channelCol), cell(r, groupCol)] as const] : [])))
   return {
-    akceTypes: column(['Typy akcí', 'Typy akce'], DEFAULT_LISTS.akceTypes),
+    akceTypes: column(['Typy akcí', 'Typy akce'], DEFAULT_AKCE_TYPES),
     channels,
     channelGroups: groupChannels(channels, named),
     stores: column(['Prodejny'], DEFAULT_LISTS.stores),
@@ -234,7 +260,7 @@ const amount = (raw: string): number => Math.max(0, Math.round(parseNumber(raw) 
 const missingColumns = (tab: Tab, table: SheetTable): Problem[] =>
   REQUIRED[tab].filter((k) => findColumn(table.headers, COL[k]) < 0).map((k) => ({ tab, row: 0, name: '', text: `v listu chybí sloupec „${COL[k][0]}“`, hidden: true }))
 
-export function parseAkce(table: SheetTable, lists: Lists, problems: Problem[], fills: IdFill[]): Akce[] {
+export function parseAkce(table: SheetTable, lists: SheetLists, problems: Problem[], fills: IdFill[]): Akce[] {
   const missing = missingColumns(TABS.akce, table)
   if (missing.length) {
     problems.push(...missing)
@@ -282,14 +308,14 @@ export function akceFor(name: string, pub: { dateFrom: ISODate; dateTo: ISODate 
   return same.reduce((best, a) => (gap(a, pub) < gap(best, pub) ? a : best))
 }
 
-export function parsePublikace(table: SheetTable, lists: Lists, akce: Akce[], problems: Problem[], fills: IdFill[]): Publikace[] {
+export function parsePublikace(table: SheetTable, lists: Lists, akce: Akce[], problems: Problem[], fills: IdFill[]): SheetPublikace[] {
   const missing = missingColumns(TABS.publikace, table)
   if (missing.length) {
     problems.push(...missing)
     return []
   }
   const seen = new Set<string>()
-  const out: Publikace[] = []
+  const out: SheetPublikace[] = []
   for (const { row, cells } of table.rows) {
     const r = reader(table, cells, lists)
     const d = dated(TABS.publikace, row, r, problems)
@@ -321,8 +347,6 @@ function withUsed(list: string[], used: string[]): string[] {
   return [...list, ...uniq(used.filter((u) => !known.has(norm(u)))).sort((a, b) => a.localeCompare(b, 'cs'))]
 }
 
-const nextRow = (t: SheetTable) => Math.max(1, ...t.rows.map((r) => r.row)) + 1
-
 /** The whole plan from the three tabs as read (displayed values, header in row 1). */
 export function parsePlan(grids: { publikace: string[][]; akce: string[][]; seznamy: string[][] }): PlanData {
   const base = parseLists(grids.seznamy)
@@ -334,7 +358,7 @@ export function parsePlan(grids: { publikace: string[][]; akce: string[][]; sezn
   const publikace = parsePublikace(pubTable, base, akce, problems, fills)
   const items = [...akce, ...publikace]
   const channels = withUsed(base.channels, publikace.flatMap((p) => p.channels))
-  const lists: Lists = {
+  const lists: SheetLists = {
     akceTypes: withUsed(base.akceTypes, akce.map((a) => a.type)),
     channels,
     // A channel typed into the plan but missing from the list gets its default group, or Ostatní.
@@ -342,45 +366,11 @@ export function parsePlan(grids: { publikace: string[][]; akce: string[][]; sezn
     stores: withUsed(base.stores, items.flatMap((i) => i.stores)),
     domains: withUsed(base.domains, items.flatMap((i) => i.domains)),
   }
-  return { publikace, akce, lists, problems, fills, nextRow: { Publikace: nextRow(pubTable), Akce: nextRow(akceTable) } }
-}
-
-/** Address of the plan's spreadsheet; with a tab and a row it opens right on that row. */
-export function sheetUrl(spreadsheetId: string, gid?: number, row?: number): string {
-  const base = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`
-  if (gid == null) return base
-  return `${base}#gid=${gid}${row ? `&range=A${row}` : ''}`
+  return { publikace, akce, lists, problems }
 }
 
 /** Ranges that are read in one call. */
 export const PLAN_RANGES = [`${sheetRef(TABS.publikace)}!A1:AZ`, `${sheetRef(TABS.akce)}!A1:AZ`, `${sheetRef(TABS.seznamy)}!A1:Z`]
-
-/**
- * Where the IDs go and which of them may still be written. Rows may have been sorted or edited since the read, so
- * a row gets its ID only if it still has the same name and the same ID cell as when it was read.
- */
-export function idWrites(tab: Tab, headers: string[], ids: string[][], names: string[][], fills: IdFill[]): { range: string; values: (string | null)[][] } | null {
-  const idCol = findColumn(headers, COL.id), nameCol = findColumn(headers, COL.name)
-  if (idCol < 0 || nameCol < 0) return null
-  if (findColumn([ids[0]?.[0] ?? ''], COL.id) < 0 || findColumn([names[0]?.[0] ?? ''], COL.name) < 0) return null
-  const ok = fills.filter((f) => f.tab === tab && norm(names[f.row - 1]?.[0]) === norm(f.name) && String(ids[f.row - 1]?.[0] ?? '').trim() === f.was)
-  if (!ok.length) return null
-  const byRow = new Map(ok.map((f) => [f.row, f.id]))
-  const first = Math.min(...byRow.keys()), last = Math.max(...byRow.keys())
-  const letter = colLetter(idCol)
-  return {
-    range: `${sheetRef(tab)}!${letter}${first}:${letter}${last}`,
-    values: Array.from({ length: last - first + 1 }, (_, i) => [byRow.get(first + i) ?? null]),
-  }
-}
-
-/** Ranges of the ID and name columns of a tab, to check the rows again right before writing IDs. */
-export function idCheckRanges(tab: Tab, headers: string[]): [string, string] | null {
-  const idCol = findColumn(headers, COL.id), nameCol = findColumn(headers, COL.name)
-  if (idCol < 0 || nameCol < 0) return null
-  const col = (c: number) => `${sheetRef(tab)}!${colLetter(c)}1:${colLetter(c)}`
-  return [col(idCol), col(nameCol)]
-}
 
 /** The tabs whose link columns are read with the addresses behind their texts (same ranges as their values). */
 export const LINK_RANGES = PLAN_RANGES.slice(0, 2)
@@ -413,51 +403,4 @@ export function withLinks(grid: string[][], links?: (string | null)[][] | null):
     }
     return out
   })
-}
-
-/** A link cell that shows a whole address; the app puts the column's name there instead, with the address behind it. */
-export interface LongLink {
-  tab: Tab
-  row: number
-  col: number
-  url: string
-  label: string
-}
-
-/** Link cells of a tab (as read, before `withLinks`) that hold nothing but a web address. */
-export function longLinks(tab: Tab, grid: string[][]): LongLink[] {
-  const cols = linkColumns(grid[0] ?? [])
-  return grid.slice(1).flatMap((row, i) => cols.flatMap(({ col, header }) => {
-    const text = String(row[col] ?? '').trim()
-    return isWebLink(text) ? [{ tab, row: i + 2, col, url: text, label: header }] : []
-  }))
-}
-
-/** Range of one column of a tab, from its header down. */
-export const columnRange = (tab: Tab, col: number): string => `${sheetRef(tab)}!${colLetter(col)}1:${colLetter(col)}`
-
-/**
- * The cells that may still be shortened: the column has the same header and the cell the same address as when they
- * were read. `columns` holds the columns read again right before writing, in the order of `cols`.
- */
-export function stillLong(links: LongLink[], cols: number[], columns: string[][][]): LongLink[] {
-  return links.filter((l) => {
-    const column = columns[cols.indexOf(l.col)] ?? []
-    return norm(column[0]?.[0]) === norm(l.label) && String(column[l.row - 1]?.[0] ?? '').trim() === l.url
-  })
-}
-
-/** The spreadsheets.batchUpdate request that shows the column's name in the cell, with the address as its link. */
-export const shortLinkRequest = (sheetId: number, l: LongLink): object => ({
-  updateCells: {
-    range: { sheetId, startRowIndex: l.row - 1, endRowIndex: l.row, startColumnIndex: l.col, endColumnIndex: l.col + 1 },
-    rows: [{ values: [{ userEnteredValue: { stringValue: l.label }, textFormatRuns: [{ startIndex: 0, format: { link: { uri: l.url } } }] }] }],
-    fields: 'userEnteredValue,textFormatRuns',
-  },
-})
-
-/** For a date to show in a sheet cell, as Czech Google Sheets displays it. */
-export const sheetDateText = (d: ISODate): string => {
-  const x = fromISO(d)
-  return `${x.getUTCDate()}. ${x.getUTCMonth() + 1}. ${x.getUTCFullYear()}`
 }

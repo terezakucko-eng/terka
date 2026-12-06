@@ -27,6 +27,7 @@ service cloud.firestore {
       allow create, update: if isTeam() && validItem(request.resource.data) && request.resource.data.channels is list;
     }
 
+    // Roční plán (akce) z dřívější verze; appka má jen publikace a akce převádí na ně, tahle data už nečte.
     match /plan_akce/{id} {
       allow read, delete: if isTeam();
       allow create, update: if isTeam() && validItem(request.resource.data) && request.resource.data.type is string;
@@ -64,20 +65,15 @@ service cloud.firestore {
         && request.resource.data.viewers is list;
     }
 
-    // Náklady a výsledky jedné akce; id dokumentu = id akce v plan_akce.
+    // Náklady a výsledky jedné akce z dřívější verze plánu (id = id akce v plan_akce); appka je už nečte.
     match /plan_finance/{id} {
       allow read, write: if canSeeFinance();
     }
 
-    // Plán z Google Tabulky, jak ho po každé změně posílá skript „Plán do appky“ (Apps Script pod účtem správce
-    // plánu, scripts/apps-script/). Zapisuje jen skript přes Google Cloud (pravidla se na něj nevztahují),
-    // appka ho jen čte, takže nemusí chtít připojení Google Tabulek. Plán bez peněz vidí celý tým, list Akce
-    // se sloupci nákladů jen lidé ze seznamu pro peníze, stejně jako plan_finance.
-    match /plan_sheet/current {
-      allow read: if isTeam();
-    }
-    match /plan_sheet/naklady {
-      allow read: if canSeeFinance();
+    // Náklady jedné publikace (Brand, Performance, z toho vedlejší, za co); id dokumentu = id publikace v plan_publikace.
+    // Jako všechny peníze je čtou a píšou jen lidé ze seznamu v plan_access/finance.
+    match /plan_costs/{id} {
+      allow read, write: if canSeeFinance();
     }
 
     // Čísla pro dashboard (tržby, náklady, návštěvy po trzích a kanálech) a výsledky kampaní z denních dat.
