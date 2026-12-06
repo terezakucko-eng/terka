@@ -1,12 +1,15 @@
 import { Copy, Link2, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { isDemo } from '../config'
 import { deletePublikace, saveCosts, savePublikace } from '../data/store'
 import { formatRange } from '../lib/dates'
 import { personLine } from '../lib/format'
 import { HELP } from '../lib/help'
-import { type Costs, emptyLinks, type Links, type Lists, MAX_NAME, NO_COSTS, type Person, type PublikaceInput, statusOf } from '../lib/model'
+import {
+  type ChannelTracking, type Costs, emptyLinks, type Links, type Lists, MAX_NAME, NO_COSTS, NO_TRACKING, type Person, type PublikaceInput, statusOf, type Tracking,
+} from '../lib/model'
 import { money, parseNumber } from '../lib/parse'
+import { metricRows, setMetric, trackingForCopy, trackingOf } from '../lib/tracking'
 import { LinkFields } from './LinkFields'
 import { ChannelPicker, DomainPicker, StorePicker } from './pickers'
 import { Button, Field, HelpDot, inputClass, Sheet, StatusPill, useConfirm, useToast } from './ui'
@@ -19,9 +22,10 @@ interface CostDraft {
   note: string
 }
 
-export interface PublikaceDraft extends PublikaceInput {
+export interface PublikaceDraft extends Omit<PublikaceInput, 'tracking'> {
   id: string | null
   costs: CostDraft
+  tracking: Tracking
   createdAt?: number
   createdBy?: Person
   updatedAt?: number
@@ -35,11 +39,12 @@ export const costDraft = (c: Costs | undefined): CostDraft =>
 
 export const blankDraft = (dateFrom: string): PublikaceDraft => ({
   id: null, name: '', dateFrom, dateTo: dateFrom, channels: [], domains: [], stores: [], description: '', links: emptyLinks(), ready: false, costs: costDraft(NO_COSTS),
+  tracking: NO_TRACKING,
 })
 
 const toInput = (d: PublikaceDraft): PublikaceInput => ({
   name: d.name.trim(), dateFrom: d.dateFrom, dateTo: d.dateTo, channels: d.channels, domains: d.domains, stores: d.stores,
-  description: d.description.trim(), links: d.links, ready: d.ready,
+  description: d.description.trim(), links: d.links, ready: d.ready, tracking: d.tracking,
 })
 
 /** A typed amount: empty is nothing, anything else must be a whole number of crowns, not below zero. */
@@ -52,6 +57,8 @@ const amount = (raw: string): number | null => {
 interface Props {
   draft: PublikaceDraft
   lists: Lists
+  /** What the channels track (Nastavení → Co sledujeme). */
+  tracking: ChannelTracking[]
   person: Person
   today: string
   /** The person is on the money list: costs are shown and saved. */
@@ -60,7 +67,7 @@ interface Props {
   onDuplicate: (d: PublikaceDraft) => void
 }
 
-export function PublikaceForm({ draft, lists, person, today, withMoney, onClose, onDuplicate }: Props) {
+export function PublikaceForm({ draft, lists, tracking, person, today, withMoney, onClose, onDuplicate }: Props) {
   const [d, setD] = useState<PublikaceDraft>(draft)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -69,6 +76,9 @@ export function PublikaceForm({ draft, lists, person, today, withMoney, onClose,
   const set = <K extends keyof PublikaceDraft>(k: K, v: PublikaceDraft[K]) => setD((x) => ({ ...x, [k]: v }))
   const setLink = (k: keyof Links, v: string) => setD((x) => ({ ...x, links: { ...x.links, [k]: v } }))
   const setCost = (k: keyof CostDraft, v: string) => setD((x) => ({ ...x, costs: { ...x.costs, [k]: v } }))
+  const setTracking = (patch: Partial<Tracking>) => setD((x) => ({ ...x, tracking: { ...x.tracking, ...patch } }))
+  const setValue = (name: string, field: 'plan' | 'actual', v: string) =>
+    setD((x) => ({ ...x, tracking: { ...x.tracking, metrics: setMetric(x.tracking.metrics, name, field, v) } }))
   const dirty = JSON.stringify(d) !== JSON.stringify(draft)
 
   const close = async () => {
@@ -125,6 +135,10 @@ export function PublikaceForm({ draft, lists, person, today, withMoney, onClose,
   const status = d.dateFrom && d.dateTo ? statusOf(d, today) : null
   const meta = [personLine('Vytvořil(a)', d.createdBy, d.createdAt), personLine('Upravil(a)', d.updatedBy, d.updatedAt)].filter(Boolean)
   const total = (brand ?? 0) + (performance ?? 0)
+  const tracked = trackingOf(d.channels, tracking)
+  const rows = metricRows(d.channels, tracking, d.tracking.metrics)
+  const showTracking = tracked.tracked || rows.length > 0 || d.tracking.supplier.trim() !== '' || d.tracking.documentsIn
+  const documents = tracked.documents.map((x) => (tracked.documents.length > 1 ? `${x.channel}: ${x.text}` : x.text)).join(' ')
 
   return (
     <Sheet
@@ -136,7 +150,13 @@ export function PublikaceForm({ draft, lists, person, today, withMoney, onClose,
           {d.id && (
             <>
               <Button variant="danger" onClick={remove}><Trash2 className="size-4" /> Smazat</Button>
-              <Button variant="ghost" onClick={() => onDuplicate({ ...d, id: null, ready: false, costs: costDraft(NO_COSTS), createdAt: undefined, createdBy: undefined, updatedAt: undefined, updatedBy: undefined })}>
+              <Button
+                variant="ghost"
+                onClick={() => onDuplicate({
+                  ...d, id: null, ready: false, costs: costDraft(NO_COSTS), tracking: trackingForCopy(d.tracking),
+                  createdAt: undefined, createdBy: undefined, updatedAt: undefined, updatedBy: undefined,
+                })}
+              >
                 <Copy className="size-4" /> Duplikovat
               </Button>
               {!isDemo && <Button variant="ghost" onClick={copyLink} title="Zkopírovat odkaz na tuto publikaci" aria-label="Zkopírovat odkaz"><Link2 className="size-4" /></Button>}
@@ -173,6 +193,39 @@ export function PublikaceForm({ draft, lists, person, today, withMoney, onClose,
           <textarea className={`${inputClass} min-h-28`} value={d.description} onChange={(e) => set('description', e.target.value)} placeholder="Co, pro koho, dárek nebo benefit, kupon, produkty, claim…" />
         </Field>
         <LinkFields links={d.links} onChange={setLink} />
+        {showTracking && (
+          <fieldset className="space-y-3 rounded-xl bg-raised p-3">
+            <legend className="mb-1 inline-flex items-center gap-1 text-xs font-semibold tracking-wide text-muted uppercase">
+              Co sledujeme <HelpDot text={HELP.sledujeme} label="Co sledujeme" />
+            </legend>
+            <label className="block">
+              <span className="mb-1 block text-[13px] text-muted">Od koho podklady</span>
+              <input className={inputClass} value={d.tracking.supplier} onChange={(e) => setTracking({ supplier: e.target.value })} placeholder="Firma nebo agentura, např. televize, rádio, mediální agentura" />
+            </label>
+            {rows.length > 0 && (
+              <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 text-[13px]">
+                <span className="text-muted">Metrika</span>
+                <span className="text-muted">Plán</span>
+                <span className="text-muted">Skutečnost</span>
+                {rows.map((m) => (
+                  <Fragment key={m.name}>
+                    <span className="leading-snug text-ink">{m.name}</span>
+                    <input className={`${inputClass} tabular-nums`} value={m.plan} onChange={(e) => setValue(m.name, 'plan', e.target.value)} aria-label={`${m.name}: plán`} />
+                    <input className={`${inputClass} tabular-nums`} value={m.actual} onChange={(e) => setValue(m.name, 'actual', e.target.value)} aria-label={`${m.name}: skutečnost`} />
+                  </Fragment>
+                ))}
+              </div>
+            )}
+            {documents && <p className="text-xs text-muted">Po skončení si vyžádej: {documents}</p>}
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input type="checkbox" className="mt-0.5 size-4 accent-accent" checked={d.tracking.documentsIn} onChange={(e) => setTracking({ documentsIn: e.target.checked })} />
+              <span className="text-sm">
+                <span className="block font-semibold text-ink">Podklady dorazily</span>
+                <span className="block text-xs text-muted">Až přijde všechno od dodavatele, i když nějaké číslo nedodal. Publikace pak zmizí z přehledu „Čeká na podklady“.</span>
+              </span>
+            </label>
+          </fieldset>
+        )}
         {withMoney && (
           <fieldset className="space-y-3 rounded-xl bg-raised p-3">
             <legend className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">Náklady bez DPH</legend>

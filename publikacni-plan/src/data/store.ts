@@ -1,6 +1,6 @@
 import { getRedirectResult, GoogleAuthProvider, onAuthStateChanged, signInWithCredential, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth'
 import {
-  addDoc, collection, deleteDoc, doc, getDocs, onSnapshot, setDoc, updateDoc, writeBatch,
+  addDoc, collection, deleteDoc, deleteField, doc, getDocs, onSnapshot, setDoc, updateDoc, writeBatch,
   type DocumentData, type QuerySnapshot, type WriteBatch,
 } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
@@ -10,14 +10,16 @@ import { googleToken } from '../google/gis'
 import { LOST_SIGN_IN, markLeft, rememberWay, SIGN_IN_MARK, signInWay, type SignInWay, takeLeft } from '../google/signInWay'
 import { type SheetImport } from '../lib/importSheet'
 import {
-  type Costs, DEFAULT_LISTS, emptyLinks, type FinanceAccess, groupChannels, groupOf, hasCosts, type Lists, NO_ACCESS, normalizeAccess,
-  type Person, type Publikace, type PublikaceInput,
+  type ChannelTracking, type Costs, DEFAULT_LISTS, DEFAULT_TRACKING, emptyLinks, type FinanceAccess, groupChannels, groupOf, hasCosts, type Lists,
+  NO_ACCESS, normalizeAccess, type Person, type Publikace, type PublikaceInput, type Tracking,
 } from '../lib/model'
+import { cleanTracking } from '../lib/tracking'
 import { auth, db } from './firebase'
 
 /**
  * Sign-in and the plan in Firestore: publications (plan_publikace), their costs (plan_costs, only for the people on
- * the money list in plan_access/finance) and the lists of the form and filters (plan_settings/lists).
+ * the money list in plan_access/finance), the lists of the form and filters (plan_settings/lists) and what the
+ * channels track (plan_settings/tracking).
  */
 
 export const COL = { publikace: 'plan_publikace', costs: 'plan_costs', settings: 'plan_settings', access: 'plan_access' } as const
@@ -104,6 +106,7 @@ const text = (v: unknown): string => (typeof v === 'string' ? v : '')
 
 /** A stored publication with every field present; fields of older versions (akceId, team…) are left out. */
 export function toPublikace(id: string, raw: DocumentData): Publikace {
+  const tracking = toTracking(raw.tracking)
   return {
     id,
     name: text(raw.name),
@@ -115,11 +118,30 @@ export function toPublikace(id: string, raw: DocumentData): Publikace {
     description: text(raw.description),
     links: { ...emptyLinks(), ...(raw.links ?? {}) },
     ready: raw.ready === true,
+    ...(tracking ? { tracking } : {}),
     createdAt: raw.createdAt,
     createdBy: raw.createdBy,
     updatedAt: raw.updatedAt,
     updatedBy: raw.updatedBy,
   }
+}
+
+/** Saved results of a tracked channel, or nothing when the publication has none. */
+export function toTracking(raw: unknown): Tracking | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const metrics = Array.isArray(r.metrics)
+    ? r.metrics.map((m: Record<string, unknown> | null) => ({ name: text(m?.name), plan: text(m?.plan), actual: text(m?.actual) })).filter((m) => m.name)
+    : []
+  return cleanTracking({ supplier: text(r.supplier), metrics, documentsIn: r.documentsIn === true })
+}
+
+/** What the channels track; the defaults until somebody saves the settings (an empty saved list stays empty). */
+export function toChannelTracking(raw: DocumentData | undefined): ChannelTracking[] {
+  if (!raw || !Array.isArray(raw.channels)) return DEFAULT_TRACKING
+  return raw.channels
+    .map((t: Record<string, unknown> | null) => ({ channel: text(t?.channel).trim(), metrics: strings(t?.metrics), documents: text(t?.documents) }))
+    .filter((t) => t.channel)
 }
 
 const amount = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0)
@@ -188,6 +210,14 @@ export function useLists(enabled: boolean): Lists {
   return live.data ?? DEFAULT_LISTS
 }
 
+export function useTracking(enabled: boolean): ChannelTracking[] {
+  const live = useLive<ChannelTracking[]>((ok, fail) => {
+    if (!enabled) return () => {}
+    return onSnapshot(doc(db, COL.settings, 'tracking'), (s) => ok(toChannelTracking(s.data())), fail)
+  }, [enabled])
+  return live.data ?? DEFAULT_TRACKING
+}
+
 /**
  * Who may see money in the plan; null while loading. Until somebody is listed in plan_access/finance,
  * nobody is: the rules refuse the costs to everyone else.
@@ -206,13 +236,15 @@ const stamp = (by: Person) => ({ updatedAt: Date.now(), updatedBy: by })
 
 const cleanCosts = (c: Costs): Costs => ({ brand: amount(c.brand), performance: amount(c.performance), indirect: amount(c.indirect), note: c.note.trim() })
 
-/** Saves a publication from the form; a new one gets its id from Firestore. */
+/** Saves a publication from the form; a new one gets its id from Firestore. No tracking removes the saved one. */
 export async function savePublikace(data: PublikaceInput, id: string | null, by: Person): Promise<string> {
+  const { tracking, ...rest } = data
+  const clean = cleanTracking(tracking)
   if (id) {
-    await updateDoc(doc(db, COL.publikace, id), { ...data, ...stamp(by) })
+    await updateDoc(doc(db, COL.publikace, id), { ...rest, tracking: clean ?? deleteField(), ...stamp(by) })
     return id
   }
-  const ref = await addDoc(collection(db, COL.publikace), { ...data, createdAt: Date.now(), createdBy: by, ...stamp(by) })
+  const ref = await addDoc(collection(db, COL.publikace), { ...rest, ...(clean ? { tracking: clean } : {}), createdAt: Date.now(), createdBy: by, ...stamp(by) })
   return ref.id
 }
 
@@ -232,6 +264,10 @@ export async function deletePublikace(id: string, withCosts: boolean): Promise<v
 
 export const saveLists = (lists: Lists) => setDoc(doc(db, COL.settings, 'lists'), {
   channels: lists.channels, channelGroups: lists.channelGroups.map((g) => ({ name: g.name, channels: g.channels })), stores: lists.stores, domains: lists.domains,
+})
+
+export const saveTracking = (tracking: ChannelTracking[]) => setDoc(doc(db, COL.settings, 'tracking'), {
+  channels: tracking.map((t) => ({ channel: t.channel.trim(), metrics: t.metrics, documents: t.documents.trim() })),
 })
 
 export const saveFinanceAccess = (access: FinanceAccess) => setDoc(doc(db, COL.access, 'finance'), normalizeAccess(access))

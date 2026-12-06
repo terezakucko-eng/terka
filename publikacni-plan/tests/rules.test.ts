@@ -29,6 +29,8 @@ describe.skipIf(!host)('firestore.rules', () => {
     await assertSucceeds(setDoc(doc(db, 'plan_akce/a1'), akce))
     await assertSucceeds(setDoc(doc(db, 'plan_settings/lists'), { domains: [], channels: [], akceTypes: [] }))
     await assertSucceeds(setDoc(doc(db, 'plan_settings/templates'), { items: [{ id: 't1', name: 'Newsletter CZ', team: 'CRM', channels: ['Newsletter'], domains: [], stores: [], days: 1, description: '' }] }))
+    await assertSucceeds(setDoc(doc(db, 'plan_publikace/p2'), { ...pub, channels: ['TV'], tracking: { supplier: 'TV', documentsIn: false, metrics: [{ name: 'TRP', plan: '320', actual: '' }] } }))
+    await assertSucceeds(setDoc(doc(db, 'plan_settings/tracking'), { channels: [{ channel: 'TV', metrics: ['TRP'], documents: 'Post-buy' }] }))
     await assertSucceeds(deleteDoc(doc(db, 'plan_publikace/p1')))
   })
 

@@ -11,7 +11,7 @@ import { Logo, Sidebar } from './components/Sidebar'
 import { Button, cx, inputClass, Segmented, Spinner, toggle } from './components/ui'
 import { type TimelineItem, YearTimeline } from './components/YearTimeline'
 import { isDemo } from './config'
-import { useAuth, useCosts, useFinanceAccess, useLists, usePublikace } from './data/store'
+import { useAuth, useCosts, useFinanceAccess, useLists, usePublikace, useTracking } from './data/store'
 import { hue } from './lib/colors'
 import { calendarOverlay } from './lib/calendarLayers'
 import { daysInMonth, formatRange, iso, todayISO, yearOf, monthOf, monthTitle, type ISODate } from './lib/dates'
@@ -19,8 +19,8 @@ import { isFiltered, matchPublikace } from './lib/filters'
 import { type Layers, rememberLayers } from './lib/layers'
 import { domainSummary, storeSummary } from './lib/format'
 import {
-  brandsOf, campaignChannels, canSeeMoney, type Costs, costTotal, groupOf, isCampaign, isSignificantDay, type Lists, OTHER_CHANNELS, type Person, type Publikace,
-  splitDomain, statusOf, uniq,
+  brandsOf, campaignChannels, canSeeMoney, type Costs, costTotal, groupOf, isCampaign, isSignificantDay, type Lists, NO_TRACKING, OTHER_CHANNELS, type Person,
+  type Publikace, splitDomain, statusOf, uniq,
 } from './lib/model'
 import { money } from './lib/parse'
 import { useUrlState } from './lib/urlState'
@@ -47,7 +47,7 @@ const plural = (n: number, one: string, few: string, many: string) => `${n} ${n 
 
 const toDraft = (p: Publikace, costs: Map<string, Costs>): PublikaceDraft => ({
   id: p.id, name: p.name, dateFrom: p.dateFrom, dateTo: p.dateTo, channels: p.channels, domains: p.domains, stores: p.stores,
-  description: p.description, links: p.links, ready: p.ready, costs: costDraft(costs.get(p.id)),
+  description: p.description, links: p.links, ready: p.ready, costs: costDraft(costs.get(p.id)), tracking: p.tracking ?? NO_TRACKING,
   createdAt: p.createdAt, createdBy: p.createdBy, updatedAt: p.updatedAt, updatedBy: p.updatedBy,
 })
 
@@ -60,6 +60,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
   const live = usePublikace(true)
   const costs = useCosts(withMoney)
   const lists = useLists(true)
+  const tracking = useTracking(true)
   const campaigns = useMemo(() => campaignChannels(lists), [lists])
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -228,6 +229,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
                 today={today}
                 publikace={fp}
                 campaigns={campaigns}
+                tracking={tracking}
                 allDomains={lists.domains}
                 allStores={lists.stores}
                 onOpen={open}
@@ -288,7 +290,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
           {view === 'nastaveni' ? (
             <>
               <h1 className="font-display text-3xl leading-tight font-semibold tracking-tight text-ink sm:text-4xl">Nastavení</h1>
-              <SettingsView lists={lists} person={person} access={access} />
+              <SettingsView lists={lists} tracking={tracking} person={person} access={access} />
             </>
           ) : (
             calendar
@@ -301,6 +303,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
           key={dialog.key}
           item={detail}
           lists={lists}
+          tracking={tracking}
           today={today}
           costs={withMoney ? costs.get(detail.id) : null}
           campaign={isCampaign(detail, campaigns)}
@@ -313,6 +316,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
           key={dialog.key}
           draft={dialog.draft}
           lists={lists}
+          tracking={tracking}
           person={person}
           today={today}
           withMoney={withMoney}

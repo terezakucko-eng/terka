@@ -43,14 +43,66 @@ export interface Publikace {
   ready: boolean
   /** Costs in CZK without VAT; only for the people on the finance list (kept apart, in plan_costs). */
   costs?: Costs
+  /** Results on a tracked channel (TV, rádio…): plan and actual of the metrics and who sends the documents. */
+  tracking?: Tracking
   createdAt?: number
   createdBy?: Person
   updatedAt?: number
   updatedBy?: Person
 }
 
-/** What the form saves; who and when is added by the store. */
-export type PublikaceInput = Pick<Publikace, 'name' | 'dateFrom' | 'dateTo' | 'channels' | 'domains' | 'stores' | 'description' | 'links' | 'ready'>
+/** What the form saves; who and when is added by the store. No tracking (null) removes what was saved. */
+export type PublikaceInput = Pick<Publikace, 'name' | 'dateFrom' | 'dateTo' | 'channels' | 'domains' | 'stores' | 'description' | 'links' | 'ready'> & {
+  tracking?: Tracking | null
+}
+
+/** One tracked metric as typed, units included: plan from the offer, actual from the supplier's documents. */
+export interface Metric {
+  name: string
+  plan: string
+  actual: string
+}
+
+export interface Tracking {
+  /** Who sends the documents: the TV station, the radio, the agency… */
+  supplier: string
+  metrics: Metric[]
+  /** Everything the supplier sends has come, even if a number is missing in it: nothing more to ask for. */
+  documentsIn: boolean
+}
+
+export const NO_TRACKING: Tracking = { supplier: '', metrics: [], documentsIn: false }
+
+/** What a channel tracks and which documents to ask the supplier for once a publication ends (Nastavení). */
+export interface ChannelTracking {
+  channel: string
+  metrics: string[]
+  documents: string
+}
+
+/** Paid media as the post-buy of a media agency evaluates them; money metrics (CPP, CPT) stay with the costs. */
+export const DEFAULT_TRACKING: ChannelTracking[] = [
+  {
+    channel: 'TV',
+    metrics: ['Zásah 1+ (%)', 'TRP', 'Průměrná frekvence', 'Afinita (%)', 'Počet spotů'],
+    documents: 'Post-buy vyhodnocení: dodané TRP, zásah a frekvence proti plánu, nejlépe po týdnech.',
+  },
+  {
+    channel: 'Rádio',
+    metrics: ['Zásah 1+ (%)', 'GRP', 'Průměrná frekvence', 'Počet spotů'],
+    documents: 'Potvrzení o odvysílání (počet a časy spotů) a vyhodnocení GRP, zásahu a frekvence.',
+  },
+  {
+    channel: 'Billboardy',
+    metrics: ['Počet ploch', 'Kontakty (OTS)'],
+    documents: 'Fotodokumentace vylepení všech ploch v termínu a počet kontaktů ploch; u digitálních ploch report odehrání.',
+  },
+  {
+    channel: 'Kino',
+    metrics: ['Počet projekcí', 'Návštěvnost'],
+    documents: 'Potvrzení o odehrání spotů a návštěvnost sálů, kde spot běžel.',
+  },
+]
 
 /** A publication on this channel is a significant day: it shows in the calendar's day header, not as a bar. */
 export const isSignificantDay = (p: Pick<Publikace, 'channels'>): boolean => p.channels.includes(SIGNIFICANT_DAY)
