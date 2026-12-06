@@ -153,7 +153,7 @@ kiss_path = os.path.join(OUT, 'pusinka-rozmazana-300dpi.png'); kiss.save(kiss_pa
 flip_draw(rx0, ry0, ry1 - ry0, lambda: c.drawImage(ImageReader(kiss_path), 0, 0, rx1 - rx0, ry1 - ry0, mask='auto'))
 
 # 3) Slon s pusinkou −25 % (2000 px na 272 jednotek ≈ 530 dpi)
-DZ = os.path.join(ASSETS, 'dzin-pusinka-25.png')
+DZ = os.path.join(ASSETS, 'slon-pusinka-25.png')
 DX, DYY, DS = 150, 206 + DY, 272
 flip_draw(DX, DYY, DS, lambda: c.drawImage(ImageReader(DZ), 0, 0, DS, DS, mask='auto'))
 note('Slon (viditelná část)', 192.0, 225.3 + DY, 383.9, 456.9 + DY)

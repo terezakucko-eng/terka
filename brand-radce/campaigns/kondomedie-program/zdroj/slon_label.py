@@ -3,7 +3,7 @@ import os
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
 HERE=os.path.dirname(os.path.abspath(__file__))
-src=Image.open(os.path.join(HERE,'assets','dzin-pusinka-original.webp')).convert('RGBA')
+src=Image.open(os.path.join(HERE,'assets','slon-pusinka-original.webp')).convert('RGBA')
 a=np.array(src).astype(int)
 r,g,b,al=a[...,0],a[...,1],a[...,2],a[...,3]
 pink=(abs(r-214)<30)&(g<70)&(abs(b-83)<40)&(al>200)
@@ -40,5 +40,5 @@ cx=(x+w/2)*S; cy=(y+h/2)*S
 px=cx-tw/2; py=cy-th/2-bb[1]
 for ch,l in glyphs:
     d.text((px,py),ch,font=font,fill=(255,255,255,255)); px+=l+track
-big.save(os.path.join(HERE,'assets','dzin-pusinka-25.png'))
+big.save(os.path.join(HERE,'assets','slon-pusinka-25.png'))
 print('text width',tw/S,'pusinka w',w)
