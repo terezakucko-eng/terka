@@ -23,7 +23,7 @@ Balíček v nabízené podobě nebereme. Posíláme protinávrh: edukativní s�
 
 - Slon 4.0 staví Růžového slona jako průvodce, který pomáhá žít intimitu „bezpečně, otevřeně a bez studu“. Klasická inzerce v pánském časopise s erotickými fotografiemi tuto roli nepodporuje.
 - Evelína se podle BM 4.0 bojí „porno atmosféry“ a nechce „vulgární sexshop“. Inzerát v tomto prostředí by posílil přesně tu představu, od které se odpoutáváme.
-- Džin podle BM 4.0 nikdy není sexualizovaná postava. Komunikace postavená na erotice by šla proti tomu.
+- Slon podle BM 4.0 nikdy není sexualizovaná postava. Komunikace postavená na erotice by šla proti tomu.
 
 ### Nesouladná cílovka
 

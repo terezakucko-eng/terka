@@ -29,10 +29,10 @@ Všechny grafické prvky pocházejí z oficiálního visualbooku:
 | Soubor v `assets/` | Zdroj ve visualbooku | Kde je v brand booku |
 |---|---|---|
 | `ruzovy_slon_logo_rgb-03_symbol-in-frame-color.svg` | Loga → Symbol v pusince | navigace, pata, ikona záložky |
-| `dzin-v1.svg` | Grafické prvky → Slon → Džin V1 | úvod |
-| `dzin-v2.svg` | Grafické prvky → Slon → Džin V2 | sekce Džin – průvodce světem přání |
+| `slon-v1.svg` | Grafické prvky → Slon → Slon V1 | úvod |
+| `slon-v2.svg` | Grafické prvky → Slon → Slon V2 | sekce Slon – průvodce světem přání |
 | `pusinka-rozmazana-730.webp` | Grafické prvky → Rozostřená pusinka (zmenšeno na 730 px) | pozadí úvodu |
-| `dzin-v2-hlava-200.webp` | výřez z Džina V2 (200 × 200 px) | brand kód Maskot – Slon |
+| `slon-v2-hlava-200.webp` | výřez ze Slona V2 (200 × 200 px) | brand kód Maskot – Slon |
 
 Další prvky:
 
@@ -59,6 +59,6 @@ Postup:
 
 1. Upravte `src/brand_book.src.html`.
 2. Spusťte `python3 build.py` (stačí Python 3, nic dalšího).
-3. Skript vloží obrázky jako base64, zmenší SVG Džina, doplní nezlomitelné mezery po k, s, v, z, a, i, o, u a ohlídá, aby soubor nepřesáhl 1 MB.
+3. Skript vloží obrázky jako base64, zmenší SVG slona, doplní nezlomitelné mezery po k, s, v, z, a, i, o, u a ohlídá, aby soubor nepřesáhl 1 MB.
 
 Pravidla pro texty: doslova podle visualbooku, žádné nové nadpisy ani podtitulky, české uvozovky „…“, spisovné tvary. Barvy jen z oficiální palety, písma jen Inter Tight a Roboto.
