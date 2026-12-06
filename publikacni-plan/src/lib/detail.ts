@@ -1,5 +1,4 @@
 import { diffDays, type ISODate } from './dates'
-import { type Lists } from './model'
 
 /** Only web addresses are ever made clickable; anything else typed into a link cell stays plain text. */
 export const webUrl = (raw: string): string | null => {
@@ -57,25 +56,4 @@ export function whenText(from: ISODate, to: ISODate, today: ISODate): string {
   if (left === 0) return from === to ? 'je dnes' : 'dnes končí'
   if (left === 1) return 'běží, končí zítra'
   return left < 5 ? `běží, zbývají ${left} dny` : `běží, zbývá ${left} dní`
-}
-
-export interface BrandMarkets {
-  /** '' for markets the lists do not know. */
-  brand: string
-  countries: string[]
-}
-
-/** Markets of an activity under their brands, in the order of the lists; market codes the lists do not know come last as they are written. */
-export function marketsByBrand(lists: Lists, markets: string[]): BrandMarkets[] {
-  const out: BrandMarkets[] = []
-  const add = (brand: string, country: string) => {
-    const found = out.find((b) => b.brand === brand)
-    if (found) found.countries.push(country)
-    else out.push({ brand, countries: [country] })
-  }
-  for (const m of lists.markets) if (markets.includes(m.code)) add(m.brand, m.country)
-  const known = new Set(lists.markets.map((m) => m.code))
-  const unknown = markets.filter((code) => !known.has(code))
-  if (unknown.length) out.push({ brand: '', countries: unknown })
-  return out
 }

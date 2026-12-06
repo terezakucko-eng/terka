@@ -4,7 +4,7 @@ import { memorySource, writeIds } from '../src/data/planSheet'
 import { costLines } from '../src/lib/itemDetail'
 import { DEFAULT_LISTS } from '../src/lib/model'
 import { akceFor, findColumn, parseLists, parsePlan, PLAN_RANGES, sheetDate, sheetUrl, toTable } from '../src/lib/sheetPlan'
-import { MemorySheets } from '../src/marketing/data/mockApi'
+import { MemorySheets } from '../src/data/memorySheets'
 
 /** A row of a tab, filled by header; everything else empty. */
 const row = (headers: string[], cells: Record<string, string>) => headers.map((h) => cells[h] ?? '')

@@ -1,6 +1,6 @@
 import { ExternalLink, Pencil, Store } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
-import { lengthText, linkParts, whenText } from '../marketing/lib/detail'
+import { lengthText, linkParts, whenText } from '../lib/detail'
 import { hue } from '../lib/colors'
 import { formatRange, type ISODate } from '../lib/dates'
 import { storeSummary } from '../lib/format'

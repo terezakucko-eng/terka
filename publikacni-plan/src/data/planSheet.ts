@@ -3,7 +3,7 @@ import { isDemo } from '../config'
 import { dropSheetsToken, onSheetsToken, sheetsToken } from '../google/sheetsAuth'
 import { type Cell, restSheets, SheetsError } from '../google/sheetsRest'
 import { idCheckRanges, idWrites, parsePlan, PLAN_RANGES, type PlanData, sheetUrl, type Tab, TABS } from '../lib/sheetPlan'
-import { MemorySheets } from '../marketing/data/mockApi'
+import { MemorySheets } from './memorySheets'
 import { planExampleSeed } from './planExample'
 
 /** The spreadsheet that holds the plan. Its address is not a secret; who may open it is decided by Google sharing. */

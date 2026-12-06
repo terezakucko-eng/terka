@@ -1,5 +1,5 @@
-import { hostOf, webUrl } from '../marketing/lib/detail'
-import { money } from '../marketing/lib/parse'
+import { hostOf, webUrl } from './detail'
+import { money } from './parse'
 import { costTotal, type Costs, domainsByBrand, LINK_LABELS, type Links, type Publikace, splitDomain } from './model'
 
 export interface BrandLine {

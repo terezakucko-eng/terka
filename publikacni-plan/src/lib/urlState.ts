@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { EMPTY_FILTERS, type Filters } from './filters'
 import { DEFAULT_LAYERS, type Layers, LAYERS_PARAM, layersFor, parseLayers, serializeLayers } from './layers'
 
-export type View = 'kalendar' | 'rok' | 'marketing'
+export type View = 'kalendar' | 'rok'
 export type Mode = 'akce' | 'publikace'
 export type ColorBy = 'kanal' | 'akce' | 'znacka'
 
@@ -20,8 +20,8 @@ export interface ViewState {
   layers: Layers
 }
 
-// Links to pages that are no longer here (dashboard, report, Avengers, competition, list, settings) open the calendar.
-const VIEWS: View[] = ['kalendar', 'rok', 'marketing']
+// Links to pages that are no longer here (dashboard, report, Avengers, competition, marketing plan, list, settings) open the calendar.
+const VIEWS: View[] = ['kalendar', 'rok']
 const list = (v: string | null) => (v ? v.split(',').filter(Boolean) : [])
 
 export function parse(search: string, now = new Date()): ViewState {
@@ -56,7 +56,7 @@ export function serialize(s: ViewState): string {
   if (s.filters.stores.length) p.set('prodejna', s.filters.stores.join(','))
   if (s.filters.q) p.set('q', s.filters.q)
   if (s.open) p.set('open', s.open)
-  const layers = s.view === 'kalendar' || s.view === 'rok' ? serializeLayers(s.layers) : null
+  const layers = serializeLayers(s.layers)
   if (layers) p.set(LAYERS_PARAM, layers)
   return `?${p.toString()}`
 }

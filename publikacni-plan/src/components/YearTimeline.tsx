@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { barLabel, type CalendarOverlay, type LayerBar, NO_OVERLAY } from '../lib/calendarLayers'
+import { type CalendarOverlay, NO_OVERLAY } from '../lib/calendarLayers'
 import { tint } from '../lib/colors'
-import { addDays, daysInMonth, diffDays, formatDate, iso, MONTHS, type ISODate } from '../lib/dates'
-import { DEFAULT_LAYERS, LAYER_TEXT, type Layers } from '../lib/layers'
+import { daysInMonth, diffDays, formatDate, iso, MONTHS, type ISODate } from '../lib/dates'
+import { DEFAULT_LAYERS, type Layers } from '../lib/layers'
 import { layoutLanes } from '../lib/layout'
 import { type Akce } from '../lib/model'
-import { barClass, barStyle, BarText, barTitle, dayTitle, LayerDetail, type LayerDetailData, LayerLegend } from './Layers'
+import { dayTitle, LayerDetail, type LayerDetailData, LayerLegend } from './Layers'
 import { cx } from './ui'
 
 export interface TimelineItem {
@@ -34,18 +34,15 @@ interface Props {
   onOpen: (kind: TimelineItem['kind'], id: string) => void
   /** Which layers are on; left out, the timeline shows the plan and its significant days as it always did. */
   layers?: Layers
-  /** Read-only layers: public holidays, the marketing plan, the competition. */
+  /** Read-only layer: public holidays. */
   overlay?: CalendarOverlay
-  onOpenMarketing?: () => void
 }
 
 const LANE = 28
 const COMPACT_LANE = 18
 const LABEL_COLUMN = 192
-/** Read-only layers: height of a lane of bars, of a country's lane of holidays, and how many lanes show before "+N". */
-const LAYER_LANE = 22
+/** Height of a country's lane of public holidays. */
 const HOLIDAY_LANE = 12
-const MAX_LAYER_LANES = { marketing: 5, konkurence: 3 }
 
 /** Width of the drawing area in pixels, so label sizes can be converted into days. */
 function useAreaWidth() {
@@ -68,10 +65,9 @@ function monthEdges(year: number): number[] {
   return edges
 }
 
-export function YearTimeline({ year, today, items, groupOrder, groupHue, significant, compact = false, emptyText = 'V tomto roce tu nic není. Zkus jiný rok nebo zruš filtry.', onOpen, layers = DEFAULT_LAYERS, overlay = NO_OVERLAY, onOpenMarketing = () => {} }: Props) {
+export function YearTimeline({ year, today, items, groupOrder, groupHue, significant, compact = false, emptyText = 'V tomto roce tu nic není. Zkus jiný rok nebo zruš filtry.', onOpen, layers = DEFAULT_LAYERS, overlay = NO_OVERLAY }: Props) {
   const [ref, areaWidth] = useAreaWidth()
   const [detail, setDetail] = useState<LayerDetailData | null>(null)
-  const [unfolded, setUnfolded] = useState<LayerBar['kind'][]>([])
   const start = iso(year, 0, 1)
   const total = diffDays(start, iso(year, 11, 31)) + 1
   const dayPx = areaWidth / total
@@ -90,58 +86,8 @@ export function YearTimeline({ year, today, items, groupOrder, groupHue, signifi
   const row = { edges, total, todayOffset: showToday ? todayOffset : null }
 
   const holidays = overlay.holidays?.(year) ?? null
-  /** A row of a read-only layer: bars with their labels, folded to a few lanes until asked for the rest. */
-  const layerRow = (kind: LayerBar['kind'], bars: LayerBar[]) => {
-    const slots = bars.map((bar) => {
-      const from = Math.max(0, diffDays(start, bar.dateFrom))
-      const to = Math.min(total - 1, diffDays(start, bar.dateTo))
-      // Smaller type than the plan's bars, so a label needs fewer days.
-      const need = Math.ceil((barLabel(bar).length * 5.7 + 16) / dayPx)
-      // The label goes into a bar that is long enough, otherwise after it; late in the year, with more room there, before it.
-      const place = need <= to - from + 1 ? 'inside' : to + need < total || total - 1 - to >= from ? 'after' : 'before'
-      const lead = place === 'before' ? Math.min(need, from) : 0
-      return { bar, need, place, lead, dateFrom: lead > 0 ? addDays(start, from - lead) : bar.dateFrom, dateTo: bar.dateTo }
-    })
-    const layout = layoutLanes(slots, start, total, (slot, s, e) => (slot.place === 'after' ? Math.min(e - s + 1 + slot.need, total - s) : e - s + 1))
-    const open = unfolded.includes(kind)
-    const lanes = open ? layout.lanes : Math.min(layout.lanes, MAX_LAYER_LANES[kind])
-    const hidden = layout.placed.filter((p) => p.lane >= lanes).length
-    const fold = (hidden > 0 || (open && layout.lanes > MAX_LAYER_LANES[kind])) && (
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setUnfolded((u) => (open ? u.filter((k) => k !== kind) : [...u, kind]))}
-        className="mt-0.5 block text-[11px] font-semibold text-muted hover:text-ink hover:underline"
-      >
-        {open ? 'Sbalit' : `+${hidden} dalších`}
-      </button>
-    )
-    return (
-      <Row key={kind} label={LAYER_TEXT[kind].label} aside={fold} height={Math.max(1, lanes) * LAYER_LANE + 10} {...row} tone="bg-raised/40">
-        {layout.placed.length === 0 && <span className="absolute top-2 left-3 text-[11px] text-faint">V tomto roce tu nic není.</span>}
-        {layout.placed.filter((p) => p.lane < lanes).map(({ item: { bar: b, place, lead }, start: laidFrom, end: e, lane: l, cutStart, cutEnd }) => {
-          const s = laidFrom + lead
-          return (
-            <button
-              key={`${b.kind}-${b.id}`}
-              type="button"
-              onClick={() => setDetail({ kind: 'bar', bar: b })}
-              className={cx('absolute z-10 overflow-visible text-left text-[10.5px] whitespace-nowrap hover:z-20', barClass(b, cutStart, cutEnd))}
-              style={{ ...barStyle(b), left: pct(s), width: pct(e - s + 1), minWidth: 4, top: 5 + l * LAYER_LANE, height: LAYER_LANE - 5 }}
-              title={barTitle(b)}
-            >
-              {/* The label belongs to the button, so a bar a few pixels wide is still easy to hit. */}
-              <span className={cx('absolute inset-y-0 flex items-center', place === 'before' ? 'right-full pr-1.5' : place === 'after' ? 'left-full pl-1.5' : 'inset-x-1.5')}>
-                <span className="min-w-0 truncate" style={{ maxWidth: place === 'before' ? s * dayPx - 8 : place === 'after' ? (total - e - 1) * dayPx - 8 : undefined }}><BarText bar={b} onHatch={place === 'inside'} /></span>
-              </span>
-            </button>
-          )
-        })}
-      </Row>
-    )
-  }
 
-  const nothingOn = !layers.plan && !layers.dny && !holidays && !overlay.marketing && !overlay.rivals
+  const nothingOn = !layers.plan && !layers.dny && !holidays
 
   return (
     <div className="space-y-3">
@@ -218,9 +164,6 @@ export function YearTimeline({ year, today, items, groupOrder, groupHue, signifi
             </Row>
           )}
 
-          {overlay.marketing && layerRow('marketing', overlay.marketing)}
-          {overlay.rivals && layerRow('konkurence', overlay.rivals)}
-
           {layers.plan && groups.length === 0 && <p className="px-4 py-12 text-center text-sm text-muted">{emptyText}</p>}
           {nothingOn && <p className="px-4 py-12 text-center text-sm text-muted">Všechny vrstvy jsou vypnuté. Zapni je tlačítkem Vrstvy.</p>}
 
@@ -253,7 +196,7 @@ export function YearTimeline({ year, today, items, groupOrder, groupHue, signifi
         </div>
       </div>
       <LayerLegend layers={layers} />
-      {detail && <LayerDetail detail={detail} onClose={() => setDetail(null)} onOpenMarketing={onOpenMarketing} />}
+      {detail && <LayerDetail detail={detail} onClose={() => setDetail(null)} />}
     </div>
   )
 }

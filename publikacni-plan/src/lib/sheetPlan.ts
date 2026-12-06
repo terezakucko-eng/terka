@@ -1,5 +1,5 @@
-import { parseDate } from '../marketing/lib/dates'
-import { colLetter, norm, parseNumber, sheetRef, splitList } from '../marketing/lib/parse'
+import { parseDate } from './dates'
+import { colLetter, norm, parseNumber, sheetRef, splitList } from './parse'
 import { type ISODate, diffDays, fromISO } from './dates'
 import { type Akce, type Costs, DEFAULT_LISTS, domainsByBrand, emptyLinks, type Links, type Lists, type Publikace, uniq } from './model'
 
