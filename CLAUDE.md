@@ -19,7 +19,7 @@ Podrobnosti, matice agentů a postup při úniku: `ochrana-dat/README.md`.
 
 ## Marketingový tým (agenti)
 
-20 seniorních specialistů je v `.claude/agents/`, společná pravidla v `marketing-tym/ZAKLAD.md`, přehled a použití v `marketing-tym/README.md`. Úkol přes víc oborů dávej `head-marketingu`. Agenti jen čtou a navrhují, nic neodesílají a nemají Gmail ani zápis.
+21 seniorních specialistů je v `.claude/agents/`, společná pravidla v `marketing-tym/ZAKLAD.md`, přehled a použití v `marketing-tym/README.md`. Úkol přes víc oborů dávej `head-marketingu`. Agenti jen čtou a navrhují, nic neodesílají a nemají Gmail ani zápis.
 
 ## Maskot slon (visualbook, aktualizováno 30. 11. 2026)
 

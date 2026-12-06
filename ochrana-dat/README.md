@@ -89,7 +89,7 @@ Princip nejmenších práv: každý agent dostane jen konektory a třídy dat, k
 | Partnerství / PR | koncepty | čtení | ne | čtení | oranžová | |
 | Koordinátor | ne | čtení | čtení | čtení | zelená + oranžová | deleguje, nic nepíše ven |
 
-Hotová verze týmu (20 agentů) je v `.claude/agents/`, společná pravidla v `marketing-tym/ZAKLAD.md` a přehled v `marketing-tym/README.md`. Test `test_agenti.py` hlídá, že žádný agent nemá Gmail, zápis ani příkazy. Pro každého agenta platí vlastní seznam nástrojů v jeho definici a `deny` v `settings.json` se nepřebíjí.
+Hotová verze týmu (21 agentů) je v `.claude/agents/`, společná pravidla v `marketing-tym/ZAKLAD.md` a přehled v `marketing-tym/README.md`. Test `test_agenti.py` hlídá, že žádný agent nemá Gmail, zápis ani příkazy. Pro každého agenta platí vlastní seznam nástrojů v jeho definici a `deny` v `settings.json` se nepřebíjí.
 
 ## 5. Co kód zaručit nemůže (a co s tím)
 

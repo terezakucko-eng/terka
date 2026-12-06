@@ -1,6 +1,6 @@
 # Marketingový tým Růžového slona (agenti)
 
-20 seniorních specialistů, každý jako samostatný agent v `.claude/agents/`. Všichni se řídí [`ZAKLAD.md`](ZAKLAD.md): značka, ochrana dat, pravidla schvalování.
+21 seniorních specialistů, každý jako samostatný agent v `.claude/agents/`. Všichni se řídí [`ZAKLAD.md`](ZAKLAD.md): značka, ochrana dat, pravidla schvalování.
 
 ## Jak je použít
 - V Claude Code napiš třeba: „Použij agenta ppc-specialista a navrhni strukturu kampaně na Valentýna.“ Nebo zavolej `@ppc-specialista`.
@@ -13,6 +13,7 @@
 |---|---|---|
 | Vedení | `head-marketingu` | priority, rozpočet, rozdělení práce, sjednocení výstupu |
 | Plánování | `planovac-kampani` | harmonogram, závislosti, termíny, ruční kalendář |
+| Média | `planovac-medii` | rozdělení rozpočtu mezi kanály, mediamix, časování, srovnání ceny za výsledek |
 | Monitoring médií | `mediaboard` | vyhodnocení zmínek z nástroje Mediaboard (dosah, tonalita, témata), krizové signály, nastavení klíčových slov |
 | Televize | `tv-specialista` | plán TV, spoty, regulace |
 | Rádio | `radio-specialista` | plán rádia, scénáře spotů |

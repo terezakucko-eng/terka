@@ -19,7 +19,7 @@ POVOLENE_NASTROJE = {
     "mcp__Google_Calendar__list_events",
 }
 OCEKAVANI = {
-    "head-marketingu", "planovac-kampani", "mediaboard", "tv-specialista", "radio-specialista",
+    "head-marketingu", "planovac-kampani", "planovac-medii", "mediaboard", "tv-specialista", "radio-specialista",
     "ooh-specialista", "ppc-specialista", "zbozove-srovnavace", "web-kampane", "facebook-specialista",
     "instagram-specialista", "linkedin-specialista", "newsletter-specialista", "sms-specialista",
     "pr-specialista", "grafik", "copywriter", "datovy-analytik", "mereni-a-tracking", "monitoring-konkurence",
@@ -38,9 +38,9 @@ def hlavicka(soubor: Path) -> tuple[dict, str]:
 
 
 class Agenti(unittest.TestCase):
-    def test_je_jich_presne_dvacet_a_podle_planu(self):
+    def test_je_jich_presne_jedenadvacet_a_podle_planu(self):
         self.assertEqual({a.stem for a in AGENTI}, OCEKAVANI)
-        self.assertEqual(len(AGENTI), 20)
+        self.assertEqual(len(AGENTI), 21)
 
     def test_nazev_odpovida_souboru_a_popis_neni_prazdny(self):
         for a in AGENTI:
