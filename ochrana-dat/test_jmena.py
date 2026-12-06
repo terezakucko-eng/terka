@@ -39,6 +39,10 @@ class Koren(unittest.TestCase):
 
 class KrestniJmena(unittest.TestCase):
     def setUp(self):
+        # Test nesmí záviset na jménech nastavených v prostředí (OCHRANA_JMENA, OCHRANA_JMENA_HASHE).
+        env = mock.patch.dict(os.environ, {"OCHRANA_JMENA": "", "OCHRANA_JMENA_HASHE": ""})
+        env.start()
+        self.addCleanup(env.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.mapa = s.Mapa(Path(self.tmp.name) / "mapa.json")
@@ -86,6 +90,10 @@ class KrestniJmena(unittest.TestCase):
 
 class Otisky(unittest.TestCase):
     def setUp(self):
+        # Test nesmí záviset na jménech nastavených v prostředí (OCHRANA_JMENA, OCHRANA_JMENA_HASHE).
+        env = mock.patch.dict(os.environ, {"OCHRANA_JMENA": "", "OCHRANA_JMENA_HASHE": ""})
+        env.start()
+        self.addCleanup(env.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.mapa = s.Mapa(Path(self.tmp.name) / "mapa.json")
