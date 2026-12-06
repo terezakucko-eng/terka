@@ -5,7 +5,11 @@
  */
 import type { User } from 'firebase/auth'
 import { useMemo, useSyncExternalStore } from 'react'
-import { type Costs, DEFAULT_LISTS, type FinanceAccess, hasCosts, type Lists, normalizeAccess, type Person, type Publikace, type PublikaceInput } from '../lib/model'
+import {
+  type ChannelTracking, type Costs, DEFAULT_LISTS, DEFAULT_TRACKING, type FinanceAccess, hasCosts, type Lists, normalizeAccess, type Person, type Publikace,
+  type PublikaceInput,
+} from '../lib/model'
+import { cleanTracking } from '../lib/tracking'
 import { examplePlan } from './planExample'
 import type { AuthState, ImportInfo, ImportResult, Live } from './store'
 
@@ -16,12 +20,13 @@ interface DB {
   publikace: Publikace[]
   costs: Map<string, Costs>
   lists: Lists
+  tracking: ChannelTracking[]
   access: FinanceAccess
 }
 
 function seed(): DB {
   const { publikace, costs } = examplePlan()
-  return { publikace, costs, lists: DEFAULT_LISTS, access: { admins: [DEMO_PERSON.email], viewers: [] } }
+  return { publikace, costs, lists: DEFAULT_LISTS, tracking: DEFAULT_TRACKING, access: { admins: [DEMO_PERSON.email], viewers: [] } }
 }
 
 let db: DB = seed()
@@ -67,6 +72,11 @@ export function useLists(enabled: boolean): Lists {
   return enabled ? lists : DEFAULT_LISTS
 }
 
+export function useTracking(enabled: boolean): ChannelTracking[] {
+  const { tracking } = useDb()
+  return enabled ? tracking : DEFAULT_TRACKING
+}
+
 export function useFinanceAccess(enabled: boolean): FinanceAccess | null {
   const { access } = useDb()
   return enabled ? access : null
@@ -76,7 +86,10 @@ export function useFinanceAccess(enabled: boolean): FinanceAccess | null {
 
 const stamp = () => ({ updatedAt: Date.now(), updatedBy: DEMO_PERSON })
 
-export async function savePublikace(data: PublikaceInput, id: string | null): Promise<string> {
+export async function savePublikace(input: PublikaceInput, id: string | null): Promise<string> {
+  const { tracking: raw, ...rest } = input
+  const tracking = cleanTracking(raw) ?? undefined
+  const data = { ...rest, tracking }
   if (id) {
     commit({ publikace: db.publikace.map((p) => (p.id === id ? { ...p, ...data, ...stamp() } : p)) })
     return id
@@ -101,6 +114,10 @@ export async function deletePublikace(id: string, withCosts: boolean): Promise<v
 
 export async function saveLists(lists: Lists): Promise<void> {
   commit({ lists })
+}
+
+export async function saveTracking(tracking: ChannelTracking[]): Promise<void> {
+  commit({ tracking })
 }
 
 export async function saveFinanceAccess(access: FinanceAccess): Promise<void> {

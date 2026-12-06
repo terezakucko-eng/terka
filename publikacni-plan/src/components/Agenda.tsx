@@ -1,8 +1,9 @@
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle, FileClock } from 'lucide-react'
 import { hue } from '../lib/colors'
 import { addDays, diffDays, formatDate, formatRange, WEEKDAYS, weekday, type ISODate } from '../lib/dates'
 import { domainSummary, storeSummary } from '../lib/format'
-import { isCampaign, isSignificantDay, type Publikace, statusOf } from '../lib/model'
+import { type ChannelTracking, isCampaign, isSignificantDay, type Publikace, statusOf } from '../lib/model'
+import { awaitingDocuments, missingActuals } from '../lib/tracking'
 import { Dot } from './MonthCalendar'
 import { cx } from './ui'
 
@@ -14,6 +15,8 @@ interface Props {
   today: ISODate
   publikace: Publikace[]
   campaigns: Set<string>
+  /** What the channels track: ended publications without the supplier's documents are listed. */
+  tracking: ChannelTracking[]
   allDomains: string[]
   allStores: string[]
   onOpen: (id: string) => void
@@ -27,22 +30,33 @@ function dayLabel(day: ISODate, today: ISODate): string {
   return `${WEEKDAYS[weekday(day)]} ${formatDate(day, false)}`
 }
 
-function Item({ p, allDomains, allStores, onOpen, today }: { p: Publikace; allDomains: string[]; allStores: string[]; onOpen: Props['onOpen']; today: ISODate }) {
+function Item({ p, allDomains, allStores, onOpen, today, line }: {
+  p: Publikace; allDomains: string[]; allStores: string[]; onOpen: Props['onOpen']; today: ISODate
+  /** In place of the channels, domains and stores. */
+  line?: string
+}) {
   return (
     <button type="button" onClick={() => onOpen(p.id)} className="flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-raised">
       <span className="mt-[5px]"><Dot hue={hue(p.channels[0] ?? '')} status={statusOf(p, today)} /></span>
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[13px] leading-snug font-medium text-ink">{p.name}</span>
         <span className="mt-0.5 block truncate text-[11px] text-faint">
-          {[p.channels.join(', '), domainSummary(p.domains, allDomains), storeSummary(p.stores, allStores)].filter(Boolean).join(' · ')}
+          {line ?? [p.channels.join(', '), domainSummary(p.domains, allDomains), storeSummary(p.stores, allStores)].filter(Boolean).join(' · ')}
         </span>
       </span>
     </button>
   )
 }
 
-/** What goes out next, independent of the month on screen. */
-export function Agenda({ today, publikace: all, campaigns, allDomains, allStores, onOpen, className }: Props) {
+/** Who to ask and what is still missing, for the list of publications waiting for documents. */
+function waitingLine(p: Publikace, tracking: ChannelTracking[]): string {
+  const supplier = p.tracking?.supplier.trim()
+  const missing = missingActuals(p, tracking)
+  return [supplier ? `od: ${supplier}` : 'od koho? doplň tužkou', missing.length ? `chybí ${missing.join(', ')}` : ''].filter(Boolean).join(' · ')
+}
+
+/** What goes out next, independent of the month on screen, and what ended and still waits for the supplier's documents. */
+export function Agenda({ today, publikace: all, campaigns, tracking, allDomains, allStores, onOpen, className }: Props) {
   const end = addDays(today, DAYS - 1)
   const marks = all.filter(isSignificantDay)
   const runningCampaigns = all.filter((a) => isCampaign(a, campaigns) && a.dateFrom <= today && a.dateTo >= today)
@@ -50,6 +64,9 @@ export function Agenda({ today, publikace: all, campaigns, allDomains, allStores
   const runningPubs = publikace.filter((p) => p.dateFrom < today && p.dateTo >= today)
   const upcoming = publikace.filter((p) => p.dateFrom >= today && p.dateFrom <= end).sort((a, b) => a.dateFrom.localeCompare(b.dateFrom) || a.name.localeCompare(b.name, 'cs'))
   const attention = upcoming.filter((p) => !p.ready && diffDays(today, p.dateFrom) < SOON)
+  const waiting = all
+    .filter((p) => awaitingDocuments(p, tracking, today))
+    .sort((a, b) => a.dateTo.localeCompare(b.dateTo) || a.name.localeCompare(b.name, 'cs'))
   const days = Array.from({ length: DAYS }, (_, i) => addDays(today, i))
     .map((day) => ({
       day,
@@ -72,6 +89,18 @@ export function Agenda({ today, publikace: all, campaigns, allDomains, allStores
           </h3>
           <div className="-mx-1">
             {attention.map((p) => <Item key={p.id} p={p} allDomains={allDomains} allStores={allStores} onOpen={onOpen} today={today} />)}
+          </div>
+        </section>
+      )}
+
+      {waiting.length > 0 && (
+        <section className="rounded-xl p-3" style={{ background: 'color-mix(in oklab, var(--info) 10%, var(--surface))' }}>
+          <h3 className="flex items-center gap-1.5 text-xs font-bold text-info">
+            <FileClock className="size-3.5" aria-hidden /> Čeká na podklady · {waiting.length}
+          </h3>
+          <p className="mb-1 text-[11px] text-muted">Skončilo. Vyžádej si podklady od dodavatele a doplň skutečnost.</p>
+          <div className="-mx-1">
+            {waiting.map((p) => <Item key={p.id} p={p} allDomains={allDomains} allStores={allStores} onOpen={onOpen} today={today} line={waitingLine(p, tracking)} />)}
           </div>
         </section>
       )}

@@ -1,5 +1,5 @@
 import { addDays, todayISO, type ISODate } from '../lib/dates'
-import { type Costs, emptyLinks, type Links, type Publikace } from '../lib/model'
+import { type Costs, emptyLinks, type Links, type Publikace, type Tracking } from '../lib/model'
 
 /**
  * A made-up plan around today, for the preview build. Nothing in it is real: names, links and amounts are invented.
@@ -21,11 +21,11 @@ export function examplePlan(today: ISODate = todayISO()): ExamplePlan {
   const publikace: Publikace[] = []
 
   const add = (id: string, from: number, to: number, name: string, channels: string[], domains: string[], o: {
-    description?: string; ready?: boolean; stores?: string[]; links?: Links; costs?: Costs
+    description?: string; ready?: boolean; stores?: string[]; links?: Links; costs?: Costs; tracking?: Tracking
   } = {}) => {
     publikace.push({
       id, name, dateFrom: d(from), dateTo: d(to), channels, domains, stores: o.stores ?? [], description: o.description ?? '',
-      links: o.links ?? emptyLinks(), ready: o.ready ?? from < 0,
+      links: o.links ?? emptyLinks(), ready: o.ready ?? from < 0, ...(o.tracking ? { tracking: o.tracking } : {}),
     })
     if (o.costs) costs.set(id, o.costs)
   }
@@ -64,5 +64,24 @@ export function examplePlan(today: ISODate = todayISO()): ExamplePlan {
   add('UK-P10', 6, 6, 'Kouzlo intimity: dárky na poslední chvíli', ['IG - kouzlo intimity'], RS)
   add('UK-P11', 8, 8, 'Last call před Vánoci', ['Newsletter', 'SMS'], [...RS_ALL, 'Kondomshop CZ'])
   add('UK-P12', 16, 16, 'Kupon VIP10 pro stálé zákazníky', ['Newsletter'], [...RS_ALL, 'Flagranti CZ'])
+  // Paid media with plan and actual: one is waiting for the supplier's documents, one has them in, one is still running.
+  add('UK-P13', -16, -2, 'Rádio: vánoční spoty, 1. vlna', ['Rádio'], ['Růžový Slon CZ'], {
+    description: 'Spoty 20 s v ranním a odpoledním proudu.',
+    tracking: { supplier: 'Regionální rádio (ukázka)', documentsIn: false, metrics: [
+      { name: 'Zásah 1+ (%)', plan: '35 %', actual: '' }, { name: 'GRP', plan: '180', actual: '' },
+      { name: 'Průměrná frekvence', plan: '5,1', actual: '' }, { name: 'Počet spotů', plan: '84', actual: '84' },
+    ] },
+  })
+  add('UK-P14', -45, -32, 'Billboardy: Black Friday', ['Billboardy'], ['Růžový Slon CZ'], {
+    tracking: { supplier: 'Venkovní reklama (ukázka)', documentsIn: true, metrics: [
+      { name: 'Počet ploch', plan: '12', actual: '12' }, { name: 'Kontakty (OTS)', plan: '1,8 mil.', actual: '1,9 mil.' },
+    ] },
+  })
+  add('UK-P15', -4, 20, 'TV sponzoring: Vánoce', ['TV'], ['Růžový Slon CZ', 'Růžový Slon SK'], {
+    description: 'Sponzorský vzkaz 10 s před a po pořadu.',
+    tracking: { supplier: 'TV stanice (ukázka)', documentsIn: false, metrics: [
+      { name: 'Zásah 1+ (%)', plan: '45 %', actual: '' }, { name: 'TRP', plan: '320', actual: '' }, { name: 'Počet spotů', plan: '60', actual: '' },
+    ] },
+  })
   return { publikace, costs }
 }

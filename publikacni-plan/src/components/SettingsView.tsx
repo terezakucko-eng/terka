@@ -2,10 +2,13 @@ import { ExternalLink, FileSpreadsheet, Plus, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { isAllowedEmail, isDemo } from '../config'
 import { PLAN_SHEET_URL, readSheetPlan } from '../data/planSheet'
-import { importPlan, type ImportInfo, saveFinanceAccess, saveLists, useImportInfo } from '../data/store'
+import { importPlan, type ImportInfo, saveFinanceAccess, saveLists, saveTracking, useImportInfo } from '../data/store'
 import { SheetsGate } from '../google/SheetsGate'
+import { hue } from '../lib/colors'
 import { type SheetImport } from '../lib/importSheet'
-import { CAMPAIGN_GROUP, canSeeMoney, type ChannelGroup, type FinanceAccess, isMoneyAdmin, type Lists, normalizeAccess, type Person, SIGNIFICANT_DAY } from '../lib/model'
+import {
+  CAMPAIGN_GROUP, canSeeMoney, type ChannelGroup, type ChannelTracking, type FinanceAccess, isMoneyAdmin, type Lists, normalizeAccess, type Person, SIGNIFICANT_DAY,
+} from '../lib/model'
 import { Button, inputClass, useConfirm, useToast } from './ui'
 
 function Card({ title, children, description }: { title: string; description?: ReactNode; children: ReactNode }) {
@@ -110,6 +113,80 @@ function ListsCard({ lists }: { lists: Lists }) {
       <div className="mt-5 flex gap-2">
         <Button variant="primary" disabled={!dirty || saving} onClick={save}>Uložit seznamy</Button>
         {dirty && <Button onClick={() => setDraft(lists)}>Vrátit změny</Button>}
+      </div>
+    </Card>
+  )
+}
+
+/** What each paid medium tracks and which documents to ask the supplier for once a publication ends. */
+function TrackingCard({ tracking, channels }: { tracking: ChannelTracking[]; channels: string[] }) {
+  const toast = useToast()
+  const [draft, setDraft] = useState(tracking)
+  const [pick, setPick] = useState('')
+  const [saving, setSaving] = useState(false)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(tracking)
+  const free = channels.filter((c) => c !== SIGNIFICANT_DAY && !draft.some((t) => t.channel === c))
+  const setOne = (i: number, patch: Partial<ChannelTracking>) => setDraft(draft.map((t, j) => (j === i ? { ...t, ...patch } : t)))
+  const add = () => {
+    if (pick && free.includes(pick)) setDraft([...draft, { channel: pick, metrics: [], documents: '' }])
+    setPick('')
+  }
+  const save = async () => {
+    setSaving(true)
+    try {
+      await saveTracking(draft)
+      toast('Uloženo')
+    } catch (e) {
+      toast(`Uložení se nepovedlo: ${(e as Error).message}`, 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <Card
+      title="Co sledujeme"
+      description={
+        <>
+          U placených médií zapiš, co sledujeme a jaké podklady si po skončení vyžádat od dodavatele. Publikace s těmito kanály pak mají
+          ve formuláři plán a skutečnost a po skončení se ukážou v přehledu „Čeká na podklady“ vedle kalendáře. Peníze (cena za bod, cena
+          za tisíc) sem nepiš, patří do nákladů.
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {draft.map((t, i) => (
+          <div key={t.channel} className="space-y-3 rounded-xl p-3 ring-1 ring-line">
+            <div className="flex items-center gap-2">
+              <span className="size-2 shrink-0 rounded-full" style={{ background: hue(t.channel) }} aria-hidden />
+              <h3 className="flex-1 text-sm font-semibold text-ink">{t.channel}</h3>
+              <Button variant="ghost" onClick={() => setDraft(draft.filter((_, j) => j !== i))}><X className="size-4" aria-hidden /> Nesledovat</Button>
+            </div>
+            <ListEditor label="Metriky" items={t.metrics} onChange={(metrics) => setOne(i, { metrics })} />
+            <label className="block max-w-prose">
+              <span className="mb-2 block text-xs font-semibold tracking-wide text-muted uppercase">Jaké podklady si vyžádat</span>
+              <textarea
+                className={`${inputClass} min-h-20`}
+                value={t.documents}
+                onChange={(e) => setOne(i, { documents: e.target.value })}
+                placeholder="např. post-buy vyhodnocení, potvrzení o odvysílání, fotodokumentace"
+              />
+            </label>
+          </div>
+        ))}
+        {draft.length === 0 && <p className="text-sm text-muted">Zatím se nesleduje žádný kanál.</p>}
+        {free.length > 0 && (
+          <form className="flex max-w-md gap-2" onSubmit={(e) => (e.preventDefault(), add())}>
+            <select className={inputClass} value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Kanál, který začneme sledovat">
+              <option value="">Sledovat další kanál…</option>
+              {free.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <Button type="submit" disabled={!pick}><Plus className="size-4" /> Přidat</Button>
+          </form>
+        )}
+      </div>
+      <div className="mt-5 flex gap-2">
+        <Button variant="primary" disabled={!dirty || saving} onClick={save}>Uložit</Button>
+        {dirty && <Button onClick={() => setDraft(tracking)}>Vrátit změny</Button>}
       </div>
     </Card>
   )
@@ -252,12 +329,13 @@ function ImportCard({ person, withMoney }: { person: Person; withMoney: boolean 
 
 interface Props {
   lists: Lists
+  tracking: ChannelTracking[]
   person: Person
   /** Who may see money; null while it loads. */
   access: FinanceAccess | null
 }
 
-export function SettingsView({ lists, person, access }: Props) {
+export function SettingsView({ lists, tracking, person, access }: Props) {
   const admin = isMoneyAdmin(access, person.email)
   const withMoney = canSeeMoney(access, person.email)
   // Until somebody runs the money list, anyone in the team may move the plan; afterwards its admins.
@@ -267,6 +345,7 @@ export function SettingsView({ lists, person, access }: Props) {
       {mayImport && <ImportCard person={person} withMoney={withMoney} />}
       {/* The draft starts from the saved lists; a save elsewhere re-reads them. */}
       <ListsCard key={JSON.stringify(lists)} lists={lists} />
+      <TrackingCard key={JSON.stringify(tracking)} tracking={tracking} channels={lists.channels} />
       {admin && access && <AccessCard key={JSON.stringify(access)} access={access} person={person} />}
     </div>
   )

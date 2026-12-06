@@ -31,10 +31,23 @@ firemním účtem, Google Tabulky se připojovat nemusí (na iPadu se otevře je
 - **Vrstvy** (v Kalendáři i v Roce): kampaně a publikace, významné dny a státní svátky v CZ, SK, HU,
   RO, SI, HR a BG (počítané v `src/lib/publicHolidays.ts`). Svátky jsou jen ke čtení a ve výchozím
   stavu vypnuté; volba se pamatuje v prohlížeči a je v adrese (`vrstvy=`).
+- **Co sledujeme** (placená média): u kanálů TV, Rádio, Billboardy a Kino má formulář část *Co
+  sledujeme*: od koho podklady (firma nebo agentura, ne jméno člověka), u každé metriky **plán** a
+  **skutečnost** (text i s jednotkami, třeba „45 %“) a zaškrtávátko **Podklady dorazily**. Které
+  metriky a jaké podklady si vyžádat, se nastavuje v Nastavení → *Co sledujeme* (výchozí podle
+  post-buy analýzy mediální agentury: zásah, TRP/GRP, frekvence, afinita, počet spotů; u billboardů
+  plochy a kontakty, u kina projekce a návštěvnost). Peníze (cena za bod, cena za tisíc) tu nejsou,
+  patří do nákladů. Přehled publikace ukáže plán proti skutečnosti a tlačítko **Zkopírovat žádost o
+  podklady** (text do e-mailu dodavateli, appka nic neodesílá).
+- **Čeká na podklady** (vedle kalendáře, nad „Právě běží“): publikace na sledovaném kanálu, které
+  skončily a nemají skutečnost u všech metrik ani zaškrtnuté „Podklady dorazily“. U každé je, od koho
+  podklady chtít a co chybí. Sleduje se od prosince 2026 (`TRACKING_SINCE`), starší publikace se
+  nehlásí. Celoroční nákupy je dobré zapsat po měsících, ať se podklady chtějí každý měsíc. Kód:
+  `src/lib/tracking.ts`, karta v `src/components/SettingsView.tsx`.
 - **Náklady vidí a zapisují jen lidé ze seznamu pro peníze** (Nastavení → Kdo vidí peníze). Ostatním
   je appka neukáže a Firestore jim je ani nevydá (pravidla `plan_costs` ve `firestore.rules`).
 - **Nastavení**: *Seznamy* (kanály po skupinách, domény, prodejny; odebraná položka u starších
-  publikací zůstane, jen nepůjde vybrat znovu), *Kdo vidí peníze* (mění jen správci seznamu) a
+  publikací zůstane, jen nepůjde vybrat znovu), *Co sledujeme*, *Kdo vidí peníze* (mění jen správci seznamu) a
   *Přenést plán z tabulky* (jen správci seznamu pro peníze; dokud seznam správce nemá, kdokoli z týmu).
   Kód: `src/components/SettingsView.tsx`.
 - **Co v appce už není**: samostatné akce (jsou z nich publikace s kanálem ze skupiny Kampaně),
@@ -78,7 +91,9 @@ poslat odkaz třeba přímo na „Kondomshop, únor 2027“ nebo na konkrétní 
   vrátí se k oknu Googlu (`src/google/signInWay.ts`).
 - **Data jsou ve Firestore**: `plan_publikace` (publikace; číst a psát smí každý přihlášený
   s ověřeným e-mailem firemní domény), `plan_costs` (náklady, id dokumentu = id publikace; jen seznam
-  pro peníze), `plan_settings/lists` (seznamy), `plan_settings/import` (kdy a kdo naposledy přenesl
+  pro peníze), `plan_settings/lists` (seznamy), `plan_settings/tracking` (co který kanál sleduje a
+  jaké podklady si vyžádat; dokud ho nikdo neuloží, platí výchozí `DEFAULT_TRACKING` v
+  `src/lib/model.ts`; přenos z tabulky na něj nesahá), `plan_settings/import` (kdy a kdo naposledy přenesl
   plán z tabulky, jen počty) a `plan_access/finance` (seznam pro peníze: `admins`, `viewers`; mění ho
   jen správci). Appka je čte živě, změna od kolegy se ukáže hned, a pamatuje si je v prohlížeči
   (`src/data/firebase.ts`, `src/data/store.ts`).
