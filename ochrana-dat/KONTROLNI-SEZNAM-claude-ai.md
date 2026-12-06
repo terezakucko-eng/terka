@@ -10,6 +10,7 @@ Odškrtni a datum zapiš:
 - [ ] Sdílené nahrávky smazány (probíhalo 6. 12. 2026).
 - [ ] Zkontrolovat po každé větší změně aplikace nebo plánu. Nastavení se po změně plánu může vrátit na výchozí.
 - [ ] Zvážit firemní plán (Team nebo Enterprise) nebo API: podle dokumentace se tam netrénuje na datech z Claude Code a organizace může nastavení vynutit.
+- [ ] Plán je Ultra (individuální, stav 6. 12. 2026): o tréninku rozhoduje jen tvůj přepínač (při vypnutém uchování 30 dní, při zapnutém 5 let), není tam vynucení shora ani zero data retention. Zákaznické údaje sem nepatří, dokud nebude firemní plán nebo API a zpracovatelská smlouva (ověřit u Anthropicu a právníka).
 
 ## B. Konektory (největší riziko, protože čtou celé účty)
 Aktuálně propojeno v tomhle Claude: Gmail, Google Kalendář, Google Disk, Docs, Sheets, Slides, Figma, Canva, Adobe, Spotify.
