@@ -50,6 +50,42 @@ describe('lists', () => {
     expect(lists.akceTypes).toEqual(DEFAULT_LISTS.akceTypes)
     expect(parseLists([]).domains).toEqual(DEFAULT_LISTS.domains)
   })
+
+  it('group channels by the column next to them, then by the defaults, the rest under Ostatní', () => {
+    const lists = parseLists([
+      ['Kanály', 'Skupina kanálu', 'Prodejny'],
+      ['Newsletter', '', 'Havířov'],
+      ['TikTok', 'Sociální sítě', ''],
+      ['IG - post', 'sociální sítě', ''],
+      ['Rádio', '', ''],
+      ['Nový kanál', '', ''],
+      ['SMS', '', ''],
+    ])
+    expect(lists.channelGroups).toEqual([
+      { name: 'Newsletter a SMS', channels: ['Newsletter', 'SMS'] },
+      // The sheet's group wins over the default one; its spelling is taken from the first row that names it.
+      { name: 'Sociální sítě', channels: ['TikTok', 'IG - post'] },
+      { name: 'Offline', channels: ['Rádio'] },
+      { name: 'Ostatní', channels: ['Nový kanál'] },
+    ])
+    expect(lists.stores).toEqual(['Havířov'])
+  })
+
+  it('know a group for every default channel, and every channel is in exactly one group', () => {
+    expect(DEFAULT_LISTS.channelGroups.map((g) => g.name)).toEqual(['Newsletter a SMS', 'Web a e-shop', 'Instagram', 'Výkon a partneři', 'Offline'])
+    expect(DEFAULT_LISTS.channelGroups.flatMap((g) => g.channels).sort()).toEqual([...DEFAULT_LISTS.channels].sort())
+  })
+
+  it('put a channel typed into the plan but missing from the list into its default group or Ostatní', () => {
+    const seed = planExampleSeed('2026-12-10')
+    seed.Publikace.push(row(PUBLIKACE_HEADERS, { Od: '12. 12. 2026', Název: 'Nový formát', Kanál: 'Kino', 'Další kanály': 'Vlastní kanál' }))
+    seed.Seznamy = [['Kanály'], ['Newsletter'], ['SMS']]
+    const { lists } = parsePlan({ publikace: seed.Publikace, akce: seed.Akce, seznamy: seed.Seznamy })
+    const of = (c: string) => lists.channelGroups.find((g) => g.channels.includes(c))?.name
+    expect(of('Kino')).toBe('Offline')
+    expect(of('Vlastní kanál')).toBe('Ostatní')
+    expect(lists.channelGroups.flatMap((g) => g.channels).sort()).toEqual([...lists.channels].sort())
+  })
 })
 
 describe('the plan from the sheet', () => {

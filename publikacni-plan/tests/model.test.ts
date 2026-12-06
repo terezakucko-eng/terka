@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_FILTERS, matchAkce, matchPublikace } from '../src/lib/filters'
+import { EMPTY_FILTERS, groupState, matchAkce, matchPublikace, toggleGroup } from '../src/lib/filters'
 import { type Akce, type Publikace, SIGNIFICANT_DAY, brandsOf, emptyLinks, isWebLink, splitDomain, statusOf } from '../src/lib/model'
 
 const pub = (over: Partial<Publikace> = {}): Publikace => ({
@@ -49,6 +49,15 @@ describe('filters', () => {
     expect(matchPublikace(p, { ...EMPTY_FILTERS, stores: ['Brno – Melody Mall'] })).toBe(false)
     expect(matchPublikace(pub(), { ...EMPTY_FILTERS, stores: ['Havířov'] })).toBe(false)
     expect(matchAkce(akce({ type: SIGNIFICANT_DAY }), { ...EMPTY_FILTERS, stores: ['Havířov'] })).toBe(true)
+  })
+
+  it('marks and unmarks a group of channels at once and keeps the rest of the choice', () => {
+    const ig = ['IG - post', 'IG - reels']
+    expect(groupState(ig, [])).toBe('none')
+    expect(groupState(ig, ['IG - post', 'SMS'])).toBe('some')
+    expect(toggleGroup(['SMS', 'IG - post'], ig)).toEqual(['SMS', 'IG - post', 'IG - reels'])
+    expect(groupState(ig, ['SMS', 'IG - post', 'IG - reels'])).toBe('all')
+    expect(toggleGroup(['SMS', 'IG - post', 'IG - reels'], ig)).toEqual(['SMS'])
   })
 
   it('keeps significant days under any domain filter', () => {
