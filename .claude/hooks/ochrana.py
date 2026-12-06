@@ -290,9 +290,9 @@ def stav(_data: dict) -> None:
     r = rezim()
     if r != "blokuj":
         varovani.append(f"režim ochrany je „{r}“ (bezpečný je „blokuj“); osobní údaje v promptech nejsou blokovány.")
-    if not s.PRAVIDLA_LOKALNI.is_file():
-        varovani.append("chybí ochrana-dat/pravidla.local.json: bez seznamu jmen a čísel objednávek se zachytí jen e-maily, "
-                        "telefony, účty, oslovení a jména v hlavičkách e-mailů.")
+    if not s.PRAVIDLA_LOKALNI.is_file() and not os.environ.get("OCHRANA_JMENA", "").strip():
+        varovani.append("chybí seznam jmen (proměnná OCHRANA_JMENA v nastavení prostředí nebo ochrana-dat/pravidla.local.json): "
+                        "bez něj se zachytí jen e-maily, telefony, účty, oslovení a jména v hlavičkách e-mailů.")
     if not varovani:
         return
     log("stav", "-", {"VAROVANI": len(varovani)}, "oslabeno")

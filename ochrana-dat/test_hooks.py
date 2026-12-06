@@ -25,6 +25,7 @@ class Hook(unittest.TestCase):
             "OCHRANA_PRAVIDLA_LOKALNI": str(d / "neexistuje.json"),
         }
         self.env.pop("OCHRANA_REZIM", None)
+        self.env.pop("OCHRANA_JMENA", None)  # testy nesmí záviset na skutečném seznamu jmen
 
     def spust(self, rezim, data, **env):
         p = subprocess.run(
@@ -218,6 +219,15 @@ class Upozorneni(Hook):
         vyst, _ = self.spust("stav", {}, OCHRANA_PRAVIDLA_LOKALNI=str(lokalni), OCHRANA_REZIM="vypnuto")
         self.assertIn("vypnuto", vyst["systemMessage"])
         self.assertIn("Řekni to Tereze", vyst["hookSpecificOutput"]["additionalContext"])
+
+    def test_stav_nevari_kdyz_jsou_jmena_v_promenne_prostredi(self):
+        self.assertIsNone(self.spust("stav", {}, OCHRANA_JMENA="Dvořák*; ACME s.r.o.")[0])
+
+    def test_jmena_z_promenne_se_maskuji_ve_vystupu_konektoru(self):
+        vyst, _ = self.spust("vystup", {"tool_name": "mcp__Gmail__get_thread", "tool_response": "Psal Dvořák a ACME s.r.o."},
+                             OCHRANA_JMENA="Dvořák*; ACME s.r.o.")
+        text = vyst["hookSpecificOutput"]["updatedToolOutput"]
+        self.assertEqual(text, "Psal <OSOBA_1> a <OSOBA_2>")
 
 
 if __name__ == "__main__":

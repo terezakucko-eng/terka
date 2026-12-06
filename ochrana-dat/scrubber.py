@@ -233,6 +233,9 @@ def nacti_pravidla() -> dict:
                     cfg[klic] = {**cfg[klic], **hodnota}
                 else:
                     cfg[klic] = hodnota
+    # Jména z proměnné prostředí (zadává se v nastavení prostředí, ne v chatu); oddělovač je středník.
+    z_env = [j.strip() for j in re.split(r"[;\n]", os.environ.get("OCHRANA_JMENA", "")) if j.strip()]
+    cfg["jmena"] = cfg["jmena"] + z_env
     return cfg
 
 

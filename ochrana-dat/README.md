@@ -61,7 +61,8 @@ Tajemství, platební karty a rodná čísla se nikdy neposílají a nejde je po
 
 ## 3. Nastavení (jednorázově)
 
-1. Zkopíruj `pravidla.local.example.json` jako `pravidla.local.json` (soubor je mimo git) a doplň:
+0. **Seznam jmen v cloudové session (doporučeno):** kontejner se při každé nové session vytvoří znovu, soubor by zmizel a jména by se musela diktovat do chatu. Proto je vlož do **nastavení prostředí jako proměnnou `OCHRANA_JMENA`** (formulář v aplikaci, ne chat). Jména odděluj středníkem, hvězdička na konci je kmen pro skloňování: `Novák*; Dvořák*; Název firmy s.r.o.`. Hook si ji přečte při každém startu a při startu přestane varovat. Hodnotu nástroje nevrací a výpis proměnných má Claude zakázaný. Hodnoty v nastavení prostředí se ale ukládají čitelně a vidí je každý, kdo prostředí upravuje.
+1. Alternativa pro lokální práci: zkopíruj `pravidla.local.example.json` jako `pravidla.local.json` (soubor je mimo git) a doplň:
    - `jmena`: zákazníci, dodavatelé, zaměstnanci. Hvězdička na konci je kmen: `Novák*` zachytí Novák, Nováková, Novákovi.
    - `cisla_objednavek`: regulární výraz podle vašich čísel objednávek.
    - `povolene_emaily` a `povolene_domeny`: firemní adresy, které maskovat nemá smysl (např. `info@…`).

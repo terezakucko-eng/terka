@@ -82,6 +82,16 @@ class Maskovani(Zaklad):
         cfg = {**self.cfg, "cisla_objednavek": [r"\bOBJ-\d{6,}\b"]}
         self.assertEqual(self.scrub("Viz OBJ-1234567.", cfg)[0], "Viz <OBJEDNAVKA_1>.")
 
+    def test_jmena_z_promenne_prostredi(self):
+        import os
+        from unittest import mock
+
+        with mock.patch.dict(os.environ, {"OCHRANA_JMENA": "Dvořák*; ACME s.r.o.\nKrál*"}):
+            cfg = s.nacti_pravidla()
+        self.assertEqual(cfg["jmena"][-3:], ["Dvořák*", "ACME s.r.o.", "Král*"])
+        cisty, _ = self.scrub("Dvořáková a Králem i ACME s.r.o.", cfg)
+        self.assertEqual(cisty, "<OSOBA_1> a <OSOBA_2> i <OSOBA_3>")
+
     def test_povolene_emaily_a_domeny(self):
         cfg = {**self.cfg, "povolene_emaily": ["info@x.cz"], "povolene_domeny": ["firma.cz"]}
         cisty, _ = self.scrub("info@x.cz, kdokoli@firma.cz, cizi@jine.cz", cfg)
