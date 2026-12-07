@@ -15,6 +15,10 @@ afterAll(async () => h.close());
 
 const CUTOFF = "now() < '2026-12-07 17:00:00+01'";
 const ON = readFileSync("drizzle/0208_sonicka_promo.sql", "utf8");
+const OFF = readFileSync("drizzle/0209_sonicka_promo_end.sql", "utf8");
+const end = async () => {
+  for (const statement of OFF.split("--> statement-breakpoint")) await h.db.execute(sql.raw(statement));
+};
 /** Runs the migration as if it were before (true) or after (false) Monday 17:00. */
 const apply = async (beforeCutoff: boolean) => {
   for (const statement of ON.replaceAll(CUTOFF, String(beforeCutoff)).split("--> statement-breakpoint")) await h.db.execute(sql.raw(statement));
@@ -102,6 +106,18 @@ describe("Zumba pro Soničku in the bar and the pop-up", () => {
     await reset();
     await apply(true);
     await withoutSonicka(h.db);
+    expect(await rows()).toEqual(BEFORE);
+  });
+
+  it("0209 at 17:00 brings back exactly what was there before – and changes nothing when run again or without 0208", async () => {
+    await reset();
+    await apply(true);
+    await end();
+    expect(await rows()).toEqual(BEFORE);
+    await end();
+    expect(await rows()).toEqual(BEFORE);
+    await reset();
+    await end();
     expect(await rows()).toEqual(BEFORE);
   });
 

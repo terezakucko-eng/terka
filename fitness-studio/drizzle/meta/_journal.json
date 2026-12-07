@@ -1464,6 +1464,13 @@
       "when": 1796557646776,
       "tag": "0208_sonicka_promo",
       "breakpoints": true
+    },
+    {
+      "idx": 209,
+      "version": "7",
+      "when": 1796659272067,
+      "tag": "0209_sonicka_promo_end",
+      "breakpoints": true
     }
   ]
 }
