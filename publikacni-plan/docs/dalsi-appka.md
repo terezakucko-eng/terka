@@ -8,6 +8,19 @@ u publikace (`plan_costs`); tabulka zůstala jako archiv. Všechno o číslech (
 kampaní) z něj odešlo a dostane vlastní appku. Přání pro ni: **„co nejjednodušší na obsluhu a na
 čtení přehledné“**.
 
+**Změna 8. 12. 2026:** Tereza chce Avengers a Konkurenci zpátky v publikačním plánu, „jak jsme
+měli“. Konkurence se vrátila z commitu níže beze změny obsahu (`src/marketing/` s testy; ukázkové
+jméno vlastníka aktivity je nahrazené rolí „Vedoucí marketingu“). Stránka Marketingový plán zůstává
+pryč (kód v `src/marketing/` je, appka ukazuje jen Konkurenci).
+
+Avengers jsou připravené, ale commit zablokovala ochrana dat: vymyšlená čísla v
+`tests/fixtures/avengers-reference.json` (dlouhá desetinná místa) bere jako karty, telefony a rodná
+čísla a jedno spojení slov v nápovědě `src/avengers/AvengersView.tsx` jako jméno. Až Tereza schválí
+výjimku (pravidlo a test v `ochrana-dat/`), vrátí se `src/avengers/`, testy `tests/avengers*.test.ts`
+a `tests/fixtures/avengers-*.json` z commitu níže. Jediná úprava kódu: `CHANNEL_SECTIONS`,
+`channelSection` a `channelRank` přijdou do `src/avengers/channelTree.ts` (místo `src/lib/metrics.ts`).
+Do další appky zbývá dashboard, report a výsledky kampaní.
+
 Repozitář je veřejný: sem ani do další appky nepatří skutečná čísla, názvy souborů, odkazy na
 zdrojové tabulky (kromě ID, která už v kódu byla) ani adresa robota. Testy a ukázky na vymyšlených
 datech.
