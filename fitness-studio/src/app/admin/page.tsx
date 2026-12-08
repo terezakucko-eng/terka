@@ -7,13 +7,14 @@ import { Badge, Empty } from "@/components/ui";
 import { getDb } from "@/db";
 import { entitlements, orders, users } from "@/db/schema";
 import { requireStaff } from "@/lib/auth";
-import { addDays, dateKey, formatDateTime, formatDay, formatTime, pragueLocalToDate } from "@/lib/dates";
+import { addDays, dateKey, formatDate, formatDateTime, formatDay, formatTime, pragueLocalToDate } from "@/lib/dates";
 import { formatPrice, pluralCs } from "@/lib/money";
 import { formatDayMonth, upcomingCelebrations } from "@/lib/profile";
 import { listSessions } from "@/lib/queries";
 import { pendingStudentProofs } from "@/domain/students";
 import { passCardActivity, passCardStatsFrom } from "@/domain/pass-cards";
 import { nextYearMemberships } from "@/domain/stats";
+import { backupReminderDue, lastBackupDownload } from "@/domain/backup";
 import { resetPassCardStatsAction } from "@/app/admin/pass-card-actions";
 import { transfersToCheck, unpaidBookings } from "@/domain/booking";
 import { markOrderPaidAction } from "@/app/admin/actions";
@@ -60,6 +61,9 @@ export default async function AdminDashboard() {
   const memberships = user.role === "admin" ? await nextYearMemberships(db, nextYear, now) : [];
   const byHow = (how: (typeof memberships)[number]["how"]) => memberships.filter((m) => m.how === how).length;
   const cfg = await getSettings(db);
+  // once a month: save a backup off the web (the weekly ones stay in the same database)
+  const lastDownload = user.role === "admin" ? await lastBackupDownload(db) : null;
+  const backupDue = user.role === "admin" && backupReminderDue(lastDownload, now);
 
   const capacity = weekSessions.reduce((a, s) => a + s.capacity, 0);
   const booked = weekSessions.reduce((a, s) => a + s.occupied, 0);
@@ -104,6 +108,17 @@ export default async function AdminDashboard() {
             </span>
           </span>
           <span className="eyebrow shrink-0 text-zeme">Platby →</span>
+        </Link>
+      )}
+      {backupDue && (
+        <Link href="/admin/nastaveni#zalohy" className="mb-8 flex items-center justify-between gap-4 rounded-2xl border border-zlato/60 bg-zlato/10 p-5 transition hover:bg-zlato/20">
+          <span>
+            <strong>💾 Stáhni si zálohu dat</strong>
+            <span className="block text-sm text-les/70">
+              {lastDownload ? `Naposledy stažená ${formatDate(lastDownload)}` : "Zatím žádná stažená"} – jednou za měsíc ji ulož mimo web, na svůj disk.
+            </span>
+          </span>
+          <span className="eyebrow shrink-0 text-zeme">Zálohy →</span>
         </Link>
       )}
       {user.role === "admin" && (
