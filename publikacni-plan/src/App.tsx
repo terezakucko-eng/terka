@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, Menu, Plus, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { AvengersView } from './avengers/AvengersView'
 import { Agenda } from './components/Agenda'
 import { ItemDetail } from './components/ItemDetail'
 import { LayersControl } from './components/Layers'
@@ -147,7 +148,8 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
       filters={filters}
       onFilters={(f) => update({ filters: f })}
       showChannels={view !== 'nastaveni'}
-      showFilters={view !== 'konkurence'}
+      showFilters={view !== 'konkurence' && view !== 'avengers'}
+      showAvengers={withMoney}
       brandCounts={brandCounts}
       person={person}
       photo={photo}
@@ -294,6 +296,17 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
               <h1 className="font-display text-3xl leading-tight font-semibold tracking-tight text-ink sm:text-4xl">Nastavení</h1>
               <SettingsView lists={lists} tracking={tracking} person={person} access={access} />
             </>
+          ) : view === 'avengers' ? (
+            access === null ? (
+              <Spinner />
+            ) : !withMoney ? (
+              <div className="rounded-2xl bg-surface px-5 py-6 text-sm text-muted ring-1 ring-line">
+                <p className="font-semibold text-ink">Avengers jsou jen pro lidi s přístupem k financím.</p>
+                <p className="mt-1">Přístup přidává správce v Nastavení, v části „Kdo vidí peníze“.</p>
+              </div>
+            ) : (
+              <AvengersView person={person} />
+            )
           ) : view === 'konkurence' ? (
             <MarketingView person={person} only="konkurence" />
           ) : (
