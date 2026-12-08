@@ -147,7 +147,7 @@ class Kontrola(Hook):
         self.assertIsNone(self.spust("kontrola", d, OCHRANA_REZIM="varuj")[0])
         self.assertIn("varovani", self.log.read_text(encoding="utf-8"))
 
-    def test_commit_skenuje_pripravene_zmeny(self):
+    def repo_s_commitem(self):
         repo = Path(self.tmp.name) / "repo"
         repo.mkdir()
         git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True)
@@ -157,6 +157,10 @@ class Kontrola(Hook):
         (repo / "a.txt").write_text("ahoj\n")
         git("add", ".")
         git("commit", "-q", "-m", "init")
+        return repo, git
+
+    def test_commit_skenuje_pripravene_zmeny(self):
+        repo, git = self.repo_s_commitem()
         commit = {"tool_name": "Bash", "tool_input": {"command": "git commit -m zmena"}}
         env = {"CLAUDE_PROJECT_DIR": str(repo)}
         (repo / "a.txt").write_text("ahoj\nzakaznik jana@firma.cz\n")
@@ -168,6 +172,33 @@ class Kontrola(Hook):
         (repo / "a.txt").write_text("ahoj\nnic tajného\n")
         git("add", ".")
         self.assertIsNone(self.spust("kontrola", commit, **env)[0])
+
+    def test_vyjimka_avengers_plati_jen_pro_dva_soubory(self):
+        # Výjimka schválená Terezou 8. 12. 2026 (pravidla.json): vymyšlená testovací data Avengers
+        # a nápověda Avengers. Stejný obsah kdekoli jinde, i vedle nich, se dál blokuje.
+        repo, git = self.repo_s_commitem()
+        commit = {"tool_name": "Bash", "tool_input": {"command": "git commit -m avengers"}}
+        env = {"CLAUDE_PROJECT_DIR": str(repo)}
+        udaj = f"podil {RC}, kontakt jana@firma.cz\n"
+        povolene = ["publikacni-plan/tests/fixtures/avengers-reference.json", "publikacni-plan/src/avengers/AvengersView.tsx"]
+        for cesta in povolene:
+            (repo / cesta).parent.mkdir(parents=True, exist_ok=True)
+            (repo / cesta).write_text(udaj)
+        git("add", ".")
+        self.assertIsNone(self.spust("kontrola", commit, **env)[0])
+        git("commit", "-q", "-m", "avengers")
+        for cesta in ["publikacni-plan/tests/fixtures/avengers-sample.json", "publikacni-plan/src/avengers/sections.ts",
+                      "publikacni-plan/src/avengers/AvengersView.tsx.bak", "publikacni-plan/AvengersView.tsx", "avengers-reference.json"]:
+            (repo / cesta).parent.mkdir(parents=True, exist_ok=True)
+            (repo / cesta).write_text(udaj)
+            git("add", ".")
+            self.assertTrue(self.zakazano(self.spust("kontrola", commit, **env)[0]), cesta)
+            git("reset", "-q")
+            (repo / cesta).unlink()
+        # Zápis přes Write: povolený soubor projde, jiný soubor ve stejné složce ne.
+        for cesta, projde in [(povolene[1], True), ("publikacni-plan/src/avengers/model.ts", False)]:
+            d = {"tool_name": "Write", "tool_input": {"file_path": str(repo / cesta), "content": udaj}}
+            self.assertEqual(self.spust("kontrola", d, **env)[0] is None, projde, cesta)
 
 
 class CteniDatovychSouboru(Hook):

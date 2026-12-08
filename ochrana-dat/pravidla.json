@@ -10,9 +10,12 @@
     "eventid", "mimetype", "internaldate", "historyid", "etag", "version",
     "createdtime", "modifiedtime", "starttime", "endtime", "date", "datetime"
   ],
+  "_povolene_cesty_zapisu_popis": "Soubory, které hook při zápisu a commitu nekontroluje. Každou výjimku schvaluje Tereza; vždy přesná cesta, ne celá složka. Avengers (Tereza, 8. 12. 2026): vymyšlená testovací čísla s dlouhými desetinnými místy vypadají jako karty, telefony a rodná čísla, a jedno spojení slov v nápovědě vypadá jako jméno.",
   "povolene_cesty_zapisu": [
     "ochrana-dat/test_*.py", "ochrana-dat/README.md", "ochrana-dat/*.example.json",
-    "data-private/*", "data-cisty/*"
+    "data-private/*", "data-cisty/*",
+    "publikacni-plan/tests/fixtures/avengers-reference.json",
+    "publikacni-plan/src/avengers/AvengersView.tsx"
   ],
   "sloupce": {
     "_popis": "Pravidla pro exporty (exporty.py). Názvy sloupců bez diakritiky, malými písmeny; shoda na celá slova. Město a kraj se záměrně nemaskují (užitečné pro analýzu, samy osobu neurčují).",

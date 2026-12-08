@@ -59,6 +59,19 @@ Tajemství, platební karty a rodná čísla se nikdy neposílají a nejde je po
 - Marže, nákupní ceny a smlouvy. Čísla detektor nepozná, drží je jen třída „červená“.
 - Údaje na obrázcích a v PDF, pokud se nepřečtou jako text.
 
+### Výjimky (soubory, které hook nekontroluje)
+
+Seznam je v `pravidla.json`, klíč `povolene_cesty_zapisu`. Každou výjimku schvaluje Tereza. Píše se vždy přesná cesta, ne celá složka, a ke každé patří test v `test_hooks.py`.
+
+| Soubory | Proč | Schváleno |
+|---|---|---|
+| `ochrana-dat/test_*.py`, `README.md`, `*.example.json` | testy a ukázky ochrany samotné | od začátku |
+| `data-private/*`, `data-cisty/*` | surové a očištěné exporty, mimo git | od začátku |
+| `publikacni-plan/tests/fixtures/avengers-reference.json` | vymyšlená testovací čísla Avengers s dlouhými desetinnými místy vypadají jako karty, telefony a rodná čísla | Tereza, 8. 12. 2026 |
+| `publikacni-plan/src/avengers/AvengersView.tsx` | jedno spojení slov v nápovědě vypadá jako jméno a příjmení | Tereza, 8. 12. 2026 |
+
+Na výjimku se data neupravují (zaokrouhlení, přepis slov), aby hook prošel. Když hook blokuje zbytečně, řekne se to Tereze.
+
 ## 3. Nastavení (jednorázově)
 
 0a. **Otisky příjmení (doporučeno, jména nejsou čitelná):** otevři stránku `ochrana-dat/hash-jmen.html` (publikovaná jako soukromý artifact), napiš do ní jména (jedno na řádek) a ona vyrobí řádek `OCHRANA_JMENA_HASHE=...`. Počítá se jen v tvém prohlížeči, nic se neposílá. Řádek vlož do **Environment variables** v nastavení prostředí. Otisk je 64 bitů ze SHA-256 kmene příjmení (všechny pády a rody mají stejný otisk), takže v nastavení nikdo jméno nepřečte. Není to šifra: kdo zná seznam jmen, může hádat. Dá se vyrobit i skriptem: `python3 ochrana-dat/jmena.py jmena.txt`. Otisk kryje jedno slovo, u firem zaškrtni „otisk každého slova“ nebo je dej čitelně do `OCHRANA_JMENA`.
