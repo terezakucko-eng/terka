@@ -212,7 +212,7 @@ function AccessCard({ access, person }: { access: FinanceAccess; person: Person 
     }
   }
   return (
-    <Card title="Kdo vidí peníze" description="Náklady publikací vidí a zapisují jen lidé z tohoto seznamu, ostatní z firmy ne. Zapiš firemní e-mail, kterým se člověk do appky přihlašuje.">
+    <Card title="Kdo vidí peníze" description="Náklady publikací vidí a zapisují jen lidé z tohoto seznamu, ostatní z firmy ne. Jen oni vidí i Avengers. Zapiš firemní e-mail, kterým se člověk do appky přihlašuje.">
       <div className="space-y-5">
         <ListEditor label="Vidí a zapisují náklady" items={draft.viewers} onChange={(viewers) => setDraft({ ...draft, viewers })} />
         <ListEditor label="Správci (navíc spravují tento seznam)" items={draft.admins} locked={[person.email.toLowerCase()]} onChange={(admins) => setDraft({ ...draft, admins })} />

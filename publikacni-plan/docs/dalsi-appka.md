@@ -13,12 +13,13 @@ měli“. Konkurence se vrátila z commitu níže beze změny obsahu (`src/marke
 jméno vlastníka aktivity je nahrazené rolí „Vedoucí marketingu“). Stránka Marketingový plán zůstává
 pryč (kód v `src/marketing/` je, appka ukazuje jen Konkurenci).
 
-Avengers jsou připravené, ale commit zablokovala ochrana dat: vymyšlená čísla v
-`tests/fixtures/avengers-reference.json` (dlouhá desetinná místa) bere jako karty, telefony a rodná
-čísla a jedno spojení slov v nápovědě `src/avengers/AvengersView.tsx` jako jméno. Až Tereza schválí
-výjimku (pravidlo a test v `ochrana-dat/`), vrátí se `src/avengers/`, testy `tests/avengers*.test.ts`
-a `tests/fixtures/avengers-*.json` z commitu níže. Jediná úprava kódu: `CHANNEL_SECTIONS`,
-`channelSection` a `channelRank` přijdou do `src/avengers/channelTree.ts` (místo `src/lib/metrics.ts`).
+Avengers se vrátily týž den z commitu níže (`src/avengers/`, testy `tests/avengers*.test.ts`
+a `tests/fixtures/avengers-*.json`), vidí je jen seznam pro peníze. Ochrana dat jejich commit nejdřív
+zablokovala: vymyšlená čísla v `tests/fixtures/avengers-reference.json` (dlouhá desetinná místa) brala
+jako karty, telefony a rodná čísla a jedno spojení slov v nápovědě `src/avengers/AvengersView.tsx`
+jako jméno. Tereza schválila výjimku pro přesně tyhle dva soubory (`ochrana-dat/pravidla.json`, test
+v `ochrana-dat/test_hooks.py`). Jediná úprava kódu: `CHANNEL_SECTIONS`, `channelSection`
+a `channelRank` jsou v `src/avengers/channelTree.ts` (místo `src/lib/metrics.ts`).
 Do další appky zbývá dashboard, report a výsledky kampaní.
 
 Repozitář je veřejný: sem ani do další appky nepatří skutečná čísla, názvy souborů, odkazy na

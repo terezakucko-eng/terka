@@ -1,4 +1,4 @@
-import { Binoculars, CalendarDays, CalendarHeart, ChevronDown, LogOut, Monitor, Moon, Plus, Settings, Store, Sun, X } from 'lucide-react'
+import { Binoculars, CalendarDays, CalendarHeart, ChevronDown, LogOut, Monitor, Moon, Plus, Radar, Settings, Store, Sun, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { isDemo } from '../config'
 import { logOut } from '../data/store'
@@ -13,6 +13,7 @@ import { Button, cx, Hint, toggle } from './ui'
 /** The month and the year are one page with a switch. */
 const NAV: [View, string, typeof CalendarDays][] = [
   ['kalendar', 'Kalendář', CalendarDays],
+  ['avengers', 'Avengers', Radar],
   ['konkurence', 'Konkurence', Binoculars],
   ['nastaveni', 'Nastavení', Settings],
 ]
@@ -24,8 +25,10 @@ interface Props {
   filters: Filters
   onFilters: (f: Filters) => void
   showChannels: boolean
-  /** The filters of the plan: on the calendar and in the settings, not on Konkurence. */
+  /** The filters of the plan: on the calendar and in the settings, not on Avengers and Konkurence. */
   showFilters: boolean
+  /** Avengers are only for the people who see the money. */
+  showAvengers: boolean
   brandCounts: Map<string, number>
   person: Person
   photo: string | null
@@ -124,7 +127,7 @@ function ChannelFilter({ groups, all, picked, onChange }: { groups: ChannelGroup
   )
 }
 
-export function Sidebar({ view, onView, lists, filters, onFilters, showChannels, showFilters, brandCounts, person, photo, onNew, onClose }: Props) {
+export function Sidebar({ view, onView, lists, filters, onFilters, showChannels, showFilters, showAvengers, brandCounts, person, photo, onNew, onClose }: Props) {
   const brands = brandsOf(lists.domains)
   const countries = countriesOf(lists.domains)
   const go = (v: View) => {
@@ -154,7 +157,7 @@ export function Sidebar({ view, onView, lists, filters, onFilters, showChannels,
       </div>
 
       <nav aria-label="Pohledy" className="space-y-0.5">
-        {NAV.map(([v, label, Icon]) => {
+        {NAV.filter(([v]) => v !== 'avengers' || showAvengers).map(([v, label, Icon]) => {
           const on = view === v || (v === 'kalendar' && view === 'rok')
           return (
             <button

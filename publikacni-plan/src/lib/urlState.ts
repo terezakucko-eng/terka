@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { EMPTY_FILTERS, type Filters } from './filters'
 import { DEFAULT_LAYERS, type Layers, LAYERS_PARAM, layersFor, parseLayers, serializeLayers } from './layers'
 
-export type View = 'kalendar' | 'rok' | 'konkurence' | 'nastaveni'
+export type View = 'kalendar' | 'rok' | 'avengers' | 'konkurence' | 'nastaveni'
 export type ColorBy = 'kanal' | 'znacka'
 
 export interface ViewState {
@@ -18,9 +18,9 @@ export interface ViewState {
   layers: Layers
 }
 
-// Links to pages that are no longer here (dashboard, report, Avengers, marketing plan, list) open the calendar.
-// Konkurence came back on 8. 12. 2026 (Tereza), so its old links work again.
-const VIEWS: View[] = ['kalendar', 'rok', 'konkurence', 'nastaveni']
+// Links to pages that are no longer here (dashboard, report, marketing plan, list) open the calendar.
+// Avengers and Konkurence came back on 8. 12. 2026 (Tereza), so their old links work again.
+const VIEWS: View[] = ['kalendar', 'rok', 'avengers', 'konkurence', 'nastaveni']
 const list = (v: string | null) => (v ? v.split(',').filter(Boolean) : [])
 
 export function parse(search: string, now = new Date()): ViewState {
