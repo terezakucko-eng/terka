@@ -1,7 +1,18 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { backups, media } from "@/db/schema";
-import { KEEP_AUTO, backupFile, createBackup, listBackups, readBackup, weeklyBackupDue } from "@/domain/backup";
+import {
+  KEEP_AUTO,
+  REMIND_DAYS,
+  backupFile,
+  backupReminderDue,
+  createBackup,
+  lastBackupDownload,
+  listBackups,
+  markBackupDownloaded,
+  readBackup,
+  weeklyBackupDue,
+} from "@/domain/backup";
 import { makeUser, testDb } from "./helpers";
 
 let h: Awaited<ReturnType<typeof testDb>>;
@@ -39,5 +50,22 @@ describe("backups", () => {
     expect(list.filter((b) => b.kind === "auto")).toHaveLength(KEEP_AUTO);
     expect(list.filter((b) => b.kind === "manual")).toHaveLength(1);
     await h.db.delete(backups).where(eq(backups.kind, "manual"));
+  });
+
+  it("reminds once a month to download a backup, counting from the last download", async () => {
+    const day = 86_400_000;
+    const now = new Date("2026-12-06T10:00:00Z");
+    // never downloaded → remind right away
+    expect(await lastBackupDownload(h.db)).toBeNull();
+    expect(backupReminderDue(null, now)).toBe(true);
+    await markBackupDownloaded(h.db, now);
+    const last = await lastBackupDownload(h.db);
+    expect(last?.toISOString()).toBe(now.toISOString());
+    expect(backupReminderDue(last, new Date(now.getTime() + (REMIND_DAYS - 1) * day))).toBe(false);
+    expect(backupReminderDue(last, new Date(now.getTime() + REMIND_DAYS * day))).toBe(true);
+    // a new download moves it on
+    const later = new Date(now.getTime() + 40 * day);
+    await markBackupDownloaded(h.db, later);
+    expect(backupReminderDue(await lastBackupDownload(h.db), new Date(later.getTime() + day))).toBe(false);
   });
 });

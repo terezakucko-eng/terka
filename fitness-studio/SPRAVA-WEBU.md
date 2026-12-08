@@ -78,7 +78,8 @@ v administraci, ne v kódu.
 - **Kód:** je na GitHubu. Pro jistotu si občas stáhni zip: GitHub → Code → Download ZIP.
 - **Data:** web si každý týden dělá zálohu sám, ale ukládá ji do té samé databáze. Proto si ji
   **jednou za měsíc stáhni** na svůj disk: Administrace → **Nastavení → Zálohy dat →
-  Zálohovat teď → Stáhnout**. Soubor obsahuje osobní údaje klientů – nikomu ho neposílej.
+  Zálohovat teď → Stáhnout**. Když od posledního stažení uplyne měsíc, připomene se to na
+  Přehledu v administraci. Soubor obsahuje osobní údaje klientů – nikomu ho neposílej.
 - Fotky nahrané přes administraci v týdenní záloze nejsou (jen jejich popis) – jsou jen
   v databázi. Neon umí databázi vrátit do bodu v čase (podle tarifu hodiny až dny zpět).
 - **Klíče a hesla** z Vercelu (Settings → Environment Variables) měj opsané ve správci hesel.

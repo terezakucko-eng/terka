@@ -81,6 +81,24 @@ export async function backupFile(db: Executor, id: string) {
   return b ?? null;
 }
 
+const DOWNLOADED = "backupDownloadedAt";
+/** Days after the last download when the overview reminds the admin to save a fresh backup off the web. */
+export const REMIND_DAYS = 30;
+
+/** When a backup was last downloaded from Nastavení (null = never). */
+export async function lastBackupDownload(db: Executor) {
+  const [row] = await db.select().from(settings).where(eq(settings.key, DOWNLOADED));
+  return typeof row?.value === "string" ? new Date(row.value) : null;
+}
+
+export async function markBackupDownloaded(db: Executor, now = new Date()) {
+  const value = now.toISOString();
+  await db.insert(settings).values({ key: DOWNLOADED, value }).onConflictDoUpdate({ target: settings.key, set: { value } });
+}
+
+/** Monthly reminder on the overview: nothing downloaded yet, or the last download is a month old. */
+export const backupReminderDue = (last: Date | null, now = new Date()) => !last || now.getTime() - last.getTime() >= REMIND_DAYS * DAY;
+
 /** Parsed content of a backup (tests, manual restore). */
 export const readBackup = (data: Buffer) =>
   JSON.parse(gunzipSync(data).toString("utf8")) as { app: string; version: number; createdAt: string; tables: Record<string, Record<string, unknown>[]> };
