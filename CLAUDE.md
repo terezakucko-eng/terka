@@ -15,8 +15,20 @@ Zdroj: https://ruzovyslon.visualbook.pro/graficke-prvky a /strategie-znacky. Pla
 
 - Každý výstup (bannery, CTA, pusinky, písmo, barvy) se dělá podle visualbooku a jeho předlohy ve Figmě, ne podle starších vlastních verzí.
 - PPC šablona: visualbook → „Šablona pro tvorbu online materiálů“ → Figma „Růžový slon – PPC bannery“ (soubor UGE0CqhJGxVgmJ7eKLMyHZ). Web: Figma „Růžový Slon – Web“ (Qxa4atOxLOaraQ1cmPoY7B).
+- **Velikost a polohu pusinky, produktů a pozadí brát vždy ze šablon bannerů v této Figmě, ne odhadem** (Tereza, 6. 12. 2026: „zapamatuj si, že to máš dělat podle šablon“). Před každým bannerem se podívat na stránky šablon (2026_08 Volný prostor pro návrh, Fotka produktu, Tmavá varianta, 2026_06 Vánoce) a převzít z nich rozměry:
+  - Pusinka se slevou („Label“): HP 1350 × 480 šířka 346 (v šabloně x 488, y 63), mobil 599 × 767 šířka 255 vpravo (x 321, y 346), Firmy.cz 900 × 600 šířka 323. Polohu doladit k produktu podle pravidla „lehounce za, nebo s jasnou mezerou“.
+  - Produkty jsou velké a vyplňují pravou část (na HP až ~580 px vysoko, smí přetéct spodní a pravý okraj).
+  - Rozmazaná pusinka v pozadí („Kiss“): HP 914 × 620 na x 581, y −57; mobil 914 × 620 na x −171, y 295; Firmy.cz 781 × 530 na x 59, y 35. Rozmazání ~30 px.
+  - Pozadí a barva pusinky jen podle „🎨 Colors › Doporučené kombinace“. HP šablona: Purpurová 20 (#E5D6E7) a bílá pusinka na 80 %. Tmavá varianta: #240A49 a pusinka Purpurová (#7E3386) na 60 %, nadpis Purpurová 10 (#F2EBF3), ostatní text bílý, CTA #DC004E. Gradienty mají barvu 20 vlevo dole a bílou vpravo nahoře. Tereza 6. 12. 2026 zvolila pro „Přání po Vánocích“ světlý Gradient Fuchsiová (#F0D6E9 → bílá, bílá pusinka) a má ho radši než ploché pozadí. Bílé prvky ilustrace (lem ponožky) v něm splývají, proto jim dát jemný obrys Purpurová 40 (#CBADCF).
 - **Texty vždy podle visualbooku a nikdy jinak** (Tereza, 6. 12. 2026). Tón podle „Strategie značky“ (otevřeně, s respektem, bez studu, konkrétní přínos, nic infantilního ani vulgárního). Styl podle Figma šablon: krátký nadtitulek, nadpis jako jasné sdělení, podnadpis s konkrétním přínosem v tykání, CTA „CHCI …“.
 - Visualbook je za heslem. Heslo je jen v lokálním souboru `.vbpw` ve scratchpadu této konverzace, nikdy ho nedávat do repozitáře, commitů ani jinam.
+
+## Odborné podklady ze složky OSOBNÍ na Disku (Tereza, 6. 12. 2026)
+
+Tereza chce, abych je při práci průběžně používala (zdůvodnění kampaní, briefy, plánování médií). Složka OSOBNÍ na jejím Disku: lekce „marketing prednaska v22.pdf“ (Karel Novotný), workshop „Za_opomenou_medialni_agentury.pdf“ (WPP Media), „marketing strategicky zapis standalone.html“ (strategický zápis z přednášky Michala Pastiera; přes konektor nejde stáhnout, Tereza ho vložila do konverzace). Výtahy jsou v `brand-radce/znalosti/`. Visualbook má vždy přednost, tohle je obecný rámec.
+- Nejčastěji použitelné: pravidlo 95 / 5 a mentální dostupnost, přání místo potřeby, dát zákazníkovi omluvu pro nákup, výrazné kódy značky a konzistence místo unikátnosti, substituty (o Valentýnu a Vánocích soutěžíme s kyticí, bonboniérou, ponožkami), první dvě sekundy rozhodují, maskot jako naháněč, filtr „Komu, tím, prospějete, co?!“.
+- Z Pastiera (`pastier-strategicky-zapis.md`): lovit strachy, ne vlastnosti, a odblokovat je pozitivním opakem (strach do textu nepsat); značka a sdělení v první sekundě, nejvýš čtyři kódy; konzistence kódů; kupóny a slevy v nepřetržitém sledu snižují ochotu platit plnou cenu, lepší je dárek k nákupu; předkládat jedno doporučení, ne tři varianty; nikdy si nedělat legraci ze zákazníků.
+- Z workshopu WPP (`media-agentura.md`): kanály porovnávat na stejné jednotce (vCPM, CPCV = CPM / 1000 / (viditelnost × dokoukanost)), ne na holém CPM; na mobilu má story výrazně nižší viditelnost než feed; atribuci Googlu a Mety nebrat jako jediný důkaz; termíny bookingu (OOH 3–4 měsíce předem, TV 1,5 měsíce, online 1 měsíc); brief = obchodní problém, cíl, cílová skupina, načasování, rozpočet; nezapomínat na lidi 45–64 let. Erotiku a pravidla platforem pro citlivé kategorie prezentace neřeší.
 
 ## Pusinka se slevou na bannerech (Tereza, 5. 12. 2026)
 
