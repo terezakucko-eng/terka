@@ -10,12 +10,14 @@ import { memberRewardNotes } from "@/domain/member-rewards";
 import { pragueLocalToDate } from "@/lib/dates";
 import { popupOver, popupSlot } from "@/lib/popup-seen";
 import { getSettings } from "@/lib/settings";
-import { NOW, makeProduct, makeSession, makeUser, testDb } from "./helpers";
+import { NOW, makeProduct, makeSession, makeUser, testDb, withoutSonicka } from "./helpers";
 
 let h: Awaited<ReturnType<typeof testDb>>;
 let reformer: ClassType;
 beforeAll(async () => {
   h = await testDb();
+  // the state before Zumba pro Soničku took the bar and the pop-up for a day (0208)
+  await withoutSonicka(h.db);
   const s = await makeSession(h.db);
   [reformer] = await h.db.update(classTypes).set({ slug: "reformer-fusion", name: "Reformer fusion", memberSurcharge: 25000 }).where(eq(classTypes.id, s.classTypeId)).returning();
 });
