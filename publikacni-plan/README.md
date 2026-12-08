@@ -50,12 +50,19 @@ firemním účtem, Google Tabulky se připojovat nemusí (na iPadu se otevře je
   publikací zůstane, jen nepůjde vybrat znovu), *Co sledujeme*, *Kdo vidí peníze* (mění jen správci seznamu) a
   *Přenést plán z tabulky* (jen správci seznamu pro peníze; dokud seznam správce nemá, kdokoli z týmu).
   Kód: `src/components/SettingsView.tsx`.
+- **Konkurence** (`?v=konkurence`, celý tým): report akcí konkurence (shrnutí, co dělali loni
+  v příštích týdnech, slevy, podíl hlasu, objednávky e-shopů CZ a SK proti naší skupině) a ruční
+  zápisy. Čte list Konkurence v tabulce *Marketingový plán – data* a starší tabulky *Sledování
+  konkurence*; tlačítko **Zapsat akci konkurence** zapíše řádek do tabulky Marketingového plánu.
+  Kód: `src/marketing/` (stránka Marketingový plán v něm zůstala, ale appka ji neukazuje).
+- Konkurence se vrátila 8. 12. 2026 ve stavu z 5. 12. 2026 (Tereza: „jak jsme měli“). Avengers se
+  vrátí, až ochrana dat dostane výjimku pro vymyšlená testovací čísla (hook je bere jako karty a telefony).
 - **Co v appce už není**: samostatné akce (jsou z nich publikace s kanálem ze skupiny Kampaně),
   přetahování v kalendáři, Seznam s exportem do CSV, šablony publikací, záloha, „Přidat z faktur“,
-  export plánu do tabulky, skript *Plán do appky*; dřív i dashboard, měsíční report, Avengers,
-  stránka Konkurence a vyhodnocení kampaní; Marketingový plán a jeho vrstvy v kalendáři
-  (Marketingový plán, Konkurence). Staré odkazy (`?v=seznam`, `?v=dashboard`, `?v=marketing`…)
-  otevřou kalendář. Co kde bylo a jak to vrátit: `docs/dalsi-appka.md`.
+  export plánu do tabulky, skript *Plán do appky*; dřív i dashboard, měsíční report, Avengers (zatím) a
+  vyhodnocení kampaní; Marketingový plán a jeho vrstvy v kalendáři (Marketingový plán, Konkurence). Staré
+  odkazy (`?v=seznam`, `?v=dashboard`, `?v=marketing`…) otevřou kalendář. Co kde bylo a jak to
+  vrátit: `docs/dalsi-appka.md`.
 
 - **Filtr Kanály** je po skupinách (Newsletter a SMS, Web a e-shop, Instagram, Výkon a partneři,
   Offline, Kampaně, Ostatní). Zaškrtávátko u skupiny označí nebo zruší celou skupinu najednou, šipka

@@ -34,10 +34,15 @@ describe('calendar layers in the address', () => {
 })
 
 describe('pages that left the plan', () => {
-  it('opens the calendar for an old link to the dashboard, the report, Avengers, the competition, the marketing plan or the list', () => {
-    for (const v of ['dashboard', 'report', 'avengers', 'konkurence', 'marketing', 'seznam']) expect(parse(`?v=${v}&m=2026-12`).view).toBe('kalendar')
+  it('opens the calendar for an old link to the dashboard, the report, Avengers, the marketing plan or the list', () => {
+    for (const v of ['dashboard', 'report', 'avengers', 'marketing', 'seznam']) expect(parse(`?v=${v}&m=2026-12`).view).toBe('kalendar')
     expect(parse('?v=rok').view).toBe('rok')
     expect(parse('?v=nastaveni').view).toBe('nastaveni')
+  })
+
+  it('opens Konkurence again, old links too', () => {
+    expect(parse('?v=konkurence').view).toBe('konkurence')
+    expect(serialize(parse('?v=konkurence&m=2026-12'))).toBe('?v=konkurence&m=2026-12')
   })
 
   it('ignores what links from the time of the yearly plan chose: its mode and its colors by plan item', () => {

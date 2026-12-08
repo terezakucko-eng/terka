@@ -24,6 +24,7 @@ import {
 } from './lib/model'
 import { money } from './lib/parse'
 import { useUrlState } from './lib/urlState'
+import { MarketingView } from './marketing/MarketingView'
 
 export default function App() {
   const auth = useAuth()
@@ -146,6 +147,7 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
       filters={filters}
       onFilters={(f) => update({ filters: f })}
       showChannels={view !== 'nastaveni'}
+      showFilters={view !== 'konkurence'}
       brandCounts={brandCounts}
       person={person}
       photo={photo}
@@ -292,6 +294,8 @@ function Planner({ person, photo }: { person: Person; photo: string | null }) {
               <h1 className="font-display text-3xl leading-tight font-semibold tracking-tight text-ink sm:text-4xl">Nastavení</h1>
               <SettingsView lists={lists} tracking={tracking} person={person} access={access} />
             </>
+          ) : view === 'konkurence' ? (
+            <MarketingView person={person} only="konkurence" />
           ) : (
             calendar
           )}
