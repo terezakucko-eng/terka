@@ -109,6 +109,7 @@ export default async function AdminSchedule({ searchParams }: PageProps<"/admin/
                   <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-les/70">
                     {s.isFree && <Badge tone="gold">Zdarma</Badge>}
                     {s.ribbon && <CharityBadge />}
+                    {s.badge && <Badge tone="solid">{s.badge}</Badge>}
                     {s.status === "cancelled" && <Badge tone="red">Zrušeno</Badge>}
                     <span>{s.instructor?.name ?? "Bez lektora"}</span>
                   </div>
@@ -137,7 +138,8 @@ export default async function AdminSchedule({ searchParams }: PageProps<"/admin/
             <Td>
               <span className="mr-2 inline-block size-2 rounded-full" style={{ background: s.classType.color }} />
               {s.ribbon && <Ribbon className="mr-1 size-4 align-[-3px]" />}
-              <strong>{s.classType.name}</strong> {s.isFree && <Badge tone="gold">Zdarma</Badge>} {s.ribbon && <CharityBadge />}
+              <strong>{s.classType.name}</strong> {s.isFree && <Badge tone="gold">Zdarma</Badge>} {s.ribbon && <CharityBadge />}{" "}
+              {s.badge && <Badge tone="solid">{s.badge}</Badge>}
             </Td>
             <Td>{s.instructor?.name ?? "—"}</Td>
             <Td>

@@ -73,6 +73,11 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
         <div className="mt-8 grid gap-10 lg:grid-cols-[1.2fr_1fr]">
           <div>
             <Eyebrow className="text-zlato">{formatDay(s.startsAt)}</Eyebrow>
+            {s.badge && s.status !== "cancelled" && (
+              <p className="mt-4">
+                <span className="inline-flex rounded-full bg-gold px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-les">{s.badge}</span>
+              </p>
+            )}
             <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-6xl">
               {s.ribbon && <Ribbon className="mr-2 size-[0.9em] align-[-0.1em]" />}
               {ct.name}

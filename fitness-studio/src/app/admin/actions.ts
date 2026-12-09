@@ -387,6 +387,7 @@ async function sessionValues(fd: FormData) {
       ribbon: field.bool(fd, "ribbon"),
       room: field.optional(fd, "room"),
       title: field.optional(fd, "title"),
+      badge: field.optional(fd, "badge")?.slice(0, 40) ?? null,
       note: field.optional(fd, "note"),
       bookingOpensAt: opensAtFrom(fd),
     },
