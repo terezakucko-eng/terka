@@ -313,6 +313,8 @@ export const classSessions = pgTable(
     room: text("room"),
     /** Vlastní název termínu (např. „Dýňový brunch“); null = název lekce */
     title: text("title"),
+    /** Štítek u termínu v rozvrhu (např. „🎄 Christmas edition“); null = bez štítku */
+    badge: text("badge"),
     note: text("note"),
     /** Rezervace otevřít už od (akce, brunch…); null = podle běžného rezervačního okna */
     bookingOpensAt: timestamp("booking_opens_at", { withTimezone: true }),

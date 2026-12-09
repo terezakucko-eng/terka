@@ -74,6 +74,11 @@ export function SessionFields({
           <Input name="title" defaultValue={s?.title ?? ""} />
         </Field>
       </div>
+      <div className="sm:col-span-2">
+        <Field label="Štítek v rozvrhu" hint="Nepovinné. Krátký text, klidně s emoji – např. „🎄 Christmas edition“. Prázdné = bez štítku.">
+          <Input name="badge" maxLength={40} defaultValue={s?.badge ?? ""} />
+        </Field>
+      </div>
       <div className="sm:col-span-2 lg:col-span-4">
         <Field label="Poznámka pro klienty">
           <Textarea name="note" rows={2} defaultValue={s?.note ?? ""} />

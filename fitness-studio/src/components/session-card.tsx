@@ -85,6 +85,7 @@ export function SessionCard({
         {s.classType.level && s.classType.level !== "Pro všechny" && s.status !== "cancelled" && <Badge>{s.classType.level}</Badge>}
         {s.isFree && s.status !== "cancelled" && <Badge tone="gold">Zdarma</Badge>}
         {s.ribbon && s.status !== "cancelled" && <CharityBadge />}
+        {s.badge && s.status !== "cancelled" && <Badge tone="solid">{s.badge}</Badge>}
       </div>
     </Link>
   );
