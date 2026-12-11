@@ -20,8 +20,8 @@
     langs: ['CZ', 'SK'], lang: 'CZ', fmt: 'hp-d', T: { CZ: { ...SAMPLE.CZ }, SK: { ...SAMPLE.SK } },
     on: {}, ov: {}, shadow: true, slon: { rs: 'none', ks: 'maskot' }, sel: 'scene',
     imgMeta: [
-      { id: 'ukazka-akuwand', name: 'Ukázka: AkuWand Next Gen', rel: 1, bg: false, src: 'assets/ukazka-akuwand.webp' },
-      { id: 'ukazka-lemon', name: 'Ukázka: Lemon Pulse', rel: 0.55, bg: false, src: 'assets/ukazka-lemon-pulse.webp' },
+      { id: 'ukazka-akuwand', name: 'Ukázka: AkuWand Next Gen', rel: 1, cm: 30, bg: false, src: 'assets/ukazka-akuwand.webp' },
+      { id: 'ukazka-lemon', name: 'Ukázka: Lemon Pulse', rel: 0.55, cm: 12, bg: false, src: 'assets/ukazka-lemon-pulse.webp' },
     ],
   };
   try { const sv = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (sv && sv.T) S = Object.assign(S, sv); } catch (e) { /* bez uložení */ }
@@ -43,7 +43,7 @@
   function persist() {
     clearTimeout(saveT);
     saveT = setTimeout(() => {
-      S.imgMeta = IMGS.map(({ id, name, rel, bg, src, rot, z }) => ({ id, name, rel, bg, src, rot, z }));
+      S.imgMeta = IMGS.map(({ id, name, rel, bg, src, rot, z, cm }) => ({ id, name, rel, bg, src, rot, z, cm }));
       try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) { /* plné nebo zakázané úložiště */ }
     }, 400);
     record();
@@ -51,7 +51,7 @@
 
   // ---------- krok zpět / znovu ----------
   const IMGCACHE = new Map(); // id → {el, url}, aby šly vrátit i odebrané obrázky
-  const snapshot = () => JSON.stringify(Object.assign({}, S, { imgMeta: IMGS.map(({ id, name, rel, bg, src, rot, z }) => ({ id, name, rel, bg, src, rot, z })) }));
+  const snapshot = () => JSON.stringify(Object.assign({}, S, { imgMeta: IMGS.map(({ id, name, rel, bg, src, rot, z, cm }) => ({ id, name, rel, bg, src, rot, z, cm })) }));
   let H = [], HI = -1, applying = false, histT = null;
   function record(now) {
     if (applying) return;
@@ -75,7 +75,7 @@
       for (const m of (S.imgMeta || [])) { const c = await imgFor(m); if (c) list.push(Object.assign({}, m, c)); }
       IMGS = list;
       $('#camp').value = S.camp || ''; $('#shadow').checked = S.shadow !== false;
-      refreshBrand(); buildImgList(); reqGallery(0);
+      await ensureKissImg(); refreshBrand(); buildImgList(); reqGallery(0);
       try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) { /* bez uložení */ }
     } finally { applying = false; }
     if (!keepHistory) record(true);
@@ -94,7 +94,8 @@
   function combo() {
     if (S.brand !== 'rs') return presetOf();
     const L = look(), b = D.BG_OPTS.find((x) => x.id === L.bg) || D.BG_OPTS[0], k = D.KISS_OPTS.find((x) => x.id === L.kiss) || D.KISS_OPTS[1];
-    return { id: 'look', name: b.name + ' + ' + k.name, bg: b.c, bg2: b.c2 || null, grad: !!b.c2, kiss: k.c, kiss2: k.c2 || null, kdir: L.kdir || 'diag', kint: L.kint != null ? L.kint : (k.c2 ? 1 : 0), ko: L.ko != null ? L.ko : 1, dark: !!b.dark, t: b.dark ? D.DARK_TEXT : D.LIGHT_TEXT };
+    const foto = L.kiss === 'foto' && A.kissimg && A.kissimgId === L.kimg;
+    return { id: 'look', kimgEl: foto ? A.kissimg : null, ksoft: L.ksoft != null ? L.ksoft : 0.35, name: b.name + ' + ' + (foto ? 'obrázek v pusince' : k.name), bg: b.c, bg2: b.c2 || null, grad: !!b.c2, kiss: k.c, kiss2: k.c2 || null, kdir: L.kdir || 'diag', kint: L.kint != null ? L.kint : (k.c2 ? 1 : 0), ko: L.ko != null ? L.ko : 1, dark: !!b.dark, t: b.dark ? D.DARK_TEXT : D.LIGHT_TEXT };
   }
   const lookEq = (a, b) => a && b && a.bg === b.bg && a.kiss === b.kiss && Math.abs((a.ko || 1) - (b.ko || 1)) < 0.01;
   const fmts = () => D.FORMATS.filter((f) => f.brand === S.brand);
@@ -118,11 +119,40 @@
   const status = (t) => { $('#status').textContent = t; };
   function loadImg(src) { return new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }); }
 
+  // Skutečné velikosti: v obrázku se změří nejdelší osa produktu (hlavní osa neprůhledných pixelů),
+  // takže nevadí naklonění ani průhledný okraj. Výška obrázku v cm = výška v px × cm / délka osy v px.
+  const axisCache = new WeakMap();
+  function axisPx(el) {
+    if (axisCache.has(el)) return axisCache.get(el);
+    const W = el.naturalWidth, H = el.naturalHeight, k = Math.min(1, 300 / Math.max(W, H)), w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
+    let len = Math.max(W, H);
+    try {
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.drawImage(el, 0, 0, w, h);
+      const d = x.getImageData(0, 0, w, h).data; let n = 0, sx = 0, sy = 0; const pts = [];
+      for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) if (d[(y * w + i) * 4 + 3] > 40) { pts.push(i, y); sx += i; sy += y; n++; }
+      if (n > 10) {
+        const mx = sx / n, my = sy / n; let a = 0, b = 0, cc = 0;
+        for (let i = 0; i < pts.length; i += 2) { const dx = pts[i] - mx, dy = pts[i + 1] - my; a += dx * dx; b += dx * dy; cc += dy * dy; }
+        const th = 0.5 * Math.atan2(2 * b, a - cc), ux = Math.cos(th), uy = Math.sin(th);
+        let lo = Infinity, hi = -Infinity;
+        for (let i = 0; i < pts.length; i += 2) { const p = (pts[i] - mx) * ux + (pts[i + 1] - my) * uy; if (p < lo) lo = p; if (p > hi) hi = p; }
+        len = (hi - lo + 1) / k;
+      }
+    } catch (e) { /* bez přístupu k pixelům: delší strana obrázku */ }
+    axisCache.set(el, len); return len;
+  }
+  function imgsForRender() {
+    if (!S.realSize) return IMGS;
+    const hcm = IMGS.map((i) => (i.el && !i.bg && i.cm > 0 ? i.el.naturalHeight * i.cm / axisPx(i.el) : null));
+    const max = Math.max(0, ...hcm.filter(Boolean));
+    if (!max) return IMGS;
+    return IMGS.map((i, n) => (hcm[n] ? Object.assign({}, i, { rel: hcm[n] / max }) : i));
+  }
   function renderTo(cv, f, lang, scale, guides) {
     cv.width = Math.max(1, Math.round(f.W * scale)); cv.height = Math.max(1, Math.round(f.H * scale));
     const ctx = cv.getContext('2d');
     const T = Object.assign({}, textsFor(lang));
-    return D.render(ctx, f, { lang, T, combo: combo(), brand: brand(), imgs: IMGS, slonEl: slonEl(), lampaEl: lampaEl(), assets: A, ov: S.ov[f.id] || {}, scale: cv.width / f.W, guides, sel: S.sel, shadow: S.shadow });
+    return D.render(ctx, f, { lang, T, combo: combo(), brand: brand(), imgs: imgsForRender(), realSize: !!S.realSize, slonEl: slonEl(), lampaEl: lampaEl(), assets: A, ov: S.ov[f.id] || {}, scale: cv.width / f.W, guides, sel: S.sel, shadow: S.shadow });
   }
 
   // ---------- kontrola textů podle pravidel značky ----------
@@ -155,11 +185,12 @@
     const items = textChecks(lang).concat(lastInfo.warn.map((w) => ['warn', w]));
     if (!f.txt) items.unshift(['ok', f.id === 'google' ? 'Bez textu, slevy, ceny a loga: pravidla Google pro titulní fotku.' : 'Bez textu a bez loga, jen scéna a pusinka se slevou.']);
     if (!IMGS.some((i) => i.el && !i.bg)) items.push(['warn', 'Scéna je prázdná. Nahraj produkty bez pozadí v záložce Scéna.']);
+    if (S.realSize) IMGS.filter((i) => i.el && !i.bg && !(i.cm > 0)).forEach((i) => items.push(['warn', `U produktu „${i.name}“ chybí délka v cm, proto se nevykreslí ve skutečném poměru.`]));
     if (S.brand === 'rs' && S.slon.rs !== 'none' && S.slon.rs !== 's-darkem' && S.lampa && S.lampa !== 'none') items.push(['warn', 'Oficiální slon už lampu drží. Druhá lampa vedle něj je navíc, nech jen jednu.']);
     if (S.brand === 'rs') {
       const C = combo(), lum = (h) => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
-      if (C.kiss && Math.abs(lum(C.kiss) - lum(C.bg)) < 0.03 && Math.abs(lum(C.kiss2 || C.kiss) - lum(C.bg2 || C.bg)) < 0.03) items.push(['warn', 'Pusinka v pozadí skoro splývá s pozadím (visualbook: nedostatečný kontrast).']);
-      if (C.kiss && !C.dark && lum(C.kiss) < 0.6) items.push(['warn', 'Pusinka v pozadí je moc sytá (visualbook: příliš sytá barva pusinky).']);
+      if (C.kiss && !C.kimgEl && Math.abs(lum(C.kiss) - lum(C.bg)) < 0.03 && Math.abs(lum(C.kiss2 || C.kiss) - lum(C.bg2 || C.bg)) < 0.03) items.push(['warn', 'Pusinka v pozadí skoro splývá s pozadím (visualbook: nedostatečný kontrast).']);
+      if (C.kiss && !C.kimgEl && !C.dark && lum(C.kiss) < 0.6) items.push(['warn', 'Pusinka v pozadí je moc sytá (visualbook: příliš sytá barva pusinky).']);
     }
     if (!items.some((i) => i[0] !== 'ok')) items.push(['ok', 'Formát sedí na mřížku a pravidla značky.']);
     const box = $('#check'); box.textContent = '';
@@ -297,7 +328,13 @@
       pick.title = 'Posun tažením a velikost jen tohoto produktu v aktivním formátu';
       pick.addEventListener('click', () => { S.sel = 'item:' + it.id; S.lock = S.sel; buildImgList(); syncSize(); reqMain(); persist(); });
       ctl2.append(rot, rv, up, dn, pick);
-      ctl.append(r, bgl); mid.append(nm, ctl, ctl2);
+      const cmL = document.createElement('label'); cmL.className = 'cm';
+      const cm = document.createElement('input'); cm.type = 'number'; cm.min = '0.5'; cm.max = '300'; cm.step = '0.1'; cm.inputMode = 'decimal'; cm.value = it.cm || ''; cm.placeholder = 'cm';
+      cm.setAttribute('aria-label', 'Nejdelší rozměr produktu v cm: ' + it.name);
+      cm.addEventListener('input', () => { const v = parseFloat(String(cm.value).replace(',', '.')); it.cm = v > 0 ? v : null; rerender(); });
+      cmL.append(document.createTextNode('délka'), cm, document.createTextNode('cm'));
+      cmL.hidden = !S.realSize; r.hidden = !!S.realSize;
+      ctl.append(r, cmL, bgl); mid.append(nm, ctl, ctl2);
       const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', 'Odebrat ' + it.name);
       x.addEventListener('click', () => { IMGS = IMGS.filter((i) => i !== it); buildImgList(); rerender(); status('Obrázek odebrán. Vrátíš ho tlačítkem Krok zpět.'); });
       li.append(im, mid, x); ul.appendChild(li);
@@ -321,6 +358,8 @@
   drop.addEventListener('drop', (e) => addFiles([...(e.dataTransfer ? e.dataTransfer.files : [])]));
   $('#shadow').checked = S.shadow !== false;
   $('#shadow').addEventListener('change', (e) => { S.shadow = e.target.checked; rerender(); });
+  $('#realSize').checked = !!S.realSize;
+  $('#realSize').addEventListener('change', (e) => { S.realSize = e.target.checked; buildImgList(); syncSize(); rerender(); });
   function buildSlon() {
     const sel = $('#slon'); sel.textContent = '';
     const opts = S.brand === 'ks' ? [['none', 'Bez maskota'], ['maskot', 'Maskot (3D kondom v brýlích)']] : [['none', 'Bez slona'], ['zakladni', 'Slon v základní variantě (s lampou)'], ['s-pomuckou', 'Slon s pomůckou (s lampou)'], ['s-darkem', 'Slon v základní variantě s dárkem (bez kouře, lampy a pařezu)']];
@@ -339,8 +378,9 @@
   const itemId = () => (String(S.sel).startsWith('item:') ? S.sel.slice(5) : null);
   function selOv(create) {
     const f = fmt(), id = itemId();
-    if (!create) { const o = S.ov[f.id] || {}; return (id ? (o.items || {})[id] : o[S.sel]) || {}; }
+    if (!create) { const o = S.ov[f.id] || {}; return (id ? (S.realSize ? o.scene : (o.items || {})[id]) : o[S.sel]) || {}; }
     const o = ovOf(f);
+    if (id && S.realSize) return o.scene || (o.scene = {});
     if (id) { o.items = o.items || {}; return o.items[id] || (o.items[id] = {}); }
     return o[S.sel] || (o[S.sel] = {});
   }
@@ -348,9 +388,9 @@
     document.querySelectorAll('#selPick button').forEach((b) => b.classList.toggle('on', b.dataset.sel === S.sel));
     document.querySelectorAll('#imgList li').forEach((li, n) => { const it = IMGS[n]; if (it) li.classList.toggle('on', S.sel === 'item:' + it.id); });
     const id = itemId(), it = id && IMGS.find((i) => i.id === id);
-    $('#sizeLbl').textContent = it ? 'Velikost: ' + it.name : 'Velikost';
+    $('#sizeLbl').textContent = it ? (S.realSize ? 'Velikost všech produktů (skutečný poměr)' : 'Velikost: ' + it.name) : 'Velikost';
     const f = fmt(), o = selOv(false);
-    $('#sizeWrap').hidden = S.sel === 'kiss';
+    $('#sizeWrap').hidden = false;
     $('#size').value = Math.round((o.s || 1) * 100); $('#sizeVal').textContent = Math.round((o.s || 1) * 100) + ' %';
   }
   $('#size').addEventListener('input', (e) => { selOv(true).s = e.target.value / 100; $('#sizeVal').textContent = e.target.value + ' %'; rerender(); });
@@ -389,7 +429,8 @@
     if (!k) return;
     const changed = S.sel !== k; S.lock = null; // zámek z tlačítka platí jen pro jeden tah
     S.sel = k; drag = { k, x, y, sx: e.clientX, sy: e.clientY, scale: f.W / r.width };
-    drag.o = selOv(true); drag.dx0 = drag.o.dx || 0; drag.dy0 = drag.o.dy || 0;
+    if (String(k).startsWith('item:')) { const o = ovOf(f); o.items = o.items || {}; drag.o = o.items[k.slice(5)] || (o.items[k.slice(5)] = {}); } else drag.o = selOv(true);
+    drag.dx0 = drag.o.dx || 0; drag.dy0 = drag.o.dy || 0;
     if (changed) { buildImgList(); syncSize(); }
     cv.setPointerCapture(e.pointerId); cv.classList.add('drag'); reqMain();
   });
@@ -434,6 +475,30 @@
   }
   $('#kint').addEventListener('input', (e) => { look().kint = e.target.value / 100; $('#kintVal').textContent = e.target.value + ' %'; markCombos(); rerender(); });
   document.querySelectorAll('#kdir button').forEach((b) => b.addEventListener('click', () => { look().kdir = b.dataset.dir; document.querySelectorAll('#kdir button').forEach((x) => x.classList.toggle('on', x === b)); rerender(); }));
+  async function ensureKissImg() {
+    const L = S.look || {};
+    if (!L.kimg) { A.kissimg = null; A.kissimgId = null; return; }
+    if (A.kissimgId === L.kimg && A.kissimg) return;
+    const blob = await idb.get('kiss:' + L.kimg); if (!blob) { A.kissimg = null; A.kissimgId = null; return; }
+    A.kissimg = await loadImg(URL.createObjectURL(blob)); A.kissimgId = A.kissimg ? L.kimg : null;
+  }
+  function syncKissImg() {
+    const L = look(), on = L.kiss === 'foto';
+    $('#kimgThumb').hidden = !A.kissimg; if (A.kissimg) $('#kimgThumb').src = A.kissimg.src;
+    $('#kimgUse').checked = on; $('#kimgUse').disabled = !A.kissimg; $('#kimgDel').hidden = !A.kissimg;
+    $('#ksoftWrap').hidden = !on;
+    $('#ksoft').value = Math.round((L.ksoft != null ? L.ksoft : 0.35) * 100); $('#ksoftVal').textContent = $('#ksoft').value + ' %';
+  }
+  $('#kimgFile').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f || !f.type.startsWith('image/')) return;
+    const id = 'k' + Date.now().toString(36); await idb.put('kiss:' + id, f);
+    const L = look(); L.kimg = id; L.kiss = 'foto'; await ensureKissImg();
+    status('Obrázek je v pusince. Velikost pusinky změníš v záložce Scéna (Rozmazaná pusinka), posuneš ji tažením.');
+    buildCombos(); rerender();
+  });
+  $('#kimgUse').addEventListener('change', (e) => { const L = look(); L.kiss = e.target.checked ? 'foto' : 'bila'; buildCombos(); rerender(); });
+  $('#kimgDel').addEventListener('click', () => { const L = look(); L.kimg = null; if (L.kiss === 'foto') L.kiss = 'bila'; A.kissimg = null; A.kissimgId = null; buildCombos(); rerender(); });
+  $('#ksoft').addEventListener('input', (e) => { look().ksoft = e.target.value / 100; $('#ksoftVal').textContent = e.target.value + ' %'; rerender(); });
   $('#ko').addEventListener('input', (e) => { look().ko = e.target.value / 100; $('#koVal').textContent = e.target.value + ' %'; markCombos(); rerender(); });
   function markCombos() { document.querySelectorAll('#combos .combo').forEach((b) => { const c = brand().combos.find((x) => x.id === b.dataset.id); b.classList.toggle('on', S.brand === 'rs' ? lookEq(c && c.look, look()) : c && c.id === presetOf().id); }); }
   function buildCombos() {
@@ -447,7 +512,7 @@
       b.append(sw, nm); b.addEventListener('click', () => { S.combo[S.brand] = c.id; if (c.look) S.look = Object.assign({}, c.look); buildCombos(); rerender(); });
       box.appendChild(b);
     });
-    markCombos(); buildLook();
+    markCombos(); buildLook(); if (S.brand === 'rs') syncKissImg();
   }
 
   // ---------- formáty ----------
@@ -581,6 +646,7 @@
   $('#btnBackup').addEventListener('click', async () => {
     const images = {};
     for (const it of IMGS) { if (it.src) continue; const blob = await idb.get(it.id) || await fetch(it.url).then((r) => r.blob()).catch(() => null); if (blob) images[it.id] = await blobToData(blob); }
+    if (S.look && S.look.kimg) { const kb = await idb.get('kiss:' + S.look.kimg); if (kb) images['kiss:' + S.look.kimg] = await blobToData(kb); }
     const data = JSON.stringify({ app: 'generator-banneru', v: 1, at: new Date().toISOString(), state: JSON.parse(snapshot()), images });
     save(`${slug(S.camp)}-zaloha.json`, new Blob([data], { type: 'application/json' }));
   });
@@ -622,6 +688,7 @@
     await Promise.all(files.map(async ([k, src]) => { A[k] = await loadImg(src); }));
     IMGS = [];
     for (const m of (S.imgMeta || [])) { const c = await imgFor(m); if (c) IMGS.push(Object.assign({}, m, c)); }
+    await ensureKissImg(); buildCombos();
     buildImgList(); rerender(); record(true); buildVersions();
     const FONTS = ['800 40px "Inter Tight"', '700 40px "Inter Tight"', '400 20px Roboto', '500 20px Roboto', '600 20px Roboto', '700 20px Montserrat', '800 20px Montserrat'];
     if (document.fonts && document.fonts.load) {

@@ -65,6 +65,8 @@
       <div class="row-lbl">Produkty a ilustrace <em>PNG bez pozadí</em></div>
       <label class="drop" id="drop"><input id="upl" type="file" accept="image/*" multiple hidden><span>Přetáhni sem obrázky, nebo klikni a vyber</span></label>
       <ul class="imgs" id="imgList"></ul>
+      <label class="chk"><input id="realSize" type="checkbox"> Skutečné velikosti podle cm</label>
+      <p class="hint">U každého produktu zadej nejdelší rozměr (délku z e-shopu). Appka si ho v obrázku sama najde, i když je produkt nakloněný, a vykreslí produkty ve skutečném poměru. Zvětšení jednoho zvětší všechny.</p>
       <label class="chk"><input id="shadow" type="checkbox" checked> Jemný stín pod produkty</label>
       <div class="row-lbl" id="slonLbl">Slon</div>
       <select id="slon" class="sel"></select>
@@ -112,6 +114,14 @@
           <label class="rng"><span>Síla přechodu <b id="kintVal">100 %</b></span><input id="kint" type="range" min="0" max="100" value="100"></label>
           <p class="hint" id="kintHint"></p>
         </div>
+        <div class="row-lbl">Obrázek v pusince <em>místo barvy</em></div>
+        <div class="kimg">
+          <img id="kimgThumb" alt="" hidden>
+          <label class="btn ghost small" for="kimgFile">Nahrát obrázek</label><input id="kimgFile" type="file" accept="image/*" hidden>
+          <label class="chk"><input id="kimgUse" type="checkbox" disabled> Použít v pusince</label>
+          <button type="button" class="mini" id="kimgDel" hidden>Odebrat</button>
+        </div>
+        <label class="rng" id="ksoftWrap" hidden><span>Měkkost okraje <b id="ksoftVal">35 %</b></span><input id="ksoft" type="range" min="0" max="100" value="35"></label>
         <label class="rng"><span>Intenzita celé pusinky <b id="koVal">100 %</b></span><input id="ko" type="range" min="10" max="100" value="100"></label>
         <p class="hint">Visualbook: pusinka rozostřená do ztracena, bílá, barevná nebo s přechodem. Ne příliš sytá a s dostatečným kontrastem k pozadí.</p>
       </div>
