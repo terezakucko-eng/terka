@@ -84,6 +84,11 @@ export function SessionFields({
           <Textarea name="note" rows={2} defaultValue={s?.note ?? ""} />
         </Field>
       </div>
+      <div className="sm:col-span-2 lg:col-span-4">
+        <Field label="Vlastní popis termínu" hint="Nepovinné. Na stránce termínu nahradí popis lekce – hodí se pro akce a večírky. Tučně: **takhle**. Prázdné = popis lekce.">
+          <Textarea name="description" rows={3} defaultValue={s?.description ?? ""} />
+        </Field>
+      </div>
     </div>
   );
 }
