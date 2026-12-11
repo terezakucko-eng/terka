@@ -125,6 +125,23 @@ export async function withoutChristmasPopup(db: Awaited<ReturnType<typeof testDb
   await restoreBackup(db, "zaloha.vecirek.", VECIREK_KEYS);
 }
 
+/** The pop-up and bar fields 0215 (three events at once until 20 Dec) changes and backs up. */
+export const TRI_KEYS = [
+  "popup.title", "popup.text", "popup.image", "popup.imageMobile", "popup.image2", "popup.image3",
+  "popup.buttonLabel", "popup.buttonUrl", "popup.buttonLabel2", "popup.buttonUrl2", "popup.buttonLabel3", "popup.buttonUrl3",
+  "popup.benefit", "popup.benefit2", "popup.benefit3",
+  "popup.repeatDay", "popup.showSpots", "popup.until", "popup.countdown",
+  "popupNext.from", "popupNext.alternate",
+  "promoBar.text", "promoBar.linkLabel", "promoBar.linkUrl", "promoBar.linkLabel2", "promoBar.linkUrl2",
+  "promoBar.linkLabel3", "promoBar.linkUrl3", "promoBar.until", "promoBar.showSpots", "promoBar.countdown",
+  "promoBarNext.from", "promoBarNext.alternate",
+];
+
+/** The pop-up and bar as before 0215 – for tests of older promo migrations (call it before withoutChristmasPopup). */
+export async function withoutThreeEvents(db: Awaited<ReturnType<typeof testDb>>["db"]) {
+  await restoreBackup(db, "zaloha.tri.", TRI_KEYS);
+}
+
 /** The cancellation e-mail as before 0213 (which adds „z důvodu nízké obsazenosti“ for one weekend). */
 export async function withoutCancelReason(db: Awaited<ReturnType<typeof testDb>>["db"]) {
   await restoreBackup(db, "zaloha.zruseni.", ["emails.sessionCancelled.body"]);

@@ -10,12 +10,14 @@ import { memberRewardNotes } from "@/domain/member-rewards";
 import { pragueLocalToDate } from "@/lib/dates";
 import { popupOver, popupSlot } from "@/lib/popup-seen";
 import { getSettings } from "@/lib/settings";
-import { NOW, makeProduct, makeSession, makeUser, testDb, withoutSonicka, withoutChristmasPopup } from "./helpers";
+import { NOW, makeProduct, makeSession, makeUser, testDb, withoutSonicka, withoutChristmasPopup, withoutThreeEvents } from "./helpers";
 
 let h: Awaited<ReturnType<typeof testDb>>;
 let reformer: ClassType;
 beforeAll(async () => {
   h = await testDb();
+  // the state before the three events took the pop-up and the bar until 20 Dec (0215), newest first
+  await withoutThreeEvents(h.db);
   // the state before Zumba pro Soničku took the bar and the pop-up for a day (0208)
   await withoutSonicka(h.db);
   // …and before Vánoční večírek took the first window until 20 Dec (0213)

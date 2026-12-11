@@ -2,11 +2,13 @@ import { readFileSync } from "node:fs";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { content } from "@/db/schema";
-import { testDb, withoutSonicka, withoutChristmasPopup } from "./helpers";
+import { testDb, withoutSonicka, withoutChristmasPopup, withoutThreeEvents } from "./helpers";
 
 let h: Awaited<ReturnType<typeof testDb>>;
 beforeAll(async () => {
   h = await testDb();
+  // the state before the three events took the pop-up and the bar until 20 Dec (0215), newest first
+  await withoutThreeEvents(h.db);
   // the state before Zumba pro Soničku took the bar and the pop-up for a day (0208)
   await withoutSonicka(h.db);
   // …and before Vánoční večírek took the first window until 20 Dec (0213)
