@@ -41,6 +41,35 @@
     { id: 'dark', name: 'Tmavá varianta', bg: RS.tmava, grad: false, kiss: RS.purpurova, ko: 0.6, dark: true, t: DARK_TEXT, note: 'nadpis Purpurová 10, ostatní text bílý, CTA růžové' },
   ];
 
+  // Volby pozadí a rozmazané pusinky (visualbook › Barvy: odstíny 10 a 20, Vzorník gradientů).
+  // Přechod: první barva vlevo dole, druhá (světlejší) vpravo nahoře.
+  const SW = { bila: '#FFFFFF', kremova: RS.kremova, r10: RS.ruzova10, r20: RS.ruzova20, r40: '#F199B8', p10: RS.purp10, p20: RS.purp20, p40: RS.purp40, f10: '#F7EAF4', f20: RS.fuchs20, f40: '#E0ADD3' };
+  const GRADS = [
+    ['g-krem', 'Krémová → bílá', SW.kremova, SW.bila], ['g-r20', 'Růžová 20 → bílá', SW.r20, SW.bila],
+    ['g-p20', 'Purpurová 20 → bílá', SW.p20, SW.bila], ['g-f20', 'Fuchsiová 20 → bílá', SW.f20, SW.bila],
+    ['g-r20-krem', 'Růžová 20 → Krémová', SW.r20, SW.kremova], ['g-p20-r20', 'Purpurová 20 → Růžová 20', SW.p20, SW.r20],
+    ['g-f20-krem', 'Fuchsiová 20 → Krémová', SW.f20, SW.kremova],
+  ].map(([id, name, c, c2]) => ({ id, name, c, c2 }));
+  const BG_OPTS = [
+    { id: 'bila', name: 'Bílá', c: SW.bila }, { id: 'kremova', name: 'Krémová', c: SW.kremova },
+    { id: 'r10', name: 'Růžová 10', c: SW.r10 }, { id: 'r20', name: 'Růžová 20', c: SW.r20 },
+    { id: 'p10', name: 'Purpurová 10', c: SW.p10 }, { id: 'p20', name: 'Purpurová 20', c: SW.p20 },
+    { id: 'f10', name: 'Fuchsiová 10', c: SW.f10 }, { id: 'f20', name: 'Fuchsiová 20', c: SW.f20 },
+    { id: 'tmava', name: 'Tmavá', c: RS.tmava, dark: true },
+  ].concat(GRADS);
+  const KISS_OPTS = [
+    { id: 'none', name: 'Bez pusinky', c: null },
+    { id: 'bila', name: 'Bílá', c: SW.bila }, { id: 'kremova', name: 'Krémová', c: SW.kremova },
+    { id: 'r20', name: 'Růžová 20', c: SW.r20 }, { id: 'p20', name: 'Purpurová 20', c: SW.p20 }, { id: 'f20', name: 'Fuchsiová 20', c: SW.f20 },
+    { id: 'r40', name: 'Růžová 40', c: SW.r40 }, { id: 'p40', name: 'Purpurová 40', c: SW.p40 }, { id: 'f40', name: 'Fuchsiová 40', c: SW.f40 },
+    { id: 'purpurova', name: 'Purpurová (na tmavé)', c: RS.purpurova, darkOnly: true },
+  ].concat(GRADS);
+  // Doporučené kombinace = předvolby pozadí + pusinky
+  const LOOK = { gfuchs: ['g-f20', 'bila', 1], gprim: ['g-r20', 'bila', 1], gpurp: ['g-p20', 'bila', 1], gkrem: ['g-krem', 'bila', 1],
+    gkrem60: ['g-krem', 'bila', 0.6], gfuchs60: ['g-f20', 'bila', 0.6], purp20: ['p20', 'bila', 0.8], prim20: ['r20', 'bila', 0.8],
+    fuchs20: ['f20', 'bila', 0.8], prim10: ['r10', 'bila', 1], prim10k: ['r10', 'r20', 1], dark: ['tmava', 'purpurova', 0.6] };
+  COMBOS_RS.forEach((c) => { const l = LOOK[c.id]; if (l) c.look = { bg: l[0], kiss: l[1], ko: l[2] }; });
+
   // Kondomshop – koncept z prosince 2026 (čeká na schválení): navy pozadí se září, Montserrat, žluté kolečko se slevou.
   const KS_T = (acc, btn, glow) => ({ kick: acc, h: '#FFFFFF', h2: acc, sub: '#E6ECFF', cta: btn, ctaText: '#FFFFFF', glow: glow, label: '#FFCD35', labelText: '#140B3A', logo: null });
   const COMBOS_KS = [
@@ -157,5 +186,5 @@
     ks: { id: 'ks', name: 'Kondomshop', combos: COMBOS_KS, head: 'Montserrat', headW: 800, kickW: 700, kickFont: 'Montserrat', body: 'Roboto', labelShape: 'circle', langs: ['CZ', 'SK'] },
   };
 
-  g.BG = { KISS_D, RS, BRANDS, LANGS, FORMATS: F, CHANNELS };
+  g.BG = { KISS_D, RS, BRANDS, LANGS, FORMATS: F, CHANNELS, BG_OPTS, KISS_OPTS, LIGHT_TEXT, DARK_TEXT };
 })(window);

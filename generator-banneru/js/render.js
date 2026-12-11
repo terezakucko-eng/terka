@@ -70,9 +70,14 @@
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
     if (C.grad) {
       const gr = ctx.createLinearGradient(0.018 * W, 0.99 * H, 1.19 * W, 0.346 * H);
-      gr.addColorStop(0, C.bg); gr.addColorStop(1, '#FFFFFF');
+      gr.addColorStop(0, C.bg); gr.addColorStop(1, C.bg2 || '#FFFFFF');
       ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
     }
+  }
+  // barva pusinky v pozadí: plná, nebo přechod (vlevo dole → vpravo nahoře) v souřadnicích tvaru 1484 × 1000
+  function kissFill(ctx, C) {
+    if (!C.kiss2) return C.kiss;
+    const g = ctx.createLinearGradient(0, 1000, 1484, 0); g.addColorStop(0, C.kiss); g.addColorStop(1, C.kiss2); return g;
   }
   function kiss(ctx, F, C, ov, sc) {
     if (!F.kiss || !C.kiss) return;
@@ -84,10 +89,10 @@
     ctx.save(); ctx.globalAlpha = C.ko;
     if (canBlur(ctx)) {
       ctx.filter = `blur(${bl * sc}px)`;
-      ctx.translate(x, y); ctx.scale(w / 1484, h / 1000); ctx.fillStyle = C.kiss; ctx.fill(KISS);
+      ctx.translate(x, y); ctx.scale(w / 1484, h / 1000); ctx.fillStyle = kissFill(ctx, C); ctx.fill(KISS);
     } else { // náhradní rozmazání (Safari): malé plátno roztažené na velikost
       const k = Math.max(4, bl * 0.8), oc = document.createElement('canvas'); oc.width = Math.max(4, Math.round(w / k)); oc.height = Math.max(4, Math.round(h / k));
-      const o = oc.getContext('2d'); o.scale(oc.width / 1484, oc.height / 1000); o.fillStyle = C.kiss; o.fill(KISS);
+      const o = oc.getContext('2d'); o.scale(oc.width / 1484, oc.height / 1000); o.fillStyle = kissFill(o, C); o.fill(KISS);
       ctx.imageSmoothingQuality = 'high'; ctx.drawImage(oc, x, y, w, h);
     }
     ctx.restore();
