@@ -24,6 +24,7 @@
     </div>
     <label class="camp"><span>Kampaň</span><input id="camp" type="text" autocomplete="off" placeholder="nazev-kampane"></label>
     <div class="acts">
+      <span class="hist"><button type="button" class="btn ghost" id="undo" title="Krok zpět (Ctrl+Z)" disabled>↶ Krok zpět</button><button type="button" class="btn ghost" id="redo" title="Znovu (Ctrl+Shift+Z)" aria-label="Znovu" disabled>↷</button></span>
       <button type="button" class="btn ghost" id="btnOne">Stáhnout PNG</button>
       <button type="button" class="btn" id="btnZip">Stáhnout vše (ZIP)</button>
     </div>
@@ -37,6 +38,7 @@
       <button type="button" role="tab" data-tab="scena">Scéna</button>
       <button type="button" role="tab" data-tab="barvy">Barvy</button>
       <button type="button" role="tab" data-tab="formaty">Formáty</button>
+      <button type="button" role="tab" data-tab="verze">Verze</button>
     </nav>
 
     <section class="pane" data-pane="texty">
@@ -86,6 +88,18 @@
 
     <section class="pane" data-pane="formaty" hidden>
       <div id="fmtList"></div>
+    </section>
+
+    <section class="pane" data-pane="verze" hidden>
+      <div class="row-lbl">Uložit verzi</div>
+      <div class="inline"><input id="verName" type="text" maxlength="60" placeholder="Název verze, např. Varianta s pouty"><button type="button" class="btn small" id="btnVerSave">Uložit</button></div>
+      <ul class="vers" id="verList"></ul>
+      <p class="hint">Verze i rozpracovaná kampaň se ukládají jen v tomto prohlížeči. Chceš-li ji mít jinde nebo ji poslat, stáhni si zálohu.</p>
+      <div class="row-lbl">Záloha do souboru <em>i s obrázky</em></div>
+      <div class="inline"><button type="button" class="btn ghost small" id="btnBackup">Stáhnout zálohu</button><label class="btn ghost small" for="impFile">Načíst zálohu</label><input id="impFile" type="file" accept=".json,application/json" hidden></div>
+      <div class="row-lbl">Začít znovu</div>
+      <button type="button" class="btn ghost small" id="btnNew">Nová prázdná kampaň</button>
+      <p class="hint">Vymaže texty, obrázky a úpravy formátů. Nejdřív se zeptá a jde to vrátit tlačítkem Krok zpět. Jen jeden formát vrátíš v záložce Scéna.</p>
     </section>
   </aside>
 
