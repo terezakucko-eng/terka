@@ -193,7 +193,7 @@
     const res = best || F.scene;
     autoCache.set(key, res); return res;
   }
-  function sceneLayout(F, imgs, ov, lab, itemOv) {
+  function sceneLayout(F, imgs, ov, lab, itemOv, realSize) {
     const items = imgs.filter((i) => !i.bg && i.el);
     if (!items.length) return null;
     let base = F.scene;
@@ -211,7 +211,7 @@
     // úpravy jednotlivých produktů v tomto formátu: posun a velikost (od spodního středu), otočení kolem středu
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     parts.forEach((p) => {
-      const io = (itemOv || {})[p.id] || {}, k = io.s || 1;
+      const io = (itemOv || {})[p.id] || {}, k = realSize ? 1 : (io.s || 1); // ve skutečných velikostech se mění jen celá skupina
       if (k !== 1) { const cx = p.x + p.w / 2, b = p.y + p.h; p.w *= k; p.h *= k; p.x = cx - p.w / 2; p.y = b - p.h; }
       p.x += io.dx || 0; p.y += io.dy || 0;
       const a = p.rot * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), bw = p.w * c + p.h * s, bh = p.w * s + p.h * c;
@@ -378,7 +378,7 @@
     if (F.kiss) info.kiss = { x: F.kiss[0] + ((ov.kiss || {}).dx || 0), y: F.kiss[1] + ((ov.kiss || {}).dy || 0), w: F.kiss[2], h: F.kiss[3] };
 
     const lab = (!F.noLabel && T.labelMode !== 'off' && (T.num || T.lw)) ? labelBox(F, o.lang, ov.label || {}) : null;
-    const scene = sceneLayout(F, o.imgs || [], ov.scene || {}, lab ? labelBox(F, o.lang, {}) : null, ov.items || {});
+    const scene = sceneLayout(F, o.imgs || [], ov.scene || {}, lab ? labelBox(F, o.lang, {}) : null, ov.items || {}, o.realSize);
     const sl = slonBox(F, o.slonEl, scene, ov.slon || {});
     if (lab) { label(ctx, lab, T, C, brand, sc); info.label = lab; }
     if (sl) { ctx.drawImage(o.slonEl, sl.x, sl.y, sl.w, sl.h); info.slon = sl; }
