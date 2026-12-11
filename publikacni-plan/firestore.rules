@@ -27,6 +27,7 @@ service cloud.firestore {
       allow create, update: if isTeam() && validItem(request.resource.data) && request.resource.data.channels is list;
     }
 
+    // Roční plán (akce) z dřívější verze; appka má jen publikace a akce převádí na ně, tahle data už nečte.
     match /plan_akce/{id} {
       allow read, delete: if isTeam();
       allow create, update: if isTeam() && validItem(request.resource.data) && request.resource.data.type is string;
@@ -36,10 +37,75 @@ service cloud.firestore {
       allow read, write: if isTeam();
     }
 
+    // Peníze (náklady a výsledky kampaní, dashboard) vidí jen lidé ze seznamu v plan_access/finance,
+    // ne celá firma. E-maily jsou v seznamu malými písmeny. Dokud seznam neexistuje, nevidí je nikdo.
+    function financeList() {
+      return get(/databases/$(database)/documents/plan_access/finance).data;
+    }
+
+    function isFinanceAdmin() {
+      return isTeam()
+        && exists(/databases/$(database)/documents/plan_access/finance)
+        && request.auth.token.email.lower() in financeList().admins;
+    }
+
+    function canSeeFinance() {
+      return isFinanceAdmin()
+        || (isTeam()
+          && exists(/databases/$(database)/documents/plan_access/finance)
+          && request.auth.token.email.lower() in financeList().viewers);
+    }
+
+    // Seznam si může přečíst každý z týmu (appka podle něj ví, co komu ukázat), měnit ho smí jen správci.
+    // První seznam se zakládá z Firebase konzole nebo příkazové řádky, z appky to nejde.
+    match /plan_access/finance {
+      allow read: if isTeam();
+      allow update: if isFinanceAdmin()
+        && request.resource.data.admins is list && request.resource.data.admins.size() > 0
+        && request.resource.data.viewers is list;
+    }
+
+    // Náklady a výsledky jedné akce z dřívější verze plánu (id = id akce v plan_akce); appka je už nečte.
+    match /plan_finance/{id} {
+      allow read, write: if canSeeFinance();
+    }
+
+    // Náklady jedné publikace (Brand, Performance, z toho vedlejší, za co); id dokumentu = id publikace v plan_publikace.
+    // Jako všechny peníze je čtou a píšou jen lidé ze seznamu v plan_access/finance.
+    match /plan_costs/{id} {
+      allow read, write: if canSeeFinance();
+    }
+
+    // Čísla pro dashboard (tržby, náklady, návštěvy po trzích a kanálech) a výsledky kampaní z denních dat.
+    // Obnovuje je ranní úloha přes servisní účet (pravidla se na něj nevztahují), ručně je nahrají jen správci.
+    match /plan_metrics/{id} {
+      allow read: if canSeeFinance();
+      allow write: if isFinanceAdmin();
+    }
+
+    // Schválené faktury z finančního plánu, které appka nabízí při přiřazování nákladů ke kampani. Nahrává je
+    // ranní úloha (servisní účet). Jsou v nich dodavatelé a částky jednotlivých dokladů, proto je čtou jen správci.
+    match /plan_invoices/{id} {
+      allow read: if isFinanceAdmin();
+    }
+
+    // Export plánu do Google tabulky: kam se zapisuje a jak dopadl poslední běh. Zapisuje jen úloha,
+    // která exportuje (běží pod servisním účtem, pravidla se na ni nevztahují), z appky si stav přečtou správci.
+    match /plan_export/{id} {
+      allow read: if isFinanceAdmin();
+    }
+
+    // Komentář k měsíčnímu reportu (co se stalo, proč, co dál); id dokumentu = <měsíc>__<výběr trhů>.
+    // Report stojí na stejných číslech jako dashboard, proto ho čtou a píšou jen lidé, kteří vidí peníze.
+    match /plan_reports/{id} {
+      allow read, write: if canSeeFinance();
+    }
+
     // ---- Reporting dashboard (appka v adresáři reporting/) ----
-    // Data publikuje export z Apps Scriptu přes IAM (pravidla ho neomezují). Tým je smí jen číst.
+    // Data publikuje export z Apps Scriptu přes IAM (pravidla ho neomezují). Jsou v nich tržby a náklady,
+    // proto je stejně jako ostatní peníze smí jen číst lidé ze seznamu v plan_access/finance.
     match /{col}/{id} {
-      allow read: if col.matches('reporting_.*') && isTeam();
+      allow read: if col.matches('reporting_.*') && canSeeFinance();
     }
 
     function validImpact(d) {
@@ -55,10 +121,10 @@ service cloud.firestore {
         && d.note is string && d.note.size() <= 2000;
     }
 
-    // Odhad dopadu velké kampaně na tržby (zadává tým v dashboardu, kampaň samotná je v plan_akce).
+    // Odhad dopadu velké kampaně na tržby (zadávají ho v dashboardu lidé, kteří vidí peníze; kampaň samotná je v plan_akce).
     match /reporting_impact/{id} {
-      allow read, delete: if isTeam();
-      allow create, update: if isTeam() && validImpact(request.resource.data);
+      allow read, delete: if canSeeFinance();
+      allow create, update: if canSeeFinance() && validImpact(request.resource.data);
     }
 
     // Stará appka (rs-publikacni-plan.netlify.app) se nepřihlašuje, proto ji zatím nechávám beze změny.

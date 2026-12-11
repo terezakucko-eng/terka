@@ -1,0 +1,34 @@
+{
+  "_popis": "Obecná pravidla ochrany dat. Jména lidí a firem sem NEPATŘÍ, ta jdou do pravidla.local.json (mimo git).",
+  "povolene_emaily": [],
+  "povolene_domeny": ["anthropic.com", "github.com", "users.noreply.github.com", "example.com", "example.cz", "example.org"],
+  "povolene_hodnoty": [],
+  "cisla_objednavek": [],
+  "preskocit_klice": [
+    "id", "threadid", "messageid", "draftid", "labelid", "fileid", "folderid",
+    "driveid", "spreadsheetid", "documentid", "presentationid", "calendarid",
+    "eventid", "mimetype", "internaldate", "historyid", "etag", "version",
+    "createdtime", "modifiedtime", "starttime", "endtime", "date", "datetime"
+  ],
+  "_povolene_cesty_zapisu_popis": "Soubory, které hook při zápisu a commitu nekontroluje. Každou výjimku schvaluje Tereza; vždy přesná cesta, ne celá složka. Avengers (Tereza, 8. 12. 2026): vymyšlená testovací čísla s dlouhými desetinnými místy vypadají jako karty, telefony a rodná čísla, a jedno spojení slov v nápovědě vypadá jako jméno.",
+  "povolene_cesty_zapisu": [
+    "ochrana-dat/test_*.py", "ochrana-dat/README.md", "ochrana-dat/*.example.json",
+    "data-private/*", "data-cisty/*",
+    "publikacni-plan/tests/fixtures/avengers-reference.json",
+    "publikacni-plan/src/avengers/AvengersView.tsx"
+  ],
+  "sloupce": {
+    "_popis": "Pravidla pro exporty (exporty.py). Názvy sloupců bez diakritiky, malými písmeny; shoda na celá slova. Město a kraj se záměrně nemaskují (užitečné pro analýzu, samy osobu neurčují).",
+    "zahodit": ["marze", "nakupni cena", "nakupni cena bez dph", "nakup", "margin", "cost", "dodavatel", "cena dodavatele"],
+    "tokenizovat": {
+      "jmeno": "OSOBA", "prijmeni": "OSOBA", "first name": "OSOBA", "last name": "OSOBA",
+      "customer name": "OSOBA", "billing name": "OSOBA", "shipping name": "OSOBA", "kontaktni osoba": "OSOBA",
+      "firma": "FIRMA", "company": "FIRMA", "nazev firmy": "FIRMA",
+      "email": "EMAIL", "e mail": "EMAIL", "telefon": "TELEFON", "phone": "TELEFON", "mobil": "TELEFON",
+      "adresa": "ADRESA", "ulice": "ADRESA", "street": "ADRESA", "address": "ADRESA",
+      "zakaznik": "ZAKAZNIK", "id zakaznika": "ZAKAZNIK", "cislo zakaznika": "ZAKAZNIK", "customer": "ZAKAZNIK", "customer id": "ZAKAZNIK",
+      "iban": "IBAN", "cislo uctu": "UCET", "ico": "ICO", "dic": "DIC"
+    }
+  },
+  "tridy": {}
+}

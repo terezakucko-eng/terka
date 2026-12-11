@@ -9,11 +9,12 @@ import {
   WEEKDAYS,
   addDays,
   dateKey,
+  formatShortDay,
   isDateKey,
   mondayOf,
   pragueLocalToDate,
 } from "@/lib/dates";
-import { activeClassTypes, lastEarlyOpenStart, listSessions } from "@/lib/queries";
+import { activeClassTypes, earlyOpenSessions, lastEarlyOpenStart, listSessions, upcomingForType } from "@/lib/queries";
 import { getContent } from "@/content";
 import { getSettings } from "@/lib/settings";
 import { opensFor, viewerWindows, windowEnd, windowOf } from "@/domain/booking";
@@ -30,7 +31,7 @@ const keyToUtc = (k: string) => new Date(`${k}T12:00:00Z`);
 export default async function SchedulePage({ searchParams }: PageProps<"/rozvrh">) {
   const sp = await searchParams;
   const today = dateKey(new Date());
-  const monday = mondayOf(isDateKey(sp.tyden) ? sp.tyden : today);
+  let monday = mondayOf(isDateKey(sp.tyden) ? sp.tyden : today);
   const lekce = typeof sp.lekce === "string" ? sp.lekce : undefined;
 
   const db = await getDb();
@@ -43,6 +44,11 @@ export default async function SchedulePage({ searchParams }: PageProps<"/rozvrh"
   // a membership with a class included (Členství Reformer) sees that class a week further.
   const memberHorizon = windowEnd(windowOf(cfg, true), now);
   const horizon = new Date(Math.max(+memberHorizon, +windowEnd(windows.widest, now)));
+  // came for one lesson (e.g. „Termíny v rozvrhu“ on its page) and this week has none of it: open the week of its next class
+  if (filter && !isDateKey(sp.tyden)) {
+    const [next] = await upcomingForType(db, filter.id, now, Math.max(1, Math.ceil((+memberHorizon - +now) / 86_400_000)));
+    if (next && dateKey(next.startsAt) >= addDays(monday, 7)) monday = mondayOf(dateKey(next.startsAt));
+  }
   // …except a class opened early (brunch, event) – it shows up and its week can be browsed
   const early = await lastEarlyOpenStart(db, horizon, now);
   const lastDay = dateKey(new Date(Math.max(horizon.getTime() - 1, early?.getTime() ?? 0)));
@@ -60,6 +66,11 @@ export default async function SchedulePage({ searchParams }: PageProps<"/rozvrh"
       (s.startsAt < memberHorizon ||
         s.startsAt < windowEnd(windows.forSession(s), now) ||
         (s.bookingOpensAt !== null && s.bookingOpensAt <= now)),
+  );
+
+  // events opened early (Reformer special…) further ahead than this week – shown up front
+  const ahead = (await earlyOpenSessions(db, pragueLocalToDate(addDays(monday, 7)), now, { classTypeId: filter?.id, userId: user?.id })).filter(
+    (s) => s.startsAt >= memberHorizon,
   );
 
   // beyond this viewer's window (non-members see what members can already book) → "Rezervace od …"
@@ -109,6 +120,20 @@ export default async function SchedulePage({ searchParams }: PageProps<"/rozvrh"
             ))}
           </nav>
         </div>
+
+        {ahead.length > 0 && (
+          <section aria-label="Přihlašování už běží" className="mt-8 rounded-2xl border border-zlato/60 bg-zlato/10 p-5">
+            <p className="eyebrow text-zeme">Přihlašování už běží</p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {ahead.map((s) => (
+                <div key={s.id}>
+                  <p className="eyebrow mb-2 text-les/60">{formatShortDay(s.startsAt)}</p>
+                  <SessionCard s={s} opens={opens(s)} />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {sessions.length === 0 ? (
           <div className="mt-10">

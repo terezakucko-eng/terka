@@ -1,5 +1,5 @@
 import { getDb } from "@/db";
-import { backupFile } from "@/domain/backup";
+import { backupFile, markBackupDownloaded } from "@/domain/backup";
 import { requireAdmin } from "@/lib/auth";
 import { dateKey } from "@/lib/dates";
 
@@ -8,8 +8,11 @@ export async function GET(_: Request, { params }: RouteContext<"/admin/zalohy/[i
   await requireAdmin();
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response("Not found", { status: 404 });
-  const b = await backupFile(await getDb(), id);
+  const db = await getDb();
+  const b = await backupFile(db, id);
   if (!b) return new Response("Not found", { status: 404 });
+  // the overview's monthly reminder counts from here
+  await markBackupDownloaded(db);
   return new Response(new Uint8Array(b.data), {
     headers: {
       "Content-Type": "application/gzip",

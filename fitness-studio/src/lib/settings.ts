@@ -61,6 +61,8 @@ export const defaultSettings = {
   voucherCreditsPer100Kc: 110,
   /** Členství s lekcemi v ceně (Členství Reformer): na tyto lekce rezervuje o X týdnů dřív než ostatní členové */
   includedPriorityWeeks: 1,
+  /** Ráno v X hodin se z rozvrhu smažou dnešní lekce, na které není nikdo přihlášený (0 = vypnuto) */
+  emptyClassSweepHour: 5,
   /** Pošli to dál – tisk na A4: posun zadní strany v mm podle tiskárny (+ doprava, − doleva) */
   passCardBackShiftMm: 0,
 };

@@ -113,6 +113,8 @@ export const formatDay = (d: Date) => dayFmt.format(d);
 export const formatShortDay = (d: Date) => shortDayFmt.format(d);
 export const formatDate = (d: Date) => dateFmt.format(d);
 export const formatDateTime = (d: Date) => dateTimeFmt.format(d);
+/** "ne 20. 12. · 17:30" – the date of one event on its card (the spaces don't break) */
+export const formatEventWhen = (d: Date) => `${shortDayFmt.format(d).replace(/ /g, "\u00a0")} · ${timeFmt.format(d)}`;
 const dayMonthFmt = fmt({ day: "numeric", month: "long" });
 const weekdayFmt = fmt({ weekday: "long" });
 /** "2. října v 18:00 (pátek)" – reads right after "od" / "otevře" */

@@ -1,6 +1,6 @@
 import { Store } from 'lucide-react'
 import { hue } from '../lib/colors'
-import { domainsByBrand, splitDomain, uniq } from '../lib/model'
+import { type ChannelGroup, domainsByBrand, splitDomain, uniq } from '../lib/model'
 import { Chip, toggle } from './ui'
 
 export function DomainPicker({ all, value, onChange }: { all: string[]; value: string[]; onChange: (v: string[]) => void }) {
@@ -33,13 +33,22 @@ export function DomainPicker({ all, value, onChange }: { all: string[]; value: s
   )
 }
 
-export function ChannelPicker({ all, value, onChange }: { all: string[]; value: string[]; onChange: (v: string[]) => void }) {
+/** Channels under their groups (Newsletter a SMS, Instagram, Kampaně…); a channel the list no longer has stays at the end. */
+export function ChannelPicker({ groups, value, onChange }: { groups: ChannelGroup[]; value: string[]; onChange: (v: string[]) => void }) {
+  const known = new Set(groups.flatMap((g) => g.channels))
+  const extra = value.filter((c) => !known.has(c))
+  const rows = extra.length ? [...groups, { name: 'Mimo seznam', channels: extra }] : groups
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {uniq([...all, ...value]).map((c) => (
-        <Chip key={c} active={value.includes(c)} onClick={() => onChange(toggle(value, c))} hue={hue(c)}>
-          {c}
-        </Chip>
+    <div className="divide-y divide-line rounded-xl ring-1 ring-line">
+      {rows.map((g) => (
+        <div key={g.name} className="flex flex-wrap items-center gap-1.5 px-3 py-2">
+          <span className="mr-1 w-full shrink-0 text-xs font-semibold text-muted sm:w-32">{g.name}</span>
+          {g.channels.map((c) => (
+            <Chip key={c} active={value.includes(c)} onClick={() => onChange(toggle(value, c))} hue={hue(c)}>
+              {c}
+            </Chip>
+          ))}
+        </div>
       ))}
     </div>
   )

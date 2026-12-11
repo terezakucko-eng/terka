@@ -52,7 +52,7 @@ def data_uri(name: str) -> str:
     with open(path, "rb") as f:
         data = f.read()
     if ext == ".svg" and len(data) > MINIFY_FROM:
-        data = minify_svg(data)  # jen velké ilustrace (Džin); loga zůstávají přesně podle originálu
+        data = minify_svg(data)  # jen velké ilustrace (Slon); loga zůstávají přesně podle originálu
     return "data:%s;base64,%s" % (MIME[ext], base64.b64encode(data).decode("ascii"))
 
 

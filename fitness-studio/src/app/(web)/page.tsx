@@ -14,20 +14,26 @@ import { Values } from "@/components/values";
 import { getCurrentUser } from "@/lib/auth";
 import { formatDate, formatShortDay } from "@/lib/dates";
 import { formatPrice } from "@/lib/money";
-import { activeProducts, listSessions, publishedAnnouncements } from "@/lib/queries";
+import { activeClassTypes, activeProducts, listSessions, publishedAnnouncements } from "@/lib/queries";
+import { FactOfTheDay, type LessonFact } from "@/components/fact-of-the-day";
+import { funFactList } from "@/lib/fun-facts";
+import { dateKey } from "@/lib/dates";
 import { nbsp } from "@/lib/typography";
 import { approvedReviews, reviewStats, reviewsLabel } from "@/domain/reviews";
 import { opensFor, viewerWindows } from "@/domain/booking";
 import { getSettings } from "@/lib/settings";
 import { ReviewRating, Stars } from "@/components/stars";
 import { ExternalRating } from "@/components/external-rating";
+import { AutoplayVideo } from "@/components/autoplay-video";
+import { HeroSlides } from "@/components/hero-slides";
+import { Em } from "@/components/em";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function Home() {
   const db = await getDb();
   const now = new Date();
-  const [user, c, upcoming, news, productList, topReviews, stats] = await Promise.all([
+  const [user, c, upcoming, news, productList, topReviews, stats, lessons] = await Promise.all([
     getCurrentUser(),
     getContent(),
     listSessions(db, now, new Date(now.getTime() + 14 * 86_400_000), { includeCancelled: false }),
@@ -35,7 +41,12 @@ export default async function Home() {
     activeProducts(db),
     approvedReviews(db, 3),
     reviewStats(db),
+    activeClassTypes(db),
   ]);
+  // „Víš, že…?“ – every lesson's facts; a different one each day (the same for everyone that day), more on a tap
+  const facts: LessonFact[] = lessons.flatMap((t) => funFactList(t.funFacts).map((f) => ({ ...f, lesson: t.name, slug: t.slug })));
+  const today = dateKey(now);
+  const factStart = facts.length ? (Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)) / 86_400_000) % facts.length : 0;
   const cfg = await getSettings(db);
   const windows = await viewerWindows(db, cfg, user?.id ?? null, now);
   const opens = (s: { startsAt: Date; classTypeId: string }) => opensFor(s, windows.forSession(s), cfg, now);
@@ -44,6 +55,11 @@ export default async function Home() {
     title: c(`homeCharacter.v${i + 1}Title`),
     sub: c(`homeCharacter.v${i + 1}Sub`),
   })).filter((v) => v.title);
+  const tour = c.raw("homeTour.video").trim();
+  // the hero's photos – more than one take turns
+  const heroPhotos = (["", "2", "3", "4"] as const)
+    .map((n) => ({ src: c.raw(`homeHero.image${n}`).trim(), alt: c(`homeHero.imageAlt${n}`) }))
+    .filter((p, i, all) => p.src && all.findIndex((q) => q.src === p.src) === i);
   const steps = [1, 2, 3].map((n) => ({
     title: c(`homeSteps.s${n}Title` as const),
     text: c(`homeSteps.s${n}Text` as const),
@@ -56,7 +72,11 @@ export default async function Home() {
         <Container className="grid items-center gap-10 py-14 md:grid-cols-[1fr_1.1fr] md:py-8">
           <figure className="order-2 md:order-1">
             <div className="relative aspect-[4/5] overflow-hidden md:aspect-auto md:h-[calc(100svh-9rem)] md:max-h-[720px] md:min-h-[420px]">
-              <ContentImage src={c("homeHero.image")} alt={c("homeHero.imageAlt")} fill priority sizes="(min-width: 768px) 45vw, 100vw" className="object-cover" />
+              <HeroSlides>
+                {heroPhotos.map((p, i) => (
+                  <ContentImage key={p.src} src={p.src} alt={p.alt} fill priority={i === 0} sizes="(min-width: 768px) 45vw, 100vw" className="object-cover" />
+                ))}
+              </HeroSlides>
             </div>
             <figcaption className="eyebrow empty:hidden mt-4 text-papir/60">{c("homeHero.caption")}</figcaption>
           </figure>
@@ -86,7 +106,7 @@ export default async function Home() {
           <div className="mt-6 flex flex-col justify-between gap-6 md:flex-row md:items-end">
             <div>
               <h2 className="text-5xl font-semibold tracking-tight sm:text-7xl">{c("homeCharacter.headline")}</h2>
-              <p className="mt-5 max-w-2xl text-lg text-les/70 empty:hidden">{c("homeCharacter.lead")}</p>
+              <p className="mt-5 max-w-2xl text-lg text-les/70 empty:hidden"><Em text={c("homeCharacter.lead")} /></p>
             </div>
             <p className="eyebrow empty:hidden max-w-xs whitespace-pre-line leading-7 text-les/70">{c("homeCharacter.side")}</p>
           </div>
@@ -118,6 +138,15 @@ export default async function Home() {
         </Container>
       </section>
 
+      {/* VÍŠ, ŽE…? – zajímavosti o lekcích, ať nezůstanou schované na stránkách lekcí */}
+      {facts.length > 0 && (
+        <section className="bg-forest">
+          <Container className="py-16 sm:py-20">
+            <FactOfTheDay facts={facts} start={factStart} />
+          </Container>
+        </section>
+      )}
+
       {/* GALERIE – čtyři fotky jako čtyři pilíře */}
       <section>
         <Container className="py-16 sm:py-20">
@@ -138,10 +167,34 @@ export default async function Home() {
             ))}
           </div>
           <p className="mt-14 max-w-2xl text-xl leading-relaxed text-les/85 empty:hidden sm:text-2xl sm:leading-relaxed">
-            {c("site.claim")}
+            <Em text={c("site.claim")} />
           </p>
         </Container>
       </section>
+
+      {/* PROHLÍDKA STUDIA – video na výšku, spustí se samo bez zvuku, až k němu návštěvník dojede */}
+      {tour && (
+        <section className="border-y border-linka/60 bg-krem/40">
+          <Container className="grid items-center gap-10 py-16 sm:py-20 md:grid-cols-[1fr_auto] md:gap-16">
+            <div className="max-w-xl">
+              <Eyebrow className="text-zeme">{c("homeTour.eyebrow")}</Eyebrow>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">{c("homeTour.title")}</h2>
+              <p className="mt-5 text-lg text-les/70 empty:hidden"><Em text={c("homeTour.text")} /></p>
+              <div className="mt-8">
+                <ButtonLink href="/rozvrh" variant="gold">{c("homeTour.cta")}</ButtonLink>
+              </div>
+            </div>
+            <div className="w-full md:w-[min(360px,calc(62svh*9/16))]">
+              <AutoplayVideo
+                src={tour}
+                poster={tour.endsWith(".mp4") ? tour.replace(/\.mp4$/, ".jpg") : undefined}
+                label="Prohlídka studia OCTOPUSH"
+                start="visible"
+              />
+            </div>
+          </Container>
+        </section>
+      )}
 
       {/* JAK TO FUNGUJE */}
       <section className="bg-forest text-papir">
@@ -153,7 +206,7 @@ export default async function Home() {
               <li key={i} className="border-t border-zlato/30 pt-6">
                 <span className="text-gold text-5xl font-light">0{i + 1}</span>
                 <h3 className="mt-4 text-xl font-semibold">{s.title}</h3>
-                <p className="mt-2 text-papir/70">{s.text}</p>
+                <p className="mt-2 text-papir/70"><Em text={s.text} strongClassName="font-semibold text-papir" /></p>
               </li>
             ))}
           </ol>

@@ -217,6 +217,10 @@ export const classTypes = pgTable("class_types", {
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
   description: text("description").notNull().default(""),
+  /** Co klientce lekce dá – jeden přínos na řádek; ukazuje se pod popisem na stránce Lekce i na stránce lekce */
+  benefits: text("benefits").notNull().default(""),
+  /** „Víš, že…?“ – zajímavosti (čísla ze studií, historky zakladatelů), jedna na řádek, zdroj za „ | “; jen na stránce lekce */
+  funFacts: text("fun_facts").notNull().default(""),
   durationMin: integer("duration_min").notNull().default(60),
   creditCost: integer("credit_cost").notNull().default(1),
   /** Cena jednorázového vstupu v haléřích; null = nelze koupit jednorázově. */
@@ -234,6 +238,12 @@ export const classTypes = pgTable("class_types", {
   /** Další výše doplatku pro členy (haléře) – platí od `memberSurchargeNextFrom` (nový ceník, např. 2027) */
   memberSurchargeNext: integer("member_surcharge_next"),
   memberSurchargeNextFrom: text("member_surcharge_next_from"),
+  /** Nový ceník lekce od `memberSurchargeNextFrom`: jednorázový vstup (haléře), cena v kreditech, vstupů z permanentky
+   *  a doplatek k permanentce (haléře; 0 = bez doplatku); null = beze změny */
+  dropInPriceNext: integer("drop_in_price_next"),
+  creditCostNext: integer("credit_cost_next"),
+  passEntriesNext: integer("pass_entries_next"),
+  passSurchargeNext: integer("pass_surcharge_next"),
   /** Místa držená pro klienty bez členství (např. 1 na Reformeru) – členové je obsadit nemůžou… */
   nonMemberSeats: integer("non_member_seats").notNull().default(0),
   /** …do tolika hodin před lekcí (168 = týden), pak je může vzít kdokoli */
@@ -259,8 +269,15 @@ export const classTypes = pgTable("class_types", {
   passEntries: integer("pass_entries").notNull().default(1),
   /** Permanentka na tuto lekci neplatí (např. individuální trénink) */
   noPass: boolean("no_pass").notNull().default(false),
+  /** Kredity na tuto lekci neplatí – jen členství (s doplatkem) nebo jednorázová platba (např. Reformer special) */
+  noCredits: boolean("no_credits").notNull().default(false),
   /** Jednorázová cena pro dva (klient + kamarádka, haléře); null = 2× jednorázová cena */
   duoPrice: integer("duo_price"),
+  /** Počítá se jako tato lekce (Reformer Duo → Reformer fusion): platí na ni lekce v ceně členství, dárkové vstupy
+   *  a permanentky určené pro ni a rezervace se otevírá stejně brzy; null = samostatná lekce */
+  countsAsTypeId: uuid("counts_as_type_id").references((): AnyPgColumn => classTypes.id, { onDelete: "set null" }),
+  /** …a za kolik lekcí té lekce se počítá (Reformer Duo = 2 z lekcí v ceně členství i z dárkových vstupů) */
+  countsAsLessons: integer("counts_as_lessons").notNull().default(1),
   /** Hledané výrazy (čárkou), např. „zumba fitness, taneční lekce“ – na stránce lekce a pro vyhledávače */
   keywords: text("keywords").notNull().default(""),
   isActive: boolean("is_active").notNull().default(true),
@@ -289,10 +306,18 @@ export const classSessions = pgTable(
     isFree: boolean("is_free").notNull().default(false),
     /** Speciální termín (hosté, akce): vždy placený – neplatí vstupy zdarma (úvodní lekce, kartička, dárky) ani úvodní cena */
     noFreeEntry: boolean("no_free_entry").notNull().default(false),
+    /** Jen jednorázově kartou nebo převodem (benefiční lekce): neplatí členství, permanentky, kredity, vstupy zdarma ani úvodní či studentská cena */
+    dropInOnly: boolean("drop_in_only").notNull().default(false),
+    /** Růžová stužka u termínu v rozvrhu (benefiční lekce) */
+    ribbon: boolean("ribbon").notNull().default(false),
     room: text("room"),
     /** Vlastní název termínu (např. „Dýňový brunch“); null = název lekce */
     title: text("title"),
+    /** Štítek u termínu v rozvrhu (např. „🎄 Christmas edition“); null = bez štítku */
+    badge: text("badge"),
     note: text("note"),
+    /** Vlastní popis termínu (akce, večírek); nahradí popis lekce na stránce termínu. null = popis lekce */
+    description: text("description"),
     /** Rezervace otevřít už od (akce, brunch…); null = podle běžného rezervačního okna */
     bookingOpensAt: timestamp("booking_opens_at", { withTimezone: true }),
     /** Balíček lekcí (např. obě lekce Zumba SPECIAL jednou platbou za zvýhodněnou cenu) */

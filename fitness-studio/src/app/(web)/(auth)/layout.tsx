@@ -1,6 +1,7 @@
 import { Symbol, Wordmark } from "@/components/brand";
 import { ContentImage } from "@/components/content-image";
 import { getContent } from "@/content";
+import { Em } from "@/components/em";
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   const c = await getContent();
@@ -17,7 +18,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
             {claim && (
               <>
                 <hr className="my-3 border-zlato/70" />
-                <p className="max-w-sm text-sm font-semibold leading-relaxed text-papir/90">{claim}</p>
+                <p className="max-w-sm text-sm font-semibold leading-relaxed text-papir/90"><Em text={claim} strongClassName="font-extrabold text-papir" /></p>
               </>
             )}
           </div>

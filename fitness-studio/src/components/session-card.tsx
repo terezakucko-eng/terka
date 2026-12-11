@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ScheduleItem } from "@/lib/queries";
 import { formatOpens, formatRange } from "@/lib/dates";
 import { Badge, cx } from "./ui";
+import { CharityBadge, Ribbon } from "./ribbon";
 
 /**
  * Clients see only how busy a class is, never the exact numbers. "Last spots"
@@ -62,6 +63,7 @@ export function SessionCard({
         {formatRange(s.startsAt, s.durationMin)}
       </p>
       <p className={cx("mt-1 font-semibold leading-tight", !compact && "text-lg")}>
+        {s.ribbon && <Ribbon className="mr-1 size-[1.05em] align-[-0.15em]" />}
         {s.classType.name}
       </p>
       <div className="mt-3 flex flex-wrap gap-1.5">
@@ -80,7 +82,10 @@ export function SessionCard({
         ) : (
           <Badge tone={spots.tone}>{spots.text}</Badge>
         )}
+        {s.classType.level && s.classType.level !== "Pro všechny" && s.status !== "cancelled" && <Badge>{s.classType.level}</Badge>}
         {s.isFree && s.status !== "cancelled" && <Badge tone="gold">Zdarma</Badge>}
+        {s.ribbon && s.status !== "cancelled" && <CharityBadge />}
+        {s.badge && s.status !== "cancelled" && <Badge tone="solid">{s.badge}</Badge>}
       </div>
     </Link>
   );

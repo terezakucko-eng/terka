@@ -1,5 +1,6 @@
-import { X } from 'lucide-react'
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { CircleHelp, X } from 'lucide-react'
+import { cloneElement, createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { tint } from '../lib/colors'
 import { STATUS, type Status } from '../lib/model'
 
@@ -14,18 +15,29 @@ const VARIANTS: Record<Variant, string> = {
   danger: 'text-danger ring-1 ring-danger/30 hover:bg-danger/10',
 }
 
+const BUTTON = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50'
+
 export function Button({ variant = 'secondary', className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
-  return (
-    <button
-      type="button"
-      {...props}
-      className={cx(
-        'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50',
-        VARIANTS[variant],
-        className,
-      )}
-    />
-  )
+  return <button type="button" {...props} className={cx(BUTTON, VARIANTS[variant], className)} />
+}
+
+/**
+ * A button that opens a page in a new tab (the plan's spreadsheet). Without an address (the preview has no real
+ * spreadsheet) it stays a button and `onMissing` explains why nothing opens.
+ */
+export function LinkButton({ href, onMissing, variant = 'secondary', className, children, title, 'aria-label': label, 'aria-describedby': describedBy }: {
+  href: string | undefined
+  onMissing?: () => void
+  variant?: Variant
+  className?: string
+  children: ReactNode
+  title?: string
+  'aria-label'?: string
+  'aria-describedby'?: string
+}) {
+  const props = { className: cx(BUTTON, VARIANTS[variant], className), title, 'aria-label': label, 'aria-describedby': describedBy }
+  if (!href) return <button type="button" {...props} onClick={onMissing}>{children}</button>
+  return <a href={href} target="_blank" rel="noreferrer noopener" {...props}>{children}</a>
 }
 
 /** Toggle chip; with a hue it shows a colored dot and a tinted fill when on. */
@@ -53,20 +65,86 @@ export function toggle<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
 }
 
-export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label?: string }) {
+const HINT_WIDTH = 272
+
+/**
+ * Explanation in a bubble under what it wraps, on mouse hover or keyboard focus (with `tap` also on click,
+ * for a help icon on touch screens). Drawn at the page level, so a scrolling panel does not clip it.
+ */
+export function Hint({ text, children, className, tap }: { text: ReactNode; children: ReactElement<{ 'aria-describedby'?: string }>; className?: string; tap?: boolean }) {
+  const id = useId()
+  const wrap = useRef<HTMLSpanElement>(null)
+  const [at, setAt] = useState<{ left: number; top: number; width: number; above: boolean } | null>(null)
+  const show = () => {
+    const r = wrap.current?.getBoundingClientRect()
+    if (!r) return
+    const width = Math.min(HINT_WIDTH, window.innerWidth - 16)
+    const above = r.bottom + 130 > window.innerHeight
+    setAt({ left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)), top: above ? r.top - 8 : r.bottom + 8, width, above })
+  }
+  const hide = () => setAt(null)
+  const open = at !== null
+  useEffect(() => {
+    if (!open || !tap) return
+    // A tapped help icon may never get focus (and so no blur): close on the next tap elsewhere.
+    const away = (e: PointerEvent) => !wrap.current?.contains(e.target as Node) && setAt(null)
+    document.addEventListener('pointerdown', away)
+    return () => document.removeEventListener('pointerdown', away)
+  }, [open, tap])
   return (
-    <div className="inline-flex rounded-lg bg-raised p-0.5" role="group" aria-label={label}>
-      {options.map(([v, text]) => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={value === v}
-          onClick={() => onChange(v)}
-          className={cx('rounded-md px-2.5 py-1 text-[13px] font-semibold transition', value === v ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}
+    <span
+      ref={wrap}
+      className={cx('inline-flex', className)}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && show()}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && hide()}
+      onFocus={(e) => e.target.matches(':focus-visible') && show()}
+      onBlur={hide}
+      onClick={() => (tap && !open ? show() : hide())}
+    >
+      {cloneElement(children, { 'aria-describedby': open ? id : undefined })}
+      {at && createPortal(
+        <span
+          role="tooltip"
+          id={id}
+          style={{ left: at.left, top: at.top, width: at.width, transform: at.above ? 'translateY(-100%)' : undefined }}
+          className="fade-in pointer-events-none fixed z-[80] rounded-lg bg-ink px-3 py-2 text-left text-xs leading-relaxed font-medium text-surface shadow-panel"
         >
           {text}
-        </button>
-      ))}
+        </span>,
+        document.body,
+      )}
+    </span>
+  )
+}
+
+/** Small "?" next to a heading; the explanation shows on hover, focus or tap. */
+export function HelpDot({ text, label = 'Nápověda' }: { text: ReactNode; label?: string }) {
+  return (
+    <Hint text={text} tap className="align-middle">
+      <button type="button" aria-label={label} className="rounded-full p-0.5 text-faint hover:text-ink">
+        <CircleHelp className="size-4" aria-hidden />
+      </button>
+    </Hint>
+  )
+}
+
+export function Segmented<T extends string>({ value, options, onChange, label, hints }: { value: T; options: [T, string][]; onChange: (v: T) => void; label?: string; hints?: Partial<Record<T, string>> }) {
+  return (
+    <div className="inline-flex rounded-lg bg-raised p-0.5" role="group" aria-label={label}>
+      {options.map(([v, text]) => {
+        const button = (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={value === v}
+            onClick={() => onChange(v)}
+            className={cx('rounded-md px-2.5 py-1 text-[13px] font-semibold transition', value === v ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}
+          >
+            {text}
+          </button>
+        )
+        return hints?.[v] ? <Hint key={v} text={hints[v]}>{button}</Hint> : button
+      })}
     </div>
   )
 }
@@ -101,8 +179,8 @@ export function Field({ label, children, hint, required, group }: { label: strin
 export const inputClass =
   'block w-full rounded-lg border-0 bg-surface px-3 py-2 text-sm text-ink ring-1 ring-line-strong ring-inset placeholder:text-faint focus:ring-2 focus:ring-accent focus:outline-none'
 
-/** Side sheet for editing: the plan stays visible next to it. Full screen on phones. */
-export function Sheet({ title, subtitle, onClose, children, footer }: { title: ReactNode; subtitle?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+/** Side sheet for editing and reading: the plan stays visible next to it. Full screen on phones. `actions` sit by the close button. */
+export function Sheet({ title, subtitle, onClose, children, footer, actions, label }: { title: ReactNode; subtitle?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; actions?: ReactNode; label?: string }) {
   const close = useRef(onClose)
   useEffect(() => {
     close.current = onClose
@@ -114,15 +192,18 @@ export function Sheet({ title, subtitle, onClose, children, footer }: { title: R
   }, [])
   return (
     <div className="fade-in fixed inset-0 z-50 flex justify-end bg-ink/25" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" className="sheet-in flex h-full w-full flex-col bg-surface shadow-panel sm:max-w-[560px] sm:border-l sm:border-line">
+      <div role="dialog" aria-modal="true" aria-label={label} className="sheet-in flex h-full w-full flex-col bg-surface shadow-panel sm:max-w-[560px] sm:border-l sm:border-line">
         <header className="flex items-start justify-between gap-4 border-b border-line px-5 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-4">
           <div className="min-w-0">
             <h2 className="font-display text-xl font-semibold text-ink">{title}</h2>
             {subtitle && <div className="mt-1 text-sm text-muted">{subtitle}</div>}
           </div>
-          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-muted hover:bg-raised hover:text-ink" aria-label="Zavřít">
-            <X className="size-5" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            {actions}
+            <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-muted hover:bg-raised hover:text-ink" aria-label="Zavřít">
+              <X className="size-5" />
+            </button>
+          </div>
         </header>
         <div className="flex-1 overflow-y-auto px-5 py-5">{children}</div>
         {footer && <footer className="flex flex-wrap items-center gap-2 border-t border-line bg-surface px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">{footer}</footer>}

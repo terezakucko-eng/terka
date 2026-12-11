@@ -1,0 +1,62 @@
+name: publikacni-plan dashboard data
+
+# Every morning: reads the source spreadsheets and refreshes the numbers of the dashboard and
+# what the daily numbers say about the plan's campaigns (Firestore collection plan_metrics; the
+# plan itself is only read). Needs the repository secrets FIREBASE_SERVICE_ACCOUNT
+# and DASHBOARD_SOURCES (see publikacni-plan/README.md); without them the job is skipped
+# instead of failing.
+#
+# This repository is public and so is the log of this job. The script prints dates and counts
+# only: no numbers from the spreadsheets, no names of files or campaigns, no links.
+on:
+  schedule:
+    # In UTC. The daily sheet takes its snapshot between 6 and 8 in the morning Prague time;
+    # the later runs catch a late one. A run that finds nothing new stores only the time of the check.
+    - cron: '23 6,9,13 * * *'
+  # A change of the job itself: run it right away, so the data follow the new code without waiting for the schedule.
+  push:
+    branches: [main]
+    paths:
+      - 'publikacni-plan/scripts/dashboard/**'
+      - '.github/workflows/dashboard-publikacni-plan.yml'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Uložit i data, která se od uložených liší víc než obvykle (po velké opravě ve zdrojích)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dashboard-publikacni-plan
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      READY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' && secrets.DASHBOARD_SOURCES != '' }}
+    steps:
+      - name: Not set up yet
+        if: env.READY != 'true'
+        run: echo "::notice::FIREBASE_SERVICE_ACCOUNT or DASHBOARD_SOURCES is not set, skipping the refresh (see publikacni-plan/README.md)."
+      - uses: actions/checkout@v4
+        if: env.READY == 'true'
+      - uses: actions/setup-python@v5
+        if: env.READY == 'true'
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: publikacni-plan/scripts/dashboard/requirements.txt
+      - run: pip install -r publikacni-plan/scripts/dashboard/requirements.txt
+        if: env.READY == 'true'
+      - name: Refresh the dashboard data
+        if: env.READY == 'true'
+        run: python publikacni-plan/scripts/dashboard/refresh.py
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DASHBOARD_SOURCES: ${{ secrets.DASHBOARD_SOURCES }}
+          DASHBOARD_FORCE: ${{ inputs.force }}

@@ -1,101 +1,49 @@
 /**
- * Stand-in for ./store in the preview build (vite --mode demo): the same API, no Firebase.
- * Data starts from the old app's export embedded in the page (#demo-data) and is kept in
- * this browser's localStorage, so every viewer has their own sandbox.
+ * Stand-in for ./store in the preview build (vite --mode demo): the same API, without Firebase. Somebody is always
+ * signed in and sees the money side; the plan is a made-up one (`planExample.ts`) kept in this page's memory, so
+ * reloading the page starts it over.
  */
 import type { User } from 'firebase/auth'
 import { useMemo, useSyncExternalStore } from 'react'
-import { significantDayId, significantDays } from '../lib/holidays'
-import { type Migrated, migrateCampaign, migrateYearly, type OldCampaign, type OldYearDoc } from '../lib/migrate'
-import { type Akce, type AkceInput, DEFAULT_LISTS, type Lists, type Person, type Publikace, type PublikaceInput } from '../lib/model'
-import type { AuthState, Live } from './store'
+import {
+  type ChannelTracking, type Costs, DEFAULT_LISTS, DEFAULT_TRACKING, type FinanceAccess, hasCosts, type Lists, normalizeAccess, type Person, type Publikace,
+  type PublikaceInput,
+} from '../lib/model'
+import { cleanTracking } from '../lib/tracking'
+import { examplePlan } from './planExample'
+import type { AuthState, ImportInfo, ImportResult, Live } from './store'
 
-export const COL = { akce: 'plan_akce', publikace: 'plan_publikace', settings: 'plan_settings', oldCampaigns: 'campaigns', oldYearly: 'yearlyPlans' }
-
-const KEY = 'publikacni-plan-ukazka-v1'
-const DEMO_PERSON: Person = { uid: 'ukazka', name: 'Ukázkový uživatel', email: 'ukazka@ruzovyslon.cz' }
-
-interface Old {
-  campaigns: OldCampaign[]
-  yearly: Record<string, OldYearDoc>
-}
+const DEMO_PERSON: Person = { uid: 'ukazka', name: 'Ukázkový uživatel', email: 'ukázka bez přihlášení' }
+const DEMO_USER = { uid: DEMO_PERSON.uid, email: null, displayName: DEMO_PERSON.name, photoURL: null } as User
 
 interface DB {
-  akce: Akce[]
   publikace: Publikace[]
-  lists: Lists | null
+  costs: Map<string, Costs>
+  lists: Lists
+  tracking: ChannelTracking[]
+  access: FinanceAccess
 }
-
-function readOld(): Old {
-  try {
-    const raw = typeof document === 'undefined' ? null : document.getElementById('demo-data')?.textContent
-    if (raw) return JSON.parse(raw) as Old
-  } catch {
-    // no embedded data: the preview starts empty
-  }
-  return { campaigns: [], yearly: {} }
-}
-
-const tracked = (by: Person, at: number) => ({ createdAt: at, createdBy: by, updatedAt: at, updatedBy: by })
 
 function seed(): DB {
-  const old = readOld()
-  const at = Date.now()
-  const days = significantDays(new Date().getFullYear() + 1).map((d) => ({ id: significantDayId(d), ...d, ...tracked(DEMO_PERSON, at) }))
-  return {
-    akce: [...migrateYearly(old.yearly).map((m) => ({ id: m.id, ...m.data, ...tracked(DEMO_PERSON, at) })), ...days],
-    publikace: old.campaigns.map(migrateCampaign).filter((m) => m !== null).map((m) => ({ id: m.id, ...m.data, ...tracked(DEMO_PERSON, at) })),
-    lists: null,
-  }
+  const { publikace, costs } = examplePlan()
+  return { publikace, costs, lists: DEFAULT_LISTS, tracking: DEFAULT_TRACKING, access: { admins: [DEMO_PERSON.email], viewers: [] } }
 }
 
-function load(): DB | null {
-  try {
-    const raw = localStorage.getItem(KEY)
-    if (!raw) return null
-    const saved = JSON.parse(raw) as DB
-    // Saved before stores existed: fill in the field, keep the viewer's edits.
-    return {
-      ...saved,
-      akce: saved.akce.map((a) => ({ ...a, stores: a.stores ?? [] })),
-      publikace: saved.publikace.map((p) => ({ ...p, stores: p.stores ?? [] })),
-    }
-  } catch {
-    return null
-  }
-}
-
-let db: DB = load() ?? seed()
+let db: DB = seed()
 const listeners = new Set<() => void>()
-
-function commit(next: DB) {
-  db = next
-  try {
-    localStorage.setItem(KEY, JSON.stringify(db))
-  } catch {
-    // storage blocked or full: keep working in memory
-  }
+const commit = (patch: Partial<DB>) => {
+  db = { ...db, ...patch }
   listeners.forEach((l) => l())
 }
-
 const subscribe = (l: () => void) => {
   listeners.add(l)
-  return () => listeners.delete(l)
+  return () => { listeners.delete(l) }
 }
-
 const useDb = () => useSyncExternalStore(subscribe, () => db)
 
-/** Back to the data the preview started with. */
-export function resetDemo() {
-  commit(seed())
-}
-
 const newId = () => `ukazka-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
-const byDate = <T extends { dateFrom: string }>(a: T, b: T) => a.dateFrom.localeCompare(b.dateFrom)
 
 // ---------- přihlášení ----------
-
-const DEMO_USER = { uid: DEMO_PERSON.uid, email: DEMO_PERSON.email, displayName: DEMO_PERSON.name, photoURL: null } as User
 
 export function useAuth(): AuthState {
   return { status: 'in', user: DEMO_USER, person: DEMO_PERSON }
@@ -107,86 +55,80 @@ export async function logOut() {}
 
 // ---------- čtení ----------
 
-export function usePublikace(year: number, enabled: boolean): Live<Publikace[]> {
+export function usePublikace(enabled: boolean): Live<Publikace[]> {
   const { publikace } = useDb()
-  return useMemo(() => {
-    if (!enabled) return { data: null, error: null }
-    const from = `${year - 1}-09-01`
-    const to = `${year}-12-31`
-    return { data: publikace.filter((p) => p.dateFrom >= from && p.dateFrom <= to).sort(byDate), error: null }
-  }, [publikace, year, enabled])
+  return useMemo(() => ({ data: enabled ? publikace : null, error: null }), [publikace, enabled])
 }
 
-export function useAkce(enabled: boolean): Live<Akce[]> {
-  const { akce } = useDb()
-  return useMemo(() => ({ data: enabled ? [...akce].sort(byDate) : null, error: null }), [akce, enabled])
+const NO_COSTS_MAP = new Map<string, Costs>()
+
+export function useCosts(enabled: boolean): Map<string, Costs> {
+  const { costs } = useDb()
+  return enabled ? costs : NO_COSTS_MAP
 }
 
 export function useLists(enabled: boolean): Lists {
   const { lists } = useDb()
-  return enabled && lists ? { ...DEFAULT_LISTS, ...lists } : DEFAULT_LISTS
+  return enabled ? lists : DEFAULT_LISTS
+}
+
+export function useTracking(enabled: boolean): ChannelTracking[] {
+  const { tracking } = useDb()
+  return enabled ? tracking : DEFAULT_TRACKING
+}
+
+export function useFinanceAccess(enabled: boolean): FinanceAccess | null {
+  const { access } = useDb()
+  return enabled ? access : null
 }
 
 // ---------- zápis ----------
 
-const stamp = (by: Person) => ({ updatedAt: Date.now(), updatedBy: by })
+const stamp = () => ({ updatedAt: Date.now(), updatedBy: DEMO_PERSON })
 
-export async function savePublikace(data: PublikaceInput, id: string | null, by: Person): Promise<string> {
+export async function savePublikace(input: PublikaceInput, id: string | null): Promise<string> {
+  const { tracking: raw, ...rest } = input
+  const tracking = cleanTracking(raw) ?? undefined
+  const data = { ...rest, tracking }
   if (id) {
-    commit({ ...db, publikace: db.publikace.map((p) => (p.id === id ? { ...p, ...data, ...stamp(by) } : p)) })
+    commit({ publikace: db.publikace.map((p) => (p.id === id ? { ...p, ...data, ...stamp() } : p)) })
     return id
   }
-  const created = { id: newId(), ...data, createdAt: Date.now(), createdBy: by, ...stamp(by) }
-  commit({ ...db, publikace: [...db.publikace, created] })
+  const created: Publikace = { id: newId(), ...data, createdAt: Date.now(), createdBy: DEMO_PERSON, ...stamp() }
+  commit({ publikace: [...db.publikace, created] })
   return created.id
 }
 
-export async function movePublikace(id: string, dateFrom: string, dateTo: string, by: Person) {
-  commit({ ...db, publikace: db.publikace.map((p) => (p.id === id ? { ...p, dateFrom, dateTo, ...stamp(by) } : p)) })
+export async function saveCosts(id: string, costs: Costs | null): Promise<void> {
+  const next = new Map(db.costs)
+  if (!costs || !hasCosts(costs)) next.delete(id)
+  else next.set(id, costs)
+  commit({ costs: next })
 }
 
-export async function deletePublikace(id: string) {
-  commit({ ...db, publikace: db.publikace.filter((p) => p.id !== id) })
+export async function deletePublikace(id: string, withCosts: boolean): Promise<void> {
+  const costs = new Map(db.costs)
+  if (withCosts) costs.delete(id)
+  commit({ publikace: db.publikace.filter((p) => p.id !== id), costs })
 }
 
-export async function saveAkce(data: AkceInput, id: string | null, by: Person): Promise<string> {
-  if (id) {
-    commit({ ...db, akce: db.akce.map((a) => (a.id === id ? { ...a, ...data, ...stamp(by) } : a)) })
-    return id
-  }
-  const created = { id: newId(), ...data, createdAt: Date.now(), createdBy: by, ...stamp(by) }
-  commit({ ...db, akce: [...db.akce, created] })
-  return created.id
+export async function saveLists(lists: Lists): Promise<void> {
+  commit({ lists })
 }
 
-export async function moveAkce(id: string, dateFrom: string, dateTo: string, by: Person) {
-  commit({ ...db, akce: db.akce.map((a) => (a.id === id ? { ...a, dateFrom, dateTo, ...stamp(by) } : a)) })
+export async function saveTracking(tracking: ChannelTracking[]): Promise<void> {
+  commit({ tracking })
 }
 
-export async function deleteAkce(id: string, by: Person) {
-  commit({
-    ...db,
-    akce: db.akce.filter((a) => a.id !== id),
-    publikace: db.publikace.map((p) => (p.akceId === id ? { ...p, akceId: null, ...stamp(by) } : p)),
-  })
+export async function saveFinanceAccess(access: FinanceAccess): Promise<void> {
+  commit({ access: normalizeAccess(access) })
 }
 
-export async function saveLists(lists: Lists) {
-  commit({ ...db, lists })
+export function useImportInfo(): ImportInfo | null {
+  return null
 }
 
-export async function createMissing<T extends object>(col: 'akce' | 'publikace', items: Migrated<T>[], by: Person): Promise<number> {
-  const existing = new Set(db[col].map((x) => x.id))
-  const todo = items.filter((m) => !existing.has(m.id)).map((m) => ({ id: m.id, ...m.data, createdAt: Date.now(), createdBy: by, ...stamp(by) }))
-  commit({ ...db, [col]: [...db[col], ...todo] } as DB)
-  return todo.length
-}
-
-export async function readOldApp() {
-  const old = readOld()
-  return { campaigns: old.campaigns as { id: string }[], yearly: old.yearly as Record<string, Record<string, unknown>> }
-}
-
-export async function readEverything() {
-  return { exportedAt: new Date().toISOString(), akce: db.akce, publikace: db.publikace, settings: db.lists ? [{ id: 'lists', ...db.lists }] : [] }
+/** The preview has no spreadsheet to move from. */
+export async function importPlan(): Promise<ImportResult> {
+  throw new Error('V ukázce se plán z tabulky nepřenáší.')
 }

@@ -1,0 +1,46 @@
+name: ochrana-dat CI
+
+on:
+  push:
+    paths:
+      - 'ochrana-dat/**'
+      - '.claude/hooks/ochrana.py'
+      - '.claude/agents/**'
+      - 'marketing-tym/**'
+      - '.claude/settings.json'
+      - '.github/workflows/ci-ochrana-dat.yml'
+  pull_request:
+    paths:
+      - 'ochrana-dat/**'
+      - '.claude/hooks/ochrana.py'
+      - '.claude/agents/**'
+      - 'marketing-tym/**'
+      - '.claude/settings.json'
+      - '.github/workflows/ci-ochrana-dat.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Testy jádra
+        working-directory: ochrana-dat
+        run: python3 test_scrubber.py
+      - name: Testy rozpoznání jmen
+        working-directory: ochrana-dat
+        run: python3 test_jmena.py
+      - name: Kontrola agentů (jen čtení, bez Gmailu a zápisu)
+        working-directory: ochrana-dat
+        run: python3 test_agenti.py
+      - name: Testy hooků
+        working-directory: ochrana-dat
+        run: python3 test_hooks.py
+      - name: Testy exportů
+        working-directory: ochrana-dat
+        run: python3 test_exporty.py
+      - name: Zapojení hooků a zákazů v settings.json
+        run: |
+          python3 -c "import json; c=json.load(open('.claude/settings.json')); assert {'UserPromptSubmit','PreToolUse','PostToolUse'} <= set(c['hooks']); assert c['permissions']['deny']"

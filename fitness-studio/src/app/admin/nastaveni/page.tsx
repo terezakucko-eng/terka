@@ -9,7 +9,7 @@ import { Card, Field, Input } from "@/components/ui";
 import { getDb } from "@/db";
 import { requireAdmin } from "@/lib/auth";
 import { backupNowAction, deleteBackupAction } from "@/app/admin/backup-actions";
-import { KEEP_AUTO, listBackups } from "@/domain/backup";
+import { KEEP_AUTO, REMIND_DAYS, lastBackupDownload, listBackups } from "@/domain/backup";
 import { formatDateTime } from "@/lib/dates";
 import { paymentProvider } from "@/lib/payments";
 import { getSettings, type Settings, SIGNED_SETTINGS } from "@/lib/settings";
@@ -32,6 +32,7 @@ const fields: { key: keyof Settings; label: string; hint: string; section?: stri
   { key: "transferCutoffHours", label: "…nejpozději do (h před lekcí)", hint: "Kdo se hlásí později, platí už jen kartou." },
   { key: "morningClassBeforeHour", label: "Ranní lekce = začátek před (hodina)", hint: "12 = lekce do poledne. 0 = bez zvláštního pravidla." },
   { key: "morningTransferUntilHour", label: "…převodem jen do (hodina předchozího dne)", hint: "17 = na ranní lekci převodem do 17:00 den předem, potom jen kartou." },
+  { key: "emptyClassSweepHour", label: "Prázdné lekce – smazat ráno v (hodina)", hint: "5 = v 5:00 zmizí z rozvrhu dnešní lekce, na které není nikdo přihlášený (ani pořadník). Zrušené lekce zůstávají. Studio dostane e-mail. 0 = vypnuto." },
   { key: "massageBufferMinutes", label: "Masáže – pauza mezi masážemi (min)", hint: "Čas na úklid a převlečení." },
   { key: "massageStepMinutes", label: "Masáže – začátky po (min)", hint: "30 = 9:00, 9:30, 10:00…" },
   { key: "memberStrikeLimit", label: "Členové – prohřešků do pauzy", hint: "Pozdní odhlášení nebo nepříchod. Varování přijde o jeden dřív. 0 = vypnuto." },
@@ -54,9 +55,10 @@ const fields: { key: keyof Settings; label: string; hint: string; section?: stri
 export default async function AdminSettings() {
   await requireAdmin();
   const db = await getDb();
-  const [cfg, backupList, packs] = await Promise.all([
+  const [cfg, backupList, lastDownload, packs] = await Promise.all([
     getSettings(db),
     listBackups(db),
+    lastBackupDownload(db),
     db.select().from(products).where(and(eq(products.kind, "credit_pack"), eq(products.isActive, true))),
   ]);
   // what the price list gives for 100 Kč – a guide for the voucher rate
@@ -118,13 +120,14 @@ export default async function AdminSettings() {
           <SubmitButton variant="outline">Smazat vybrané platby</SubmitButton>
         </ActionForm>
       </Card>
-      <Card className="mt-6 max-w-3xl text-sm">
+      <Card className="mt-6 max-w-3xl scroll-mt-24 text-sm" id="zalohy">
         <h2 className="font-semibold">Zálohy dat</h2>
         <p className="mt-2 text-les/70">
           Každý týden se automaticky uloží kompletní záloha (klienti, permanentky, kredity, rezervace, platby, texty webu). Drží se
           posledních {KEEP_AUTO} týdenních. Aspoň jednou za měsíc si zálohu stáhni a ulož mimo web (disk, Google Drive) – obsahuje
-          osobní údaje, tak ji nikam neposílej.
+          osobní údaje, tak ji nikam neposílej. Když od posledního stažení uplyne {REMIND_DAYS} dní, připomene se to na Přehledu.
         </p>
+        <p className="mt-2 font-semibold">{lastDownload ? `Naposledy stažená: ${formatDateTime(lastDownload)}` : "Zatím žádná stažená."}</p>
         <div className="mt-4 flex flex-wrap gap-3">
           <ActionForm action={backupNowAction}>
             <SubmitButton variant="outline">Zálohovat teď</SubmitButton>

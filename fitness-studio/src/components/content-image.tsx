@@ -23,13 +23,18 @@ export function AiMark({ className }: { className?: string }) {
  * marked as made with AI get the AI watermark in the corner (all uses fill
  * their box).
  */
-export async function ContentImage({ src, alt, ...props }: Omit<ImageProps, "src"> & { src: string }) {
+export async function ContentImage({
+  src,
+  alt,
+  markClassName,
+  ...props
+}: Omit<ImageProps, "src"> & { src: string; /** a smaller watermark on a small picture */ markClassName?: string }) {
   if (!src) return null;
   const ai = (await aiImages()).has(src);
   return (
     <>
       <Image src={src} alt={alt} unoptimized={/^https?:\/\//.test(src)} {...props} />
-      {ai && <AiMark />}
+      {ai && <AiMark className={markClassName} />}
     </>
   );
 }

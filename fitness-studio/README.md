@@ -6,6 +6,8 @@
 Stack: Next.js 16 (App Router, Server Actions) · PostgreSQL + Drizzle ORM ·
 Tailwind CSS 4 · Stripe (platby kartou, Apple/Google Pay, předplatné) · Resend (e-maily).
 
+**Jak web spravovat, kde co je a co dělat, kdyby nebyl po ruce Claude:** [SPRAVA-WEBU.md](SPRAVA-WEBU.md).
+
 ## Co umí
 
 **Klient**

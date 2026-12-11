@@ -39,12 +39,73 @@ const optArea = (label: string, def: string): FieldDef => ({ label, type: "texta
 const img = (label: string, def: string): FieldDef => ({ label, type: "image", default: def });
 const url = (label: string, def: string): FieldDef => ({ label, type: "url", default: def });
 
+/** More photos for the home page hero – they take turns with the first one. */
+const heroSlide = (n: number) => ({
+  [`image${n}`]: {
+    label: `Fotka ${n} (nepovinná)`,
+    type: "image",
+    default: "",
+    optional: true,
+    hint: "Když vyplníš víc fotek, na úvodu se každé 3 vteřiny jemně prolnou. Na výšku, hlavní motiv doprostřed. Prázdné = fotka se nepoužije.",
+  } satisfies FieldDef,
+  [`imageAlt${n}`]: opt(`Fotka ${n} – popis (pro nevidomé)`, ""),
+});
+
 const value = (n: number, title: string, sub: string) => ({
   [`v${n}Title`]: t(`Hodnota ${n} – název`, title),
   [`v${n}Sub`]: t(`Hodnota ${n} – podtitul`, sub),
 });
 
 /** The pop-up's fields – the current one and the next one planned from a date. */
+const PROMO_FIELDS = {
+      text: {
+        label: "Text lišty",
+        type: "text",
+        default: "",
+        optional: true,
+        hint: "Např. „−20 % na první permanentku do neděle“. Prázdné = lišta se nezobrazuje.",
+      },
+      linkLabel: opt("Text odkazu", "Chci to"),
+      linkUrl: t("Kam odkaz vede", "/cenik", "Stránka webu (/cenik, /masaze…) nebo celá adresa https://…"),
+      linkLabel2: {
+        label: "Text druhého odkazu (nepovinné)",
+        type: "text",
+        default: "",
+        optional: true,
+        hint: "Když lišta zve na dvě věci najednou – druhé tlačítko vedle prvního. Prázdné = jen jedno.",
+      },
+      linkUrl2: opt("Kam vede druhý odkaz", ""),
+      linkLabel3: {
+        label: "Text třetího odkazu (nepovinné)",
+        type: "text",
+        default: "",
+        optional: true,
+        hint: "Když lišta zve na tři věci – třetí tlačítko vedle druhého, např. „✨ Reformer 29. 1.“. Prázdné = jen dvě.",
+      },
+      linkUrl3: opt("Kam vede třetí odkaz", ""),
+      until: {
+        label: "Zobrazovat do (včetně)",
+        type: "text",
+        default: "",
+        optional: true,
+        hint: "Datum ve tvaru 2026-10-31. Po něm lišta sama zmizí. Prázdné = pořád.",
+      },
+      showSpots: {
+        label: "Ukázat volná místa v liště",
+        type: "text",
+        default: "",
+        optional: true,
+        hint: "Napiš „ano“ a když odkaz vede na lekci (/rozvrh/…), lišta ukáže, kolik zbývá míst („Zbývají už jen 3 místa!“) – počítá se pokaždé znovu. Prázdné = neukazovat.",
+      },
+      countdown: {
+        label: "Odpočet v liště (nepovinné)",
+        type: "textarea",
+        default: "",
+        optional: true,
+        hint: "Konec akce a za svislou čarou slovo před odpočtem, např. „2026-11-30 | zbývá“ (do konce dne) nebo „2026-11-30 18:00 | zbývá“. Další termín na nový řádek – naskočí po prvním. Po posledním odpočet zmizí. Prázdné = bez odpočtu.",
+      },
+} satisfies Record<string, FieldDef>;
+
 const POPUP_FIELDS = {
   title: {
     label: "Nadpis",
@@ -68,6 +129,20 @@ const POPUP_FIELDS = {
     optional: true,
     hint: "Na výšku 4 : 5 (např. 1080 × 1350) s větším písmem – na telefonu se ukáže místo obrázku na šířku, jehož text je tam moc drobný. Prázdné = i na mobilu ten na šířku.",
   },
+  image2: {
+    label: "Druhý obrázek (nepovinný)",
+    type: "image",
+    default: "",
+    optional: true,
+    hint: "Když okno zve na dvě věci – dva obrázky vedle sebe (každý vede tam, kam jeho tlačítko) a obě tlačítka stejně velká. Prázdné = jeden obrázek.",
+  },
+  image3: {
+    label: "Třetí obrázek (nepovinný)",
+    type: "image",
+    default: "",
+    optional: true,
+    hint: "Když okno zve na tři akce – pod textem se ukážou tři karty pod sebou: obrázek, datum a čas, název akce a tlačítko. Patří k nim tlačítko 1, 2 a třetí tlačítko níže; jejich text je výzva na kartě (např. „Jdu se vyřádit“). Vede-li tlačítko na lekci (/rozvrh/…), název, datum a čas se doplní z rozvrhu a po začátku lekce karta zmizí. Prázdné = nejvýš dva obrázky.",
+  },
   buttonLabel: opt("Text tlačítka", "Chci to"),
   buttonUrl: t(
     "Kam tlačítko vede",
@@ -83,13 +158,22 @@ const POPUP_FIELDS = {
   },
   buttonUrl2: opt("Druhé tlačítko – kam vede", ""),
   buttonLabel3: {
-    label: "Hlavní tlačítko navrch – text (nepovinné)",
+    label: "Třetí tlačítko (hlavní navrch) – text (nepovinné)",
     type: "text",
     default: "",
     optional: true,
-    hint: "Ukáže se přes celou šířku nad ostatními tlačítky a ta pak budou menší – např. „Rezervovat výhodně obě lekce“. Prázdné = nic navrch.",
+    hint: "Ukáže se přes celou šířku nad ostatními tlačítky a ta pak budou menší – např. „Rezervovat výhodně obě lekce“. Se třetím obrázkem je to třetí akce (karta). Prázdné = nic navrch.",
   },
-  buttonUrl3: opt("Hlavní tlačítko navrch – kam vede", ""),
+  buttonUrl3: opt("Třetí tlačítko (hlavní navrch) – kam vede", ""),
+  benefit: {
+    label: "Karta 1 – co ti akce dá (jen u tří karet)",
+    type: "text",
+    default: "",
+    optional: true,
+    hint: "Jedna krátká věta pod názvem první akce, např. „Vytančíš ze sebe předvánoční shon a naladíš se na svátky.“ Ukáže se jen se třetím obrázkem. Prázdné = bez věty.",
+  },
+  benefit2: opt("Karta 2 – co ti akce dá", ""),
+  benefit3: opt("Karta 3 – co ti akce dá", ""),
   repeatDay: {
     label: "Ukázat znovu každý (den v týdnu)",
     type: "text",
@@ -110,6 +194,13 @@ const POPUP_FIELDS = {
     default: "",
     optional: true,
     hint: "Datum ve tvaru 2026-10-31. Po něm okno samo zmizí. Prázdné = pořád.",
+  },
+  countdown: {
+    label: "Odpočet (nepovinné)",
+    type: "textarea",
+    default: "",
+    optional: true,
+    hint: "Konec akce a za svislou čarou text nad odpočtem, např. „2026-11-30 | Přihlášky končí za“ (do konce dne) nebo „2026-11-30 18:00 | …“. Další termín na nový řádek – po skončení prvního naskočí sám. Po posledním odpočet zmizí. Prázdné = bez odpočtu.",
   },
 } satisfies Record<string, FieldDef>;
 
@@ -149,30 +240,27 @@ export const SECTIONS = {
   promoBar: {
     title: "Akční lišta (nahoře na webu)",
     page: "/",
+    fields: PROMO_FIELDS,
+  },
+  promoBarNext: {
+    title: "Další akční lišta (naplánovaná)",
+    page: "/",
     fields: {
-      text: {
-        label: "Text lišty",
+      from: {
+        label: "Zobrazovat od",
         type: "text",
         default: "",
         optional: true,
-        hint: "Např. „−20 % na první permanentku do neděle“. Prázdné = lišta se nezobrazuje.",
+        hint: "Datum ve tvaru 2026-12-01. Od toho dne se ukáže místo lišty výše. Prázdné = nezobrazuje se.",
       },
-      linkLabel: opt("Text odkazu", "Chci to"),
-      linkUrl: t("Kam odkaz vede", "/cenik", "Stránka webu (/cenik, /masaze…) nebo celá adresa https://…"),
-      until: {
-        label: "Zobrazovat do (včetně)",
+      alternate: {
+        label: "Střídat po dnech s lištou výše",
         type: "text",
         default: "",
         optional: true,
-        hint: "Datum ve tvaru 2026-10-31. Po něm lišta sama zmizí. Prázdné = pořád.",
+        hint: "Napiš „ano“ a od data výše se obě lišty střídají – první den tahle, druhý den ta výše, a tak dál, dokud obě platí. Prázdné = od data jen tahle.",
       },
-      showSpots: {
-        label: "Ukázat volná místa v liště",
-        type: "text",
-        default: "",
-        optional: true,
-        hint: "Napiš „ano“ a když odkaz vede na lekci (/rozvrh/…), lišta ukáže, kolik zbývá míst („Zbývají už jen 3 místa!“) – počítá se pokaždé znovu. Prázdné = neukazovat.",
-      },
+      ...PROMO_FIELDS,
     },
   },
   popup: {
@@ -190,6 +278,13 @@ export const SECTIONS = {
         default: "",
         optional: true,
         hint: "Datum ve tvaru 2026-10-31. Od toho dne se ukáže místo okna výše. Prázdné = nezobrazuje se.",
+      },
+      alternate: {
+        label: "Střídat po dnech s oknem výše",
+        type: "text",
+        default: "",
+        optional: true,
+        hint: "Napiš „ano“ a od data výše se obě okna střídají – první den tohle, druhý den to výše, a tak dál, dokud obě platí. Prázdné = od data jen tohle.",
       },
       ...POPUP_FIELDS,
     },
@@ -219,6 +314,9 @@ export const SECTIONS = {
       ctaSecondary: t("Druhé tlačítko (nepřihlášený)", "První lekce zdarma"),
       image: img("Fotka", "/img/priroda.webp"),
       imageAlt: t("Popis fotky (pro nevidomé)", "List s kapkami rosy"),
+      ...heroSlide(2),
+      ...heroSlide(3),
+      ...heroSlide(4),
       caption: opt("Popisek fotky", "01 / Příroda"),
     },
   },
@@ -265,6 +363,26 @@ export const SECTIONS = {
       image4: img("Fotka 4", "/img/prostor.webp"),
       alt4: t("Fotka 4 – popis", "Pobřeží při západu slunce"),
       caption4: opt("Fotka 4 – popisek", "Harmonie"),
+    },
+  },
+  homeTour: {
+    title: "Úvod – prohlídka studia (video)",
+    page: "/",
+    fields: {
+      eyebrow: opt("Malý nadpis", "Prohlídka studia"),
+      title: t("Nadpis", "Pojď se podívat, kam přijdeš"),
+      text: optArea(
+        "Text vedle videa",
+        "Velký sál plný světla, reformery, kettlebelly, cardio zóna i posilovna. Ať víš, kam jdeš, ještě než poprvé dorazíš.",
+      ),
+      video: {
+        label: "Video (spustí se samo bez zvuku, až k němu návštěvník dojede)",
+        type: "text", // the web's own /video/… path – a url input would refuse it
+        default: "/video/prohlidka-studia.mp4",
+        hint: "Adresa videa .mp4 na výšku. Prázdné = úvod bez prohlídky. Náhled se bere ze stejnojmenného .jpg.",
+        optional: true,
+      },
+      cta: t("Tlačítko", "Vybrat si lekci"),
     },
   },
   homeSteps: {
@@ -472,7 +590,7 @@ Napiš sem, jak studio vzniklo a co pro tebe pohyb znamená.
 - Produkty z ceníku na další rok mohou být v předprodeji: koupit je lze dříve, platit začínají až dnem uvedeným v ceníku (např. 1. 1.). U členství je platbou při nákupu uhrazen první měsíc.
 - Členství v účtu klienta spravuje studio – o změnu požádej na recepci.
 - Zmražení členství (od 1. 1. 2027): člen se závazkem si může 2× za kalendářní rok v Můj účet zmrazit členství na týden (7 dní po sobě) – kvůli dovolené, nemoci nebo z jiného důvodu – nejdříve od následujícího dne. Platba za měsíc, do kterého týden spadá, se sníží poměrně podle dní v tom měsíci (měsíční platba ÷ počet dní měsíce × dny zmražení). Je-li platba za ten měsíc už uhrazená, sleva se odečte z nejbližší další platby. Během zmražení se klient na lekce přihlásit nemůže; rezervace na tyto dny se při zmražení zruší a vstupy, kredity i doplatky se vrátí. Zmražení lze zrušit do jeho začátku; byla-li snížená platba už uhrazená, vznikne doplatek. Počet lekcí v ceně členství (např. Členství Reformer) se v měsíci se zmražením nemění.
-- Dárek za včasnou rezervaci: kdo si sjedná nové členství se závazkem s počátkem od 1. 11. 2026 do 1. 1. 2027 (i v předprodeji na rok 2027, včetně Členství Reformer), dostane 4 vstupy na Reformer fusion bez doplatku, platné od 1. 1. do 31. 12. 2027; kdo si ho sjedná do 30. 11. 2026, dostane v prosinci navíc dárek od Fitness Ježíška. Členství sjednaná dříve ani od ledna 2027 se dárku netýkají. Nevyužité vstupy propadají.
+- Dárek za včasnou rezervaci: kdo si do 30. 11. 2026 sjednal nové členství se závazkem s počátkem od 1. 11. 2026 do 1. 1. 2027 (i v předprodeji na rok 2027, včetně Členství Reformer), dostane 4 vstupy na Reformer fusion bez doplatku, platné od 1. 1. do 31. 12. 2027, a v prosinci navíc dárek od Fitness Ježíška. Členství sjednaná od 1. 12. 2026 se dárku netýkají, stejně jako členství s dřívějším počátkem nebo s počátkem až po 1. 1. 2027. Nevyužité vstupy propadají.
 
 ## 5. Platby
 Platby přijímáme pouze bezhotovostně přes rezervační systém na webu – kartou online nebo převodem (QR platbou). Hotovost nepřijímáme. Online platby zpracovává Stripe Payments Europe, Ltd. Ceny jsou uvedeny v Kč včetně DPH (je-li provozovatel plátcem).
