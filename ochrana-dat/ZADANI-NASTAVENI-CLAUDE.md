@@ -141,6 +141,24 @@ Smazání je druhá linie obrany. První je data do Clauda vůbec nedávat (brá
 
 **Když si nejsi jistá:** nevkládat a zeptat se.
 
+## J3. Proč to celé: kde jsou data a kdo je řídí
+
+**Data v tabulce Workspace** zůstávají u Googlu pod smlouvou firmy. Přístup řídí správce, je k dispozici historie změn a protokoly přístupů, a smazání zdroje smaže kopii.
+
+**Data v Claude** se dostanou na servery poskytovatele jako součást konverzace a zůstanou v její historii, dokud se nesmaže (a dál podle pravidel uchování poskytovatele). Správce Workspace je nevidí ani neřídí. Je to kopie, která žije vlastním životem. Kopie vzniká i při čtení přes konektor: zdroj zůstane v Googlu, ale to, co Claude přečte, se uloží do konverzace.
+
+| | Tabulka Workspace | Claude |
+|---|---|---|
+| Kdo řídí přístup | správce Workspace | nastavení účtu Claude (případně správce tarifu) |
+| Protokoly přístupů | správce Workspace | omezeně, podle tarifu |
+| Kde data jsou | u Googlu pod smlouvou firmy | u poskytovatele pod jeho podmínkami |
+| Smazání | smaže se zdroj | smaže se konverzace a nahrané soubory |
+| Kopie | jedna zdrojová | v každé konverzaci, kde se použila |
+
+**Firemní Workspace pomáhá v řízení a dohledu**, ne v tom, co Claude uvidí: jde omezit aplikaci Claude na vybrané uživatele, zakázat sdílení mimo firmu, zapnout protokoly přístupů a vlastnit vyhrazený účet. Konkrétní možnosti závisejí na edici (ověřit u správce).
+
+**Firemní tarif Clauda (Team nebo Enterprise)** obvykle řeší smluvní rovinu (zpracovatelská smlouva, zákaz tréninku na datech), správu pro celou firmu a dohled. **Neřeší**, že data k poskytovateli dorazí a že co se Claudovi předá, to uvidí. Technická ochrana (brána, vyhrazený účet, schvalování nástrojů) zůstává potřeba. Pokud firma vyžaduje, aby data poskytovatel vůbec nedostal, jsou jen dvě cesty: neposílat je (poměry z brány), nebo provozovat model ve vlastním cloudu (ověřit s IT).
+
 ## K. K ověření u správce a vedení
 
 - Tarif a smlouva: zpracovatelská smlouva, zákaz tréninku, doba uchování, region zpracování.
