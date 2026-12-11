@@ -111,6 +111,7 @@
   }
   function pLang(f) { const L = langsFor(f); return L.includes(S.lang) ? S.lang : (L[0] || 'CZ'); }
   const textsFor = (lang) => (lang === 'ONE' ? S.T.CZ || blankT('CZ') : S.T[lang] || blankT(lang));
+  const lampaEl = () => (S.brand === 'rs' && S.lampa && S.lampa !== 'none' ? A['lampa-' + S.lampa] : null);
   const slonEl = () => (S.brand === 'ks' ? (S.slon.ks === 'maskot' ? A['ks-maskot'] : null) : (S.slon.rs !== 'none' ? A['slon-' + S.slon.rs] : null));
   const slug = (s) => (String(s || 'kampan').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'kampan');
   const ovOf = (f) => (S.ov[f.id] || (S.ov[f.id] = {}));
@@ -121,7 +122,7 @@
     cv.width = Math.max(1, Math.round(f.W * scale)); cv.height = Math.max(1, Math.round(f.H * scale));
     const ctx = cv.getContext('2d');
     const T = Object.assign({}, textsFor(lang));
-    return D.render(ctx, f, { lang, T, combo: combo(), brand: brand(), imgs: IMGS, slonEl: slonEl(), assets: A, ov: S.ov[f.id] || {}, scale: cv.width / f.W, guides, sel: S.sel, shadow: S.shadow });
+    return D.render(ctx, f, { lang, T, combo: combo(), brand: brand(), imgs: IMGS, slonEl: slonEl(), lampaEl: lampaEl(), assets: A, ov: S.ov[f.id] || {}, scale: cv.width / f.W, guides, sel: S.sel, shadow: S.shadow });
   }
 
   // ---------- kontrola textů podle pravidel značky ----------
@@ -154,6 +155,7 @@
     const items = textChecks(lang).concat(lastInfo.warn.map((w) => ['warn', w]));
     if (!f.txt) items.unshift(['ok', f.id === 'google' ? 'Bez textu, slevy, ceny a loga: pravidla Google pro titulní fotku.' : 'Bez textu a bez loga, jen scéna a pusinka se slevou.']);
     if (!IMGS.some((i) => i.el && !i.bg)) items.push(['warn', 'Scéna je prázdná. Nahraj produkty bez pozadí v záložce Scéna.']);
+    if (S.brand === 'rs' && S.slon.rs !== 'none' && S.lampa && S.lampa !== 'none') items.push(['warn', 'Oficiální slon už lampu drží. Druhá lampa vedle něj je navíc, nech jen jednu.']);
     if (S.brand === 'rs') {
       const C = combo(), lum = (h) => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
       if (C.kiss && Math.abs(lum(C.kiss) - lum(C.bg)) < 0.03 && Math.abs(lum(C.kiss2 || C.kiss) - lum(C.bg2 || C.bg)) < 0.03) items.push(['warn', 'Pusinka v pozadí skoro splývá s pozadím (visualbook: nedostatečný kontrast).']);
@@ -326,10 +328,13 @@
     sel.value = S.slon[S.brand] || 'none';
     $('#slonLbl').textContent = S.brand === 'ks' ? 'Maskot' : 'Slon';
     $('#slonHint').hidden = S.brand === 'ks';
+    $('#lampaWrap').hidden = S.brand === 'ks'; $('#lampa').value = S.lampa || 'none';
+    document.querySelector('#selPick [data-sel="lampa"]').hidden = S.brand === 'ks';
     document.querySelector('#selPick [data-sel="slon"]').textContent = S.brand === 'ks' ? 'Maskot' : 'Slon';
     document.querySelector('#selPick [data-sel="kiss"]').hidden = S.brand === 'ks';
   }
   $('#slon').addEventListener('change', (e) => { S.slon[S.brand] = e.target.value; rerender(); });
+  $('#lampa').addEventListener('change', (e) => { S.lampa = e.target.value; rerender(); });
   document.querySelectorAll('#selPick button').forEach((b) => b.addEventListener('click', () => { S.sel = b.dataset.sel; S.lock = S.sel; buildImgList(); syncSize(); reqMain(); persist(); }));
   const itemId = () => (String(S.sel).startsWith('item:') ? S.sel.slice(5) : null);
   function selOv(create) {
@@ -377,7 +382,7 @@
     const inside = (b) => b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
     // přednost má to, co je v náhledu nahoře: produkty, slon, pak pusinka se slevou a pozadí.
     // Prvek vybraný tlačítkem v záložce Scéna (S.lock) jde chytit i pod produkty.
-    const top = [].concat(lastInfo.items || [], ['slon', 'label', 'scene', 'kiss']);
+    const top = [].concat(lastInfo.items || [], ['lampa', 'slon', 'label', 'scene', 'kiss']);
     const order = (S.lock ? [S.lock] : []).concat(top);
     const opaque = (n) => { const P = lastInfo.parts && lastInfo.parts[n]; return !P || hitAlpha(P, x, y); };
     const k = order.find((n) => inside(lastInfo[n]) && (n === S.lock || opaque(n)) && !(n === 'kiss' && S.brand === 'ks'));
@@ -592,11 +597,13 @@
       await applySnap(JSON.stringify(o.state)); status('Záloha načtena. Předchozí stav vrátíš tlačítkem Krok zpět.');
     } catch (err) { status('Zálohu se nepodařilo načíst: ' + (err && err.message ? err.message : err)); }
   });
-  $('#btnNew').addEventListener('click', (e) => twoStep(e.currentTarget, 'Nová prázdná kampaň', async () => {
+  async function resetAll() {
     const fresh = { brand: S.brand, camp: '', combo: { rs: 'gfuchs', ks: 'ks-modra' }, langs: ['CZ', 'SK'], lang: 'CZ', fmt: S.brand === 'ks' ? 'ks-d' : 'hp-d',
-      T: { CZ: blankT('CZ'), SK: blankT('SK') }, on: {}, ov: {}, shadow: true, slon: { rs: 'none', ks: 'none' }, sel: 'scene', imgMeta: [] };
-    await applySnap(JSON.stringify(fresh)); status('Začínáš s prázdnou kampaní. Předchozí stav vrátíš tlačítkem Krok zpět.');
-  }));
+      T: { CZ: blankT('CZ'), SK: blankT('SK') }, on: {}, ov: {}, shadow: true, slon: { rs: 'none', ks: 'none' }, lampa: 'none', sel: 'scene', imgMeta: [] };
+    await applySnap(JSON.stringify(fresh)); status('Vše je vymazané a vrácené na začátek. Předchozí stav vrátíš tlačítkem Krok zpět.');
+  }
+  $('#btnNew').addEventListener('click', (e) => twoStep(e.currentTarget, 'Nová prázdná kampaň', resetAll));
+  $('#btnResetAll').addEventListener('click', (e) => twoStep(e.currentTarget, '⟲ Resetovat vše', resetAll));
   $('#undo').addEventListener('click', undo); $('#redo').addEventListener('click', redo);
   document.addEventListener('keydown', (e) => {
     const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
@@ -611,7 +618,7 @@
   async function start() {
     refreshBrand(); buildImgList();
     const names = ['logo-radek', 'logo-dvaradky', 'logo-symbol', 'logo-radek-sk', 'logo-radek-bila', 'logo-radek-bila-sk'];
-    const files = names.map((n) => [n, `assets/${n}.svg`]).concat([['slon-zakladni', 'assets/slon-zakladni.svg'], ['slon-s-pomuckou', 'assets/slon-s-pomuckou.svg'], ['ks-maskot', 'assets/ks-maskot.webp']]);
+    const files = names.map((n) => [n, `assets/${n}.svg`]).concat([['slon-zakladni', 'assets/slon-zakladni.svg'], ['slon-s-pomuckou', 'assets/slon-s-pomuckou.svg'], ['ks-maskot', 'assets/ks-maskot.webp'], ['lampa-v1', 'assets/lampa-v1.svg'], ['lampa-v2', 'assets/lampa-v2.svg'], ['lampa-v3', 'assets/lampa-v3.svg']]);
     await Promise.all(files.map(async ([k, src]) => { A[k] = await loadImg(src); }));
     IMGS = [];
     for (const m of (S.imgMeta || [])) { const c = await imgFor(m); if (c) IMGS.push(Object.assign({}, m, c)); }

@@ -224,6 +224,14 @@
     const r = Math.max(W / el.naturalWidth, H / el.naturalHeight), w = el.naturalWidth * r, h = el.naturalHeight * r;
     ctx.drawImage(el, (W - w) / 2, (H - h) / 2, w, h);
   }
+  // lampa z visualbooku (V1 bez kouře, V2 a V3 s kouřem); svg je čtverec s okrajem, proto mírně pod spodní hranu scény
+  function lampaBox(F, el, scene, sl, ov) {
+    if (!el) return null;
+    const s = ov.s || 1, h = F.scene.h * 0.5 * s, w = h * el.naturalWidth / Math.max(1, el.naturalHeight);
+    const bottom = (scene ? scene.bottom : F.scene.bottom) + h * 0.14 + (ov.dy || 0);
+    const left = sl ? sl.x - w * 0.55 : scene ? scene.box.x - w * 0.8 : F.scene.cx - w / 2;
+    return { x: left + (ov.dx || 0), y: bottom - h, w, h };
+  }
   function slonBox(F, el, scene, ov) {
     if (!el) return null;
     const s = ov.s || 1, h = F.scene.h * 0.78 * s, w = h * el.naturalWidth / Math.max(1, el.naturalHeight);
@@ -374,6 +382,8 @@
     const sl = slonBox(F, o.slonEl, scene, ov.slon || {});
     if (lab) { label(ctx, lab, T, C, brand, sc); info.label = lab; }
     if (sl) { ctx.drawImage(o.slonEl, sl.x, sl.y, sl.w, sl.h); info.slon = sl; }
+    const lp = lampaBox(F, o.lampaEl, scene, sl, ov.lampa || {});
+    if (lp) { ctx.drawImage(o.lampaEl, lp.x, lp.y, lp.w, lp.h); info.lampa = lp; }
     if (scene) {
       ctx.save();
       if (o.shadow !== false) { ctx.shadowColor = C.dark ? 'rgba(10,0,30,.45)' : 'rgba(36,10,73,.22)'; ctx.shadowBlur = 0.05 * scene.box.h * sc; ctx.shadowOffsetY = 0.025 * scene.box.h * sc; }

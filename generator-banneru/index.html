@@ -25,6 +25,7 @@
     <label class="camp"><span>Kampaň</span><input id="camp" type="text" autocomplete="off" placeholder="nazev-kampane"></label>
     <div class="acts">
       <span class="hist"><button type="button" class="btn ghost" id="undo" title="Krok zpět (Ctrl+Z)" disabled>↶ Krok zpět</button><button type="button" class="btn ghost" id="redo" title="Znovu (Ctrl+Shift+Z)" aria-label="Znovu" disabled>↷</button></span>
+      <button type="button" class="btn ghost" id="btnResetAll" title="Vymaže texty, obrázky, barvy a úpravy formátů. Jde vrátit krokem zpět.">⟲ Resetovat vše</button>
       <button type="button" class="btn ghost" id="btnOne">Stáhnout PNG</button>
       <button type="button" class="btn" id="btnZip">Stáhnout vše (ZIP)</button>
     </div>
@@ -67,12 +68,22 @@
       <label class="chk"><input id="shadow" type="checkbox" checked> Jemný stín pod produkty</label>
       <div class="row-lbl" id="slonLbl">Slon</div>
       <select id="slon" class="sel"></select>
-      <p class="hint" id="slonHint">Jen oficiální slon s lampou, max. jeden na banner, nikdy hlavní hrdina. Lampa patří ke sdělením o plnění přání.</p>
+      <div id="lampaWrap">
+        <div class="row-lbl">Lampa <em>z visualbooku</em></div>
+        <select id="lampa" class="sel">
+          <option value="none">Bez lampy</option>
+          <option value="v1">Lampa V1 (bez kouře)</option>
+          <option value="v2">Lampa V2 (s kouřem)</option>
+          <option value="v3">Lampa V3 (s kouřem z hubice)</option>
+        </select>
+      </div>
+      <p class="hint" id="slonHint">Ve visualbooku jsou jen tyto dva oficiální sloni (oba s lampou) a tři lampy. Max. jeden slon na banner, nikdy hlavní hrdina. Lampa patří ke sdělením o plnění přání, kouř jen tam, kde je lampa.</p>
       <div class="row-lbl">Úpravy v aktivním formátu</div>
       <div class="chips" id="selPick">
         <button type="button" data-sel="scene">Všechny produkty</button>
         <button type="button" data-sel="label">Pusinka se slevou</button>
         <button type="button" data-sel="slon">Slon</button>
+        <button type="button" data-sel="lampa">Lampa</button>
         <button type="button" data-sel="kiss">Rozmazaná pusinka</button>
       </div>
       <label class="rng" id="sizeWrap"><span><span id="sizeLbl">Velikost</span> <b id="sizeVal">100 %</b></span><input id="size" type="range" min="40" max="200" value="100"></label>
