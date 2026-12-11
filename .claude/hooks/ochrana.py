@@ -28,6 +28,7 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ochrana-dat"))
+import cisla  # noqa: E402
 import scrubber as s  # noqa: E402
 
 LOG = Path(os.environ.get("OCHRANA_LOG", s.KOREN / "log" / "ochrana.jsonl"))
@@ -121,6 +122,48 @@ def prompt(data: dict) -> None:
     vypis(odpoved)
 
 
+# ------------------------------------------------------------------ finanční čísla (README, kapitola 8)
+
+CTENI_DISKU = {"mcp__Google_Drive__read_file_content", "mcp__Google_Drive__download_file_content"}
+TABULKOVE_TYPY = ("application/vnd.google-apps.spreadsheet", "text/csv", "spreadsheetml", "text/tab-separated-values")
+
+
+def id_souboru(vstup: dict) -> str:
+    for k in ("spreadsheetId", "spreadsheet_id", "fileId", "file_id"):
+        if vstup.get(k):
+            return str(vstup[k])
+    return ""
+
+
+def surova_tabulka(nastroj: str, vstup: dict, cfg: dict, odpoved=None) -> bool:
+    """Čtení tabulky, která není brána: všechna čísla ve výstupu se zamaskují (přísný režim).
+    Disk se počítá jen u tabulek a CSV (podle typu ve vstupu nebo ve výstupu)."""
+    brana = cisla.brana(cfg)
+    if nastroj in cisla.nastaveni(cfg)["nastroje_tabulek"]:
+        return id_souboru(vstup) not in brana
+    if nastroj in CTENI_DISKU and id_souboru(vstup) not in brana:
+        typy = json.dumps(vstup, ensure_ascii=False) + (json.dumps(odpoved, ensure_ascii=False)[:20000] if odpoved is not None else "")
+        return any(t in typy for t in TABULKOVE_TYPY)
+    return False
+
+
+def maskuj_ciselne_hodnoty(data, mapa: s.Mapa, pocty: dict):
+    """Čísla uložená jako čísla (numberValue v get_spreadsheet) se v přísném režimu taky zamaskují.
+    Struktura (sheetId, startRow, počty řádků) zůstává, protože není pod klíčem numberValue."""
+    if isinstance(data, list):
+        return [maskuj_ciselne_hodnoty(x, mapa, pocty) for x in data]
+    if isinstance(data, dict):
+        novy = {}
+        for k, v in data.items():
+            if k == "numberValue" and isinstance(v, (int, float)) and not isinstance(v, bool):
+                novy[k] = mapa.token("CISLO", repr(v))
+                pocty["CISLO"] = pocty.get("CISLO", 0) + 1
+            else:
+                novy[k] = maskuj_ciselne_hodnoty(v, mapa, pocty)
+        return novy
+    return data
+
+
 # ------------------------------------------------------------------ výstup nástrojů
 
 
@@ -137,8 +180,8 @@ def vystup(data: dict) -> None:
     cfg = s.nacti_pravidla()
     mapa = s.Mapa()
     pocty: dict[str, int] = {}
-
     blok_pocet = [0]
+    prisne = surova_tabulka(nastroj, data.get("tool_input") or {}, cfg, data.get("tool_response"))
 
     def text(t: str) -> str:
         """Zpracuje jeden řetězec. Řetězec, který je sám JSON (konektory to dělají často),
@@ -151,8 +194,14 @@ def vystup(data: dict) -> None:
             except ValueError:
                 obj = None
             if obj is not None:
+                if prisne:
+                    obj = maskuj_ciselne_hodnoty(obj, mapa, pocty)
                 novy = s.projdi_json(obj, text, cfg["preskocit_klice"])
                 return json.dumps(novy, ensure_ascii=False) if sum(pocty.values()) > celkem_pred else t
+        if prisne:
+            t, nalezy_cisel = cisla.maskuj_tabulku(t, mapa)
+            for typ, n in nalezy_cisel.items():
+                pocty[typ] = pocty.get(typ, 0) + n
         cisty, nalezy = s.scrub(t, mapa, cfg, ulozit=False)
         blok_pocet[0] += sum(1 for n in nalezy if n.trida == "blok")
         for typ, n in s.souhrn(nalezy).items():
@@ -160,6 +209,8 @@ def vystup(data: dict) -> None:
         return cisty
 
     puvodni = data["tool_response"]
+    if prisne:
+        puvodni = maskuj_ciselne_hodnoty(puvodni, mapa, pocty)
     novy = s.projdi_json(puvodni, text, cfg["preskocit_klice"])
     if not pocty:
         return
@@ -173,7 +224,10 @@ def vystup(data: dict) -> None:
             "updatedToolOutput": novy,
             "updatedMCPToolOutput": mcp,
             "additionalContext": f"Ochrana dat: ve výstupu nástroje {nastroj} bylo zamaskováno {popis}. "
-            "Zmiň to Tereze jednou větou a nezkoušej údaje odhadovat.",
+            + ("Je to surová tabulka mimo bránu, proto jsou čísla tokeny (<CISLO_n>, <CASTKA_n>, <PROCENTO_n>). "
+               "Nepočítej s nimi a neodhaduj je; analýzy dělej nad tabulkou brány. Tokeny se při zápisu zpět vrátí. "
+               if prisne else "")
+            + "Zmiň to Tereze jednou větou a nezkoušej údaje odhadovat.",
         }
     }
     if blok_pocet[0]:
@@ -189,9 +243,17 @@ def odchozi(data: dict) -> None:
     vstup = data.get("tool_input")
     if rezim() == "vypnuto" or not nastroj.startswith("mcp__") or vstup is None:
         return
+    vystup_hooku: dict = {"hookEventName": "PreToolUse"}
+    # Čtení surové tabulky (ne brány) jen se souhlasem Terezy; čísla ve výstupu se navíc zamaskují.
+    cfg = s.nacti_pravidla()
+    if rezim() == "blokuj" and nastroj in cisla.nastaveni(cfg)["nastroje_tabulek"] and surova_tabulka(nastroj, vstup, cfg):
+        log("odchozi", nastroj, {"SUROVA_TABULKA": 1}, "dotaz-na-souhlas")
+        vystup_hooku["permissionDecision"] = "ask"
+        vystup_hooku["permissionDecisionReason"] = (
+            "Ochrana dat: čtení surové tabulky s finančními čísly (není to brána). Povol jen pro údržbu vzorců; "
+            "čísla ve výstupu se zamaskují na tokeny. Analýzy patří nad tabulku brány."
+        )
     mapa = s.Mapa()
-    if not mapa.hodnoty:
-        return
     pocet = [0]
 
     def obnov(t: str) -> str:
@@ -200,12 +262,14 @@ def odchozi(data: dict) -> None:
             pocet[0] += 1
         return novy
 
-    novy = s.projdi_json(vstup, obnov)
-    if not pocet[0]:
-        return
-    log("odchozi", nastroj, {"TOKEN": pocet[0]}, "tokeny-obnoveny")
-    # updatedInput nahrazuje celý objekt, proto posíláme všechna pole, ne jen změněná.
-    vypis({"hookSpecificOutput": {"hookEventName": "PreToolUse", "updatedInput": novy}})
+    if mapa.hodnoty:
+        novy = s.projdi_json(vstup, obnov)
+        if pocet[0]:
+            log("odchozi", nastroj, {"TOKEN": pocet[0]}, "tokeny-obnoveny")
+            # updatedInput nahrazuje celý objekt, proto posíláme všechna pole, ne jen změněná.
+            vystup_hooku["updatedInput"] = novy
+    if len(vystup_hooku) > 1:
+        vypis({"hookSpecificOutput": vystup_hooku})
 
 
 # ------------------------------------------------------------------ kontrola všeho, co jde ven
@@ -295,6 +359,9 @@ def stav(_data: dict) -> None:
         varovani.append("chybí seznam jmen (proměnná OCHRANA_JMENA nebo OCHRANA_JMENA_HASHE v nastavení prostředí, "
                         "nebo ochrana-dat/pravidla.local.json): bez něj se zachytí jen e-maily, telefony, účty, oslovení, "
                         "jména v hlavičkách e-mailů a dvojice „Křestní Příjmení“.")
+    if not cisla.brana(s.nacti_pravidla()):
+        varovani.append("není nastavená brána pro finanční čísla (proměnná OCHRANA_BRANA): surové tabulky se jen "
+                        "maskují v Claude Code; Claude na webu, v aplikaci a dashboard je čtou bez ochrany.")
     if not varovani:
         return
     log("stav", "-", {"VAROVANI": len(varovani)}, "oslabeno")

@@ -15,6 +15,8 @@ Třídy nálezů:
   blok    nevratně utajeno jako [UTAJENO:TYP]; nikdy se neposílá, nejde obnovit
   maskuj  vratný token <TYP_N>
 
+Částky (tržby, náklady, marže, profity) hledá modul cisla.py, typ CASTKA.
+
 Použití z příkazové řádky:
   python3 scrubber.py scrub  < vstup.txt > cisty.txt
   python3 scrubber.py restore < odpoved.txt > puvodni.txt
@@ -32,6 +34,7 @@ from typing import Callable, Iterable, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jmena as _jmena  # noqa: E402
+import cisla as _cisla  # noqa: E402
 
 KOREN = Path(__file__).resolve().parent
 PRAVIDLA = Path(os.environ.get("OCHRANA_PRAVIDLA", KOREN / "pravidla.json"))
@@ -222,6 +225,7 @@ def nacti_pravidla() -> dict:
         "povolene_cesty_zapisu": [],
         "sloupce": {"zahodit": [], "tokenizovat": {}},
         "tridy": {},
+        "cisla": {},
     }
     for soubor in (PRAVIDLA, PRAVIDLA_LOKALNI):
         if soubor.is_file():
@@ -368,6 +372,14 @@ def najdi(text: str, cfg: Optional[dict] = None) -> list[Nalez]:
                 continue
             trida = tridy.get(det.typ, det.trida)
             kandidati.append((priorita, od, do, Nalez(det.typ, trida, od, do, hodnota)))
+    # Částky (tržby, náklady, marže, profity): přednost před telefony a účty, ale ne před tajemstvím,
+    # kartou a rodným číslem. Viz cisla.py a README, kapitola 8.
+    pri_castky = next(i for i, d in enumerate(DETEKTORY, 1) if d.typ == "IBAN") - 0.5
+    for od, do in _cisla.najdi_castky(text, cfg):
+        hodnota = text[od:do]
+        if hodnota.lower() in povolene:
+            continue
+        kandidati.append((pri_castky, od, do, Nalez("CASTKA", tridy.get("CASTKA", "maskuj"), od, do, hodnota)))
     # Jména bez seznamu: nejdřív „Křestní Příjmení“, pak otisky příjmení (nižší priorita než vše výše).
     jmenne: list[tuple[int, int]] = []
     if cfg.get("krestni_jmena", True):

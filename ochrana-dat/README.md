@@ -51,12 +51,13 @@ Tajemství, platební karty a rodná čísla se nikdy neposílají a nejde je po
 | adresa (ulice, číslo, PSČ) | maskuj | |
 | jména osob a firem | maskuj | automaticky: oslovení, hlavičky e-mailů a dvojice „Křestní Příjmení“ (i skloňované, podle veřejného seznamu `krestni_jmena.txt`). Dál otisky příjmení (`OCHRANA_JMENA_HASHE`) a čitelný seznam (`OCHRANA_JMENA`, hlavně firmy) |
 | čísla objednávek | maskuj | vlastní vzor v `pravidla.local.json` |
+| částky: tržby, náklady, marže, profity | maskuj | s měnou od 10 000 Kč (ceny produktů pod tím jsou zelené), u slova jako tržba, náklady, marže, zisk, rozpočet, plán od 100 Kč; v surové tabulce každé číslo. Kapitola 8 |
 
 ### Co se nezachytí (to drží jen pravidlo „červená nikdy“, ne kód)
 
 - Samotné křestní jméno bez příjmení, příjmení bez křestního jména, které není v otiscích, a jména napsaná malými písmeny. Seznam křestních jmen je veřejný a nepokrývá všechna cizí jména.
 - Kontext, ze kterého jde člověka poznat i bez jména („největší zákazník ze Zlína, 40 % obratu“). Pseudonymizace není anonymizace.
-- Marže, nákupní ceny a smlouvy. Čísla detektor nepozná, drží je jen třída „červená“.
+- Holá čísla v textu bez měny a bez slova jako tržba, náklady nebo marže. Částky s měnou a čísla u těchto slov se zachytí (kapitola 8), surové tabulky se maskují celé. Smlouvy jako celek drží jen třída „červená“.
 - Údaje na obrázcích a v PDF, pokud se nepřečtou jako text.
 
 ### Výjimky (soubory, které hook nekontroluje)
@@ -169,6 +170,8 @@ python3 ochrana-dat/test_scrubber.py   # jádro: detekce, validace, mapa, obnova
 python3 ochrana-dat/test_jmena.py      # jména: křestní jména, otisky, shoda JS a Pythonu
 python3 ochrana-dat/test_hooks.py      # hooky jako podproces, upozornění, log bez hodnot, odolnost proti chybě
 python3 ochrana-dat/test_exporty.py    # čištění exportů po sloupcích
+python3 ochrana-dat/test_cisla.py      # finanční čísla: částky, surové tabulky, souhlas, brána v hooku
+node ochrana-dat/brana/test_brana.js   # jádro brány (jen poměry, marže ÷ tržba se odmítne)
 ```
 
 Živý důkaz, že hlídání běží: při psaní tohoto nástroje hook zablokoval příkaz se vzorovým e-mailem a zobrazil důvod. Jestli se přepisuje i výstup konektorů, ověř podle kroků níže.
@@ -189,6 +192,56 @@ Když krok 2 nefunguje (v kontextu jsou skutečné adresy), hook nemá na výstu
 3. Osobní údaje zákazníků: oznámit pověřenci nebo vedení, ten posoudí povinnost hlášení (GDPR, 72 hodin).
 4. Doplnit chybějící vzor do `pravidla.local.json` nebo do `scrubber.py`, přidat test.
 
+## 8. Finanční čísla: tržby, náklady, marže, profity
+
+**Cíl:** k Claude (web, aplikace, Cowork, dashboardy) ani ke Claude Code se nedostane žádná částka z firemních čísel. Claude pracuje jen s poměry: plnění plánu v %, meziročí v %, podíly, PNO, konverzní poměr. To stačí na hodnocení výkonu, ale z poměrů se nedá zpětně spočítat, kolik firma utrží, utratí nebo vydělá.
+
+**Absolutní ochranu nedá žádný hook.** Hook běží jen v Claude Code a jen na stroji, kde je tenhle repozitář. Claude na webu a v aplikaci hooky nemá a čte všechno, k čemu má konektor přístup. Proto stojí ochrana na tom, **k čemu Claude vůbec dosáhne**, a kód je až druhá pojistka:
+
+```
+ surové tabulky (Avengers, finanční plán, Power BI)        přístup: ty a finance, NE účet pro Claude
+        │
+        │  Brana.gs v Google Apps Scriptu (běží v Googlu pod tvým účtem, každý den)
+        │  spočítá jen poměry; typ „částka“ v bráně neexistuje, marže ÷ tržba se odmítne
+        ▼
+ tabulka „Brána pro Claude“ (jen %)                       přístup: vyhrazený účet pro Claude, jen čtení
+        │
+        ├──▶ Claude na webu, v aplikaci, Cowork, dashboardy   konektor propojený vyhrazeným účtem
+        └──▶ Claude Code                                       + hooky: druhá pojistka níž
+```
+
+### Úroveň 1: brána (hlavní ochrana, platí pro Claude i Claude Code)
+- `brana/Brana.gs` běží v Google Apps Scriptu pod účtem, který surové tabulky vidí. Claude ho nespouští a nemá k němu přístup.
+- Co brána počítá, určuje katalog (vlastnost skriptu `BRANA_KATALOG`, vzor `brana/katalog.example.json`). Typy sloupců jsou jen `text`, `pomer`, `zmena` a `podil`. Částku přenést neumí, neznámý typ odmítne.
+- Poměr marže nebo profitu k tržbě (marže v %, červená data) brána odmítne. Plnění plánu marže a meziročí marže pustí, ty částku neprozradí.
+- Text, ve kterém je trojmístné číslo, se nepustí. Poměr nad 100 000 se vynechá jako chyba dat.
+- ID tabulek jsou jen ve Vlastnostech skriptu, ne v repozitáři.
+
+### Úroveň 2: přístup (jen nastavení, bez kódu)
+- Konektory Google v Claude propojit **vyhrazeným účtem**, který vidí jen složku „Brána pro Claude“. Kdo propojí svůj účet, dává Claude všechno, co sám vidí.
+- Dashboard v Claude (artifact) čte jen tabulku brány. Přehled se skutečnými korunami pro board patří mimo Claude: reporting appka ve Firebase, kam data jdou z Googlu přímo.
+- Kroky jsou v `KONTROLNI-SEZNAM-claude-ai.md`, oddíl H.
+
+### Úroveň 3: hooky v Claude Code (druhá pojistka)
+- **Surová tabulka** (Sheets mimo bránu, CSV a tabulky z Disku): každé číslo ve výstupu se nahradí tokenem `<CISLO_n>`, `<CASTKA_n>` nebo `<PROCENTO_n>`, i čísla uložená jako čísla (`numberValue`). Zůstanou dny 1–31, roky, data, časy a vzorce (struktura), aby šlo opravovat vzorce bez znalosti hodnot. Tokeny se při zápisu zpět vrátí na skutečné hodnoty.
+- Čtení surové tabulky se navíc **ptá na souhlas** (jen pro údržbu vzorců). Tabulka brány (`OCHRANA_BRANA`) se čte bez ptaní a bez maskování.
+- **Částky v textu** (e-mail, dokument, prompt, zápis souboru, příkaz, commit, web): číslo s měnou (Kč, €, Ft, lei, лв, zł, $) od `prah_czk` (10 000 Kč, ceny produktů pod tím jsou zelená data) a číslo u slova jako tržba, náklady, marže, zisk, rozpočet, plán od `prah_kontext_czk` (100 Kč). Mezi slovem a číslem nesmí být znaky kódu, aby šel psát běžný kód. Nastavení a kurzy jsou v `pravidla.json`, klíč `cisla`.
+- Prompt s částkou se zablokuje a vrátí čistou verzi (`[povoleno]` na začátku ho pustí, pokud to je záměr).
+- Při startu session hook varuje, když není nastavená brána (`OCHRANA_BRANA`).
+
+### Co z toho plyne pro práci
+- Analýzy, reporty a dashboardy v Claude jsou v procentech. Kde je potřeba koruna, doplní ji člověk mimo Claude.
+- Údržba vzorců v Avengers jde dál: Claude vidí vzorce a strukturu, hodnoty jako tokeny.
+- Pseudonymizace není anonymizace: tokeny se dají vrátit jen přes mapu v `.mapa/`, kterou Claude nečte. Poměry samy nic neprozradí, dokud nejsou spojené s jedinou známou částkou (třeba z výroční zprávy). Proto se částky do Claude nevkládají ani ručně.
+
+### Nastavení
+1. Vytvořit tabulku „Brána pro Claude“ a nový Apps Script projekt pod svým účtem, vložit `brana/Brana.gs`.
+2. Vlastnosti skriptu: `BRANA_CIL` (ID tabulky brány), `ZDROJ_AVENGERS` (ID Avengers), `BRANA_KATALOG` (obsah `brana/katalog.example.json`, upravený podle potřeby), případně `BRANA_HODINA`.
+3. Spustit `spustitBranu()` (povolit přístup), zkontrolovat list `_info`, pak `nastavSpousteni()`.
+4. Tabulku brány sdílet jen s vyhrazeným účtem pro Claude, jen ke čtení.
+5. V nastavení prostředí Claude Code přidat proměnnou `OCHRANA_BRANA` s ID tabulky brány.
+6. Ověřit: v Claude Code přečíst surovou tabulku (musí se zeptat a vrátit tokeny) a tabulku brány (projde, jsou v ní jen %).
+
 ## Soubory
 
 | Soubor | Účel |
@@ -201,6 +254,9 @@ Když krok 2 nefunguje (v kontextu jsou skutečné adresy), hook nemá na výstu
 | `hash-jmen.html` | stránka, která v prohlížeči vyrobí otisky jmen (nic se neposílá) |
 | `exporty.py` | očištění CSV exportů po sloupcích (výstup do `data-cisty/`) |
 | `prehled.py` | přehled událostí a rizik z logu |
+| `cisla.py` | finanční čísla: částky v textu, přísné maskování surových tabulek (kapitola 8) |
+| `brana/Brana.gs`, `brana/katalog.example.json` | brána v Google Apps Scriptu: ze surových tabulek jen poměry |
+| `test_cisla.py`, `brana/test_brana.js` | testy čísel a brány |
 | `test_scrubber.py`, `test_jmena.py`, `test_hooks.py`, `test_exporty.py` | testy |
 | `../.claude/hooks/ochrana.py` | tři hooky (prompt, výstup, odchozí) |
 | `../.claude/settings.json` | zapojení hooků, `deny`, `ask` |

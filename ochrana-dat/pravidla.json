@@ -30,5 +30,15 @@
       "iban": "IBAN", "cislo uctu": "UCET", "ico": "ICO", "dic": "DIC"
     }
   },
-  "tridy": {}
+  "tridy": {},
+  "cisla": {
+    "_popis": "Finanční čísla (tržby, náklady, marže, profity). Viz README, kapitola 8. ID tabulek brány sem NEPATŘÍ (veřejné repo): patří do proměnné prostředí OCHRANA_BRANA nebo do pravidla.local.json, klíč cisla.brana.",
+    "brana": [],
+    "nastroje_tabulek": ["mcp__Google_Sheets__get_values", "mcp__Google_Sheets__get_spreadsheet", "mcp__Google_Sheets__batch_get_values"],
+    "_prahy_popis": "Částka s měnou se maskuje od prah_czk (ceny produktů pod ním jsou zelená data), číslo u klíčového slova (tržba, náklady, marže …) od prah_kontext_czk. Obojí přepočteno na Kč podle kurzy_czk.",
+    "prah_czk": 10000,
+    "prah_kontext_czk": 100,
+    "kurzy_czk": {"CZK": 1, "EUR": 25, "HUF": 0.065, "RON": 5, "BGN": 12.8, "PLN": 5.8, "USD": 23},
+    "klicova_slova": ["tržb", "trzb", "obrat", "náklad", "naklad", "marž", "marz", "zisk", "profit", "rozpoč", "rozpoc", "budget", "spend", "revenue", "cost", "margin", "gm1", "mp1", "výnos", "vynos", "faktur", "cena dodavatele", "nákupní", "nakupni", "runrate", "target", "plán", "plan"]
+  }
 }
