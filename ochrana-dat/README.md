@@ -45,7 +45,7 @@ Tajemství, platební karty a rodná čísla se nikdy neposílají a nejde je po
 | tajemství (klíče, tokeny, `heslo: …`, privátní klíč) | blok | nevratně `[UTAJENO:TAJEMSTVI]` |
 | platební karta | blok | předpona a délka karty + Luhn |
 | rodné číslo | blok | kontrola data a dělitelnosti 11 |
-| e-mail, telefon (CZ/SK i mezinárodní) | maskuj | stejné číslo v různém zápisu = jeden token |
+| e-mail, telefon (CZ/SK i mezinárodní) | maskuj | stejné číslo v různém zápisu = jeden token. Číslice za desetinnou čárkou nebo tečkou (např. podíly z tabulek) se za telefon, rodné číslo, kartu ani PSČ nepovažují (11. 12. 2026) |
 | IBAN, číslo účtu (kontrolní součet) | maskuj | |
 | IČO (jen s popiskem), DIČ | maskuj | |
 | adresa (ulice, číslo, PSČ) | maskuj | |

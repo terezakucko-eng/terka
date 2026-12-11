@@ -172,21 +172,24 @@ DETEKTORY: list[Detektor] = [
         "blok",
         _r(r"(?i)\b(?:heslo|password|passwd|token|secret|api[_-]?key|pin)\b\s*[:=]\s*(?P<h>[^\s,;]{4,})"),
     ),
-    Detektor("KARTA", "blok", _r(r"(?<![\d-])(?:\d[ -]?){12,18}\d(?![\d-])"), _karta),
-    Detektor("RODNE_CISLO", "blok", _r(r"(?<![\d/])\d{6}/?\d{4}(?![\d/])"), _rodne_cislo),
+    # (?<!\d[,.]) = nezačínat uvnitř desetinného čísla: číslice za desetinnou čárkou (indexy a procenta
+    # z brány) nejsou karta, rodné číslo ani telefon (falešné poplachy, Tereza 11. 12. 2026)
+    Detektor("KARTA", "blok", _r(r"(?<![\d-])(?<!\d[,.])(?:\d[ -]?){12,18}\d(?![\d-])"), _karta),
+    Detektor("RODNE_CISLO", "blok", _r(r"(?<![\d/])(?<!\d[,.])\d{6}/?\d{4}(?![\d/])"), _rodne_cislo),
     Detektor("IBAN", "maskuj", _r(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{1,4}){3,8}\b"), _iban),
     Detektor("UCET", "maskuj", _r(r"(?<![\d/-])(?:\d{1,6}-)?\d{2,10}/\d{4}(?![\d/])"), _ucet_cz),
     Detektor("EMAIL", "maskuj", _r(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")),
-    Detektor("TELEFON", "maskuj", _r(r"(?<![\w+])(?:\+|00)\d{1,3}(?:[ .-]?\d){7,12}(?!\d)"), _telefon),
-    Detektor("TELEFON", "maskuj", _r(r"(?<![\d/.-])[2-9]\d{2}[ ]\d{3}[ ]\d{3}(?![\d/])")),
-    Detektor("TELEFON", "maskuj", _r(r"(?<![\d/.-])[67]\d{8}(?![\d/])")),
+    Detektor("TELEFON", "maskuj", _r(r"(?<![\w+])(?<!\d[,.])(?:\+|00)\d{1,3}(?:[ .-]?\d){7,12}(?!\d)"), _telefon),
+    Detektor("TELEFON", "maskuj", _r(r"(?<![\d/.-])(?<!\d,)[2-9]\d{2}[ ]\d{3}[ ]\d{3}(?![\d/])")),
+    Detektor("TELEFON", "maskuj", _r(r"(?<![\d/.-])(?<!\d,)[67]\d{8}(?![\d/])")),
     Detektor("ICO", "maskuj", _r(r"(?i)\bIČ[O]?\b\s*[:.]?\s*(?P<h>\d{8})\b")),
     Detektor("DIC", "maskuj", _r(r"\b(?:CZ|SK)\d{8,10}\b")),
     Detektor(
         "ADRESA",
         "maskuj",
         _r(
-            rf"\b[{VELKE}][{PISMENO}.-]+(?: [{PISMENO}.-]+)? \d{{1,4}}(?:/\d{{1,4}})?[A-Za-z]?,\s*\d{{3}} ?\d{{2}}"
+            # PSČ má přesně 5 číslic: za ním nesmí být další číslice (jinak se chytá desetinné číslo za slovem)
+            rf"\b[{VELKE}][{PISMENO}.-]+(?: [{PISMENO}.-]+)? \d{{1,4}}(?:/\d{{1,4}})?[A-Za-z]?,\s*\d{{3}} ?\d{{2}}(?!\d)"
             rf"(?: [{VELKE}][{PISMENO}]+)?"
         ),
     ),

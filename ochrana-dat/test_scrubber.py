@@ -44,6 +44,18 @@ class Maskovani(Zaklad):
             cisty, _ = self.scrub(f"Volej {tel}.")
             self.assertEqual(cisty, "Volej <TELEFON_1>.", tel)
 
+    def test_desetinna_cisla_nejsou_telefon_ani_rodne_cislo(self):
+        # indexy a procenta z brány: číslice za desetinnou čárkou nejsou osobní údaj (falešné poplachy z 11. 12. 2026)
+        for cislo in ["0,612345678", "0,07564070664", "0,000002033898589", "3,516638073", "62,9313506",
+                      "0,8501011234", "1.777123456", "0,4111111111111111"]:
+            cisty, nalezy = self.scrub(f"Hodnota {cislo} v tabulce.")
+            self.assertEqual(cisty, f"Hodnota {cislo} v tabulce.", cislo)
+            self.assertEqual(nalezy, [], cislo)
+
+    def test_telefon_vedle_desetinneho_cisla_se_maskuje_dal(self):
+        cisty, _ = self.scrub("Podíl 2,5 %, volej 777123456 nebo +420 777 123 456.")
+        self.assertEqual(cisty, "Podíl 2,5 %, volej <TELEFON_1> nebo <TELEFON_1>.")
+
     def test_stejny_telefon_v_ruznem_zapisu_je_jeden_token(self):
         cisty, _ = self.scrub("A +420 777 123 456, B 777123456, C 00420777123456, D +421 777 123 456")
         self.assertEqual(cisty, "A <TELEFON_1>, B <TELEFON_1>, C <TELEFON_1>, D <TELEFON_2>")
