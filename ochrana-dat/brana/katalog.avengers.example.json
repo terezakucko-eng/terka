@@ -1,0 +1,523 @@
+{
+  "_popis": "Katalog brány pro Avengers (Google Ads – Performance Avengers). Jen struktura: názvy listů, rozsahy a písmena sloupců, žádná čísla. Obsah patří do vlastnosti skriptu BRANA_KATALOG, ID tabulky do ZDROJ_AVENGERS. Vynechané sloupce: GM1 v % (marže), hrubý zisk, částky. {MESIC} = běžící měsíc (RRRR_MM). Kanálové tabulky: bloky trhů po 33 řádcích od řádku 19 (list Kanály výpočet). Po prvním spuštění zkontrolovat list _info (varování, rozsah).",
+  "tabulky": [
+    {
+      "nazev": "Trhy – celý měsíc",
+      "zdroj": "AVENGERS",
+      "rozsah": "'{MESIC} Přehled trhů'!A10:P20",
+      "hlavicka": 1,
+      "klic": "A",
+      "celek": "TOTAL",
+      "sloupce": [
+        {
+          "nazev": "Plnění plánu tržby (%)",
+          "typ": "pomer",
+          "citatel": "B",
+          "jmenovatel": "C"
+        },
+        {
+          "nazev": "Podíl na tržbě (%)",
+          "typ": "podil",
+          "z": "B"
+        },
+        {
+          "nazev": "Čerpání PPC Google Ads (%)",
+          "typ": "pomer",
+          "citatel": "F",
+          "jmenovatel": "G"
+        },
+        {
+          "nazev": "PNO (%)",
+          "typ": "pomer",
+          "citatel": "F",
+          "jmenovatel": "B"
+        },
+        {
+          "nazev": "Čerpání ostatního performance (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "K"
+        },
+        {
+          "nazev": "Plnění plánu MKT profitu 1 (%)",
+          "typ": "pomer",
+          "citatel": "N",
+          "jmenovatel": "O"
+        }
+      ]
+    },
+    {
+      "nazev": "Trhy – od 1. dne",
+      "zdroj": "AVENGERS",
+      "rozsah": "'{MESIC} Přehled trhů'!A23:P33",
+      "hlavicka": 1,
+      "klic": "A",
+      "celek": "TOTAL",
+      "sloupce": [
+        {
+          "nazev": "Plnění plánu tržby od 1. dne (%)",
+          "typ": "pomer",
+          "citatel": "B",
+          "jmenovatel": "C"
+        },
+        {
+          "nazev": "Podíl na tržbě od 1. dne (%)",
+          "typ": "podil",
+          "z": "B"
+        },
+        {
+          "nazev": "Čerpání PPC Google Ads od 1. dne (%)",
+          "typ": "pomer",
+          "citatel": "F",
+          "jmenovatel": "G"
+        },
+        {
+          "nazev": "PNO od 1. dne (%)",
+          "typ": "pomer",
+          "citatel": "F",
+          "jmenovatel": "B"
+        },
+        {
+          "nazev": "Čerpání ostatního performance od 1. dne (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "K"
+        },
+        {
+          "nazev": "Plnění plánu MKT profitu 1 od 1. dne (%)",
+          "typ": "pomer",
+          "citatel": "N",
+          "jmenovatel": "O"
+        }
+      ]
+    },
+    {
+      "nazev": "Uzavřené měsíce po trzích",
+      "zdroj": "AVENGERS",
+      "rozsah": "'Uzavřené měsíce – data'!A1:Q470",
+      "hlavicka": 1,
+      "klic": "A",
+      "sloupce": [
+        {
+          "nazev": "Trh",
+          "typ": "text",
+          "z": "C"
+        },
+        {
+          "nazev": "Plnění plánu tržby (%)",
+          "typ": "pomer",
+          "citatel": "D",
+          "jmenovatel": "E"
+        },
+        {
+          "nazev": "Čerpání PPC (%)",
+          "typ": "pomer",
+          "citatel": "G",
+          "jmenovatel": "H"
+        },
+        {
+          "nazev": "PNO (%)",
+          "typ": "pomer",
+          "citatel": "G",
+          "jmenovatel": "D"
+        },
+        {
+          "nazev": "PNO proti targetu (%)",
+          "typ": "pomer",
+          "citatel": "O",
+          "jmenovatel": "P"
+        },
+        {
+          "nazev": "Plnění plánu MKT profitu 1 (%)",
+          "typ": "pomer",
+          "citatel": "L",
+          "jmenovatel": "M"
+        },
+        {
+          "nazev": "Plnění GM1 proti targetu (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "K"
+        }
+      ]
+    },
+    {
+      "nazev": "Den po dni – plnění plánu tržby",
+      "zdroj": "AVENGERS",
+      "rozsah": "'Výhled po dnech'!A8:K39",
+      "hlavicka": 1,
+      "klic": "A",
+      "sloupce": [
+        {
+          "nazev": "Plnění dne (%)",
+          "typ": "pomer",
+          "citatel": "C",
+          "jmenovatel": "B"
+        },
+        {
+          "nazev": "Predikce proti targetu dne (%)",
+          "typ": "pomer",
+          "citatel": "D",
+          "jmenovatel": "B"
+        },
+        {
+          "nazev": "Meziročně – skutečnost proti loňsku (%)",
+          "typ": "zmena",
+          "citatel": "C",
+          "jmenovatel": "G"
+        }
+      ]
+    },
+    {
+      "nazev": "Kanály – RS CZ",
+      "zdroj": "AVENGERS",
+      "rozsah": "'{MESIC} Kanály výpočet'!A21:AB51",
+      "hlavicka": 1,
+      "klic": "A",
+      "celek": "TOTAL RS CZ",
+      "sloupce": [
+        {
+          "nazev": "Plnění plánu tržby (%)",
+          "typ": "pomer",
+          "citatel": "E",
+          "jmenovatel": "D"
+        },
+        {
+          "nazev": "Podíl na tržbě trhu (%)",
+          "typ": "podil",
+          "z": "E"
+        },
+        {
+          "nazev": "Čerpání PPC plánu (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "I"
+        },
+        {
+          "nazev": "PNO (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "E"
+        },
+        {
+          "nazev": "Plnění plánu MKT profitu 1 (%)",
+          "typ": "pomer",
+          "citatel": "P",
+          "jmenovatel": "O"
+        }
+      ]
+    },
+    {
+      "nazev": "Kanály – RS SK",
+      "zdroj": "AVENGERS",
+      "rozsah": "'{MESIC} Kanály výpočet'!A54:AB84",
+      "hlavicka": 1,
+      "klic": "A",
+      "celek": "TOTAL RS SK",
+      "sloupce": [
+        {
+          "nazev": "Plnění plánu tržby (%)",
+          "typ": "pomer",
+          "citatel": "E",
+          "jmenovatel": "D"
+        },
+        {
+          "nazev": "Podíl na tržbě trhu (%)",
+          "typ": "podil",
+          "z": "E"
+        },
+        {
+          "nazev": "Čerpání PPC plánu (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "I"
+        },
+        {
+          "nazev": "PNO (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "E"
+        },
+        {
+          "nazev": "Plnění plánu MKT profitu 1 (%)",
+          "typ": "pomer",
+          "citatel": "P",
+          "jmenovatel": "O"
+        }
+      ]
+    },
+    {
+      "nazev": "Kanály – SE HU",
+      "zdroj": "AVENGERS",
+      "rozsah": "'{MESIC} Kanály výpočet'!A87:AB117",
+      "hlavicka": 1,
+      "klic": "A",
+      "celek": "TOTAL SE HU",
+      "sloupce": [
+        {
+          "nazev": "Plnění plánu tržby (%)",
+          "typ": "pomer",
+          "citatel": "E",
+          "jmenovatel": "D"
+        },
+        {
+          "nazev": "Podíl na tržbě trhu (%)",
+          "typ": "podil",
+          "z": "E"
+        },
+        {
+          "nazev": "Čerpání PPC plánu (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "I"
+        },
+        {
+          "nazev": "PNO (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "E"
+        },
+        {
+          "nazev": "Plnění plánu MKT profitu 1 (%)",
+          "typ": "pomer",
+          "citatel": "P",
+          "jmenovatel": "O"
+        }
+      ]
+    },
+    {
+      "nazev": "Kanály – SE RO",
+      "zdroj": "AVENGERS",
+      "rozsah": "'{MESIC} Kanály výpočet'!A120:AB150",
+      "hlavicka": 1,
+      "klic": "A",
+      "celek": "TOTAL SE RO",
+      "sloupce": [
+        {
+          "nazev": "Plnění plánu tržby (%)",
+          "typ": "pomer",
+          "citatel": "E",
+          "jmenovatel": "D"
+        },
+        {
+          "nazev": "Podíl na tržbě trhu (%)",
+          "typ": "podil",
+          "z": "E"
+        },
+        {
+          "nazev": "Čerpání PPC plánu (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "I"
+        },
+        {
+          "nazev": "PNO (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "E"
+        },
+        {
+          "nazev": "Plnění plánu MKT profitu 1 (%)",
+          "typ": "pomer",
+          "citatel": "P",
+          "jmenovatel": "O"
+        }
+      ]
+    },
+    {
+      "nazev": "Kanály – SE BG",
+      "zdroj": "AVENGERS",
+      "rozsah": "'{MESIC} Kanály výpočet'!A153:AB183",
+      "hlavicka": 1,
+      "klic": "A",
+      "celek": "TOTAL SE BG",
+      "sloupce": [
+        {
+          "nazev": "Plnění plánu tržby (%)",
+          "typ": "pomer",
+          "citatel": "E",
+          "jmenovatel": "D"
+        },
+        {
+          "nazev": "Podíl na tržbě trhu (%)",
+          "typ": "podil",
+          "z": "E"
+        },
+        {
+          "nazev": "Čerpání PPC plánu (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "I"
+        },
+        {
+          "nazev": "PNO (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "E"
+        },
+        {
+          "nazev": "Plnění plánu MKT profitu 1 (%)",
+          "typ": "pomer",
+          "citatel": "P",
+          "jmenovatel": "O"
+        }
+      ]
+    },
+    {
+      "nazev": "Kanály – SE HR",
+      "zdroj": "AVENGERS",
+      "rozsah": "'{MESIC} Kanály výpočet'!A186:AB216",
+      "hlavicka": 1,
+      "klic": "A",
+      "celek": "TOTAL SE HR",
+      "sloupce": [
+        {
+          "nazev": "Plnění plánu tržby (%)",
+          "typ": "pomer",
+          "citatel": "E",
+          "jmenovatel": "D"
+        },
+        {
+          "nazev": "Podíl na tržbě trhu (%)",
+          "typ": "podil",
+          "z": "E"
+        },
+        {
+          "nazev": "Čerpání PPC plánu (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "I"
+        },
+        {
+          "nazev": "PNO (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "E"
+        },
+        {
+          "nazev": "Plnění plánu MKT profitu 1 (%)",
+          "typ": "pomer",
+          "citatel": "P",
+          "jmenovatel": "O"
+        }
+      ]
+    },
+    {
+      "nazev": "Kanály – SE SI",
+      "zdroj": "AVENGERS",
+      "rozsah": "'{MESIC} Kanály výpočet'!A219:AB249",
+      "hlavicka": 1,
+      "klic": "A",
+      "celek": "TOTAL SE SI",
+      "sloupce": [
+        {
+          "nazev": "Plnění plánu tržby (%)",
+          "typ": "pomer",
+          "citatel": "E",
+          "jmenovatel": "D"
+        },
+        {
+          "nazev": "Podíl na tržbě trhu (%)",
+          "typ": "podil",
+          "z": "E"
+        },
+        {
+          "nazev": "Čerpání PPC plánu (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "I"
+        },
+        {
+          "nazev": "PNO (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "E"
+        },
+        {
+          "nazev": "Plnění plánu MKT profitu 1 (%)",
+          "typ": "pomer",
+          "citatel": "P",
+          "jmenovatel": "O"
+        }
+      ]
+    },
+    {
+      "nazev": "Kanály – KS CZ",
+      "zdroj": "AVENGERS",
+      "rozsah": "'{MESIC} Kanály výpočet'!A252:AB282",
+      "hlavicka": 1,
+      "klic": "A",
+      "celek": "TOTAL KS CZ",
+      "sloupce": [
+        {
+          "nazev": "Plnění plánu tržby (%)",
+          "typ": "pomer",
+          "citatel": "E",
+          "jmenovatel": "D"
+        },
+        {
+          "nazev": "Podíl na tržbě trhu (%)",
+          "typ": "podil",
+          "z": "E"
+        },
+        {
+          "nazev": "Čerpání PPC plánu (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "I"
+        },
+        {
+          "nazev": "PNO (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "E"
+        },
+        {
+          "nazev": "Plnění plánu MKT profitu 1 (%)",
+          "typ": "pomer",
+          "citatel": "P",
+          "jmenovatel": "O"
+        }
+      ]
+    },
+    {
+      "nazev": "Kanály – KS SK",
+      "zdroj": "AVENGERS",
+      "rozsah": "'{MESIC} Kanály výpočet'!A285:AB315",
+      "hlavicka": 1,
+      "klic": "A",
+      "celek": "TOTAL KS SK",
+      "sloupce": [
+        {
+          "nazev": "Plnění plánu tržby (%)",
+          "typ": "pomer",
+          "citatel": "E",
+          "jmenovatel": "D"
+        },
+        {
+          "nazev": "Podíl na tržbě trhu (%)",
+          "typ": "podil",
+          "z": "E"
+        },
+        {
+          "nazev": "Čerpání PPC plánu (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "I"
+        },
+        {
+          "nazev": "PNO (%)",
+          "typ": "pomer",
+          "citatel": "J",
+          "jmenovatel": "E"
+        },
+        {
+          "nazev": "Plnění plánu MKT profitu 1 (%)",
+          "typ": "pomer",
+          "citatel": "P",
+          "jmenovatel": "O"
+        }
+      ]
+    }
+  ]
+}

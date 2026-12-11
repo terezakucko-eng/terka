@@ -237,7 +237,7 @@ Když krok 2 nefunguje (v kontextu jsou skutečné adresy), hook nemá na výstu
 
 ### Nastavení
 1. Vytvořit tabulku „Brána pro Claude“ a nový Apps Script projekt pod svým účtem, vložit `brana/Brana.gs`.
-2. Vlastnosti skriptu: `BRANA_CIL` (ID tabulky brány), `ZDROJ_AVENGERS` (ID Avengers), `BRANA_KATALOG` (obsah `brana/katalog.example.json`, upravený podle potřeby), případně `BRANA_HODINA`.
+2. Vlastnosti skriptu: `BRANA_CIL` (ID tabulky brány), `ZDROJ_AVENGERS` (ID Avengers), `BRANA_KATALOG` (obsah `brana/katalog.example.json`, upravený podle potřeby; hotový katalog pro skutečné Avengers je `brana/katalog.avengers.example.json`: hlavní list, uzavřené měsíce, den po dni a kanály po trzích, jen poměry), případně `BRANA_HODINA`.
 3. Spustit `spustitBranu()` (povolit přístup), zkontrolovat list `_info`, pak `nastavSpousteni()`.
 4. Tabulku brány sdílet jen s vyhrazeným účtem pro Claude, jen ke čtení.
 5. V nastavení prostředí Claude Code přidat proměnnou `OCHRANA_BRANA` s ID tabulky brány.
