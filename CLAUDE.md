@@ -87,30 +87,30 @@ Jak dělat fotky pro počítač (doplňková sada vedle mobilní):
 
 ## Bannery na HP ruzovyslon.cz – zamčená mřížka (počítač 1350 × 480)
 
-**Text i tlačítko jsou na všech bannerech na stejném místě**, aby v posuvníku nic neskákalo (Tereza, 1. 12. 2026). **Zdroj pravdy je Figma od agentury** (Tereza, 11. 12. 2026: „figma je zdroj pravdy“): soubor „Růžový slon – PPC bannery“, strana „2026_08 Volný prostor pro návrh“, komponenty Headline_CZ (velikost M) a Button_CZ (velikost L), přečteno 11. 12. 2026. Starší hodnoty změřené z adventního banneru (nadtitulek 25 px, nadpis 62 px, podnadpis 24 px) tím přestávají platit. Blok textu začíná v x 48, y 48, šířka 476:
+**Text i tlačítko jsou na všech bannerech na stejném místě**, aby v posuvníku nic neskákalo (Tereza, 1. 12. 2026, vzor je adventní banner). Měřeno v hotovém obrázku, všechno od x 48:
 
-| Prvek | Písmo | Poloha (rámeček řádku, od horního okraje banneru) |
+| Prvek | Písmo | Poloha |
 |---|---|---|
-| Nadtitulek | Roboto 600, verzálky, 26 px, prostrkání 5,2 px (0,2 em), řádkování 1,1 (28,6 px), barva #240A49 | y 48–76,6 |
-| Nadpis (2 řádky) | Inter Tight 800, 64 px, řádkování 1,1 (70,4 px), barva #DC004E | začíná y 88,6 (12 px pod nadtitulkem), 2 řádky do y 229,4 |
-| Podnadpis | Roboto 400, 20 px, řádkování 1,3 (26 px), barva #240A49, zvýrazněná část Roboto 700 | začíná 24 px pod nadpisem (y 253,4), 2 řádky do y 305,4 |
-| Tlačítko (CTA) | Inter Tight 800, verzálky, 24 px, řádkování 28 px, vnitřní okraj 28 × 14 px, výška 56, tvar pilulky (Figma Button L) | x 48, y 376–432 → 48 px od levého i spodního okraje |
+| Nadtitulek | Roboto 500, verzálky, 25 px, prostrkání 0,23 em | horní hrana písmen y 53, účaří y 70 |
+| Nadpis (2 řádky) | Inter Tight 800, 62 px, řádkování 67 px | horní hrana y 98, účaří y 145 a 212 |
+| Podnadpis | Roboto 400, 24 px, řádkování ~31 px | účaří 1. řádku y 268 |
+| Tlačítko (CTA) | Inter Tight 800, verzálky, 24 px, vnitřní okraj 28 px, výška 56 (Figma Button L) | x 48, y 376–432 → 48 px od levého i spodního okraje |
 
-**Mobil (599 × 767), text zarovnaný na střed (x 299,5), podle Figmy:** stejná písma a velikosti jako na HP (velikost M). Blok textu začíná y 48, sloupec textu je široký 415 a leží na středu (x 92–507).
+**Mobil (599 × 767), vše na střed (x 299,5), vzor adventní banner:**
 
-| Prvek | Písmo | Poloha (rámeček řádku, od horního okraje banneru) |
+| Prvek | Písmo | Poloha |
 |---|---|---|
-| Nadtitulek | Roboto 600, verzálky, 26 px, prostrkání 5,2 px, řádkování 1,1 (28,6 px) | y 48–76,6 |
-| Nadpis | Inter Tight 800, 64 px, řádkování 1,1 (70,4 px) | začíná y 88,6, každý řádek 70,4 px (3 řádky do y 299,8) |
-| Podnadpis | Roboto 400, 20 px, řádkování 1,3 (26 px) | začíná 24 px pod posledním řádkem nadpisu |
-| Tlačítko (CTA) | Inter Tight 800, verzálky, 24 px, vnitřní okraj 28 × 14 px, výška 56 (Figma Button L) | **na střed (x 299,5)**, y 663–719, nad tečkami posuvníku (ty jsou na y ~730–756). Tereza 5. 12. 2026: na mobilu vždy na středu, ne vpravo jako ve Figmě (ve Figmě je x 346). Tohle zůstává výjimkou z „Figma je zdroj pravdy“. |
+| Nadtitulek | Roboto 500, verzálky, 25 px, prostrkání 0,23 em | horní hrana y 53, účaří y 70 |
+| Nadpis | Inter Tight 800, 58 px, řádkování 59 px | účaří y 138, 197 (3. řádek 256) |
+| Podnadpis | Roboto 400, 24 px, řádkování 31 px | účaří 56 px pod posledním řádkem nadpisu (u 2 řádků y 253) |
+| Tlačítko (CTA) | Inter Tight 800, verzálky, 24 px, vnitřní okraj 28 px, výška 56 (Figma Button L) | **na střed (x 299,5)**, y 663–719, nad tečkami posuvníku (ty jsou na y ~730–756). Tereza 5. 12. 2026: na mobilu vždy na středu, ne vpravo jako ve Figmě. |
 
 - Ilustrace a produkty končí nejpozději ~14 px nad tlačítkem (dno scény y ≤ 636).
 - Dlouhý nadpis se láme na víc řádků, nezmenšuje se (Vánoce 2026 mají na mobilu 3 řádky). Zmenšit se smí jen jazyk, kterému nestačí ani to (BG).
 - Banner bez nadtitulku nebo podnadpisu nechá místo prázdné, ostatní se neposouvá. Delší jazyk se zmenší (do max. šířky), horní hrana nadpisu zůstává.
-- Kontrola: změřit horní hranu a řádkování textu ve výsledném PNG a porovnat s Figma šablonou (odchylka max. 1–2 px).
+- Kontrola: změřit účaří ve výsledném PNG a porovnat s adventem (odchylka max. 1–2 px).
 - CTA podle Figma PPC šablony (Button_CZ, Tereza 5. 12. 2026): ploché, bez stínu, tvar pilulky, bílý text. **Na světlém pozadí tmavé #240A49, na tmavém pozadí růžové #DC004E.** Delší jazyk se zmenší jen písmem (max. šířka), výška a poloha zůstávají.
-- HP 390 × 200 (Figma, velikost 2XS): blok textu x 16, y 16, sloupec nadpisu široký 240; nadtitulek Roboto 600, 12 px, prostrkání 2,4 px, nadpis Inter Tight 800, 30 px, řádkování 1,1, mezera mezi nimi 8 px, podnadpis se nepoužívá. CTA Inter Tight 800, 14 px, výška 36, vnitřní okraj 26 px, x 16, y 148. Ilustrace začíná s jasnou mezerou za tlačítkem (i v nejdelším jazyce), nikdy natěsno.
+- HP 390 × 200: CTA Inter Tight 800, 14 px, výška 36, vnitřní okraj 26 px, x 16, y 148. Ilustrace začíná s jasnou mezerou za tlačítkem (i v nejdelším jazyce), nikdy natěsno.
 
 ## Firmy.cz a Google Firmy – ke každé kampani VŽDY (Tereza, 2. 12. 2026)
 
