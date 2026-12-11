@@ -43,7 +43,7 @@
   function persist() {
     clearTimeout(saveT);
     saveT = setTimeout(() => {
-      S.imgMeta = IMGS.map(({ id, name, rel, bg, src }) => ({ id, name, rel, bg, src }));
+      S.imgMeta = IMGS.map(({ id, name, rel, bg, src, rot, z }) => ({ id, name, rel, bg, src, rot, z }));
       try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) { /* plné nebo zakázané úložiště */ }
     }, 400);
     record();
@@ -51,7 +51,7 @@
 
   // ---------- krok zpět / znovu ----------
   const IMGCACHE = new Map(); // id → {el, url}, aby šly vrátit i odebrané obrázky
-  const snapshot = () => JSON.stringify(Object.assign({}, S, { imgMeta: IMGS.map(({ id, name, rel, bg, src }) => ({ id, name, rel, bg, src })) }));
+  const snapshot = () => JSON.stringify(Object.assign({}, S, { imgMeta: IMGS.map(({ id, name, rel, bg, src, rot, z }) => ({ id, name, rel, bg, src, rot, z })) }));
   let H = [], HI = -1, applying = false, histT = null;
   function record(now) {
     if (applying) return;
@@ -263,7 +263,23 @@
       r.addEventListener('input', () => { it.rel = r.value / 100; rerender(); });
       const bgl = document.createElement('label'); const bg = document.createElement('input'); bg.type = 'checkbox'; bg.checked = !!it.bg;
       bg.addEventListener('change', () => { it.bg = bg.checked; rerender(); }); bgl.append(bg, document.createTextNode('pozadí'));
-      ctl.append(r, bgl); mid.append(nm, ctl);
+      const isSel = S.sel === 'item:' + it.id;
+      li.className = isSel ? 'on' : '';
+      const ctl2 = document.createElement('div'); ctl2.className = 'ctl';
+      const rot = document.createElement('input'); rot.type = 'range'; rot.min = -180; rot.max = 180; rot.value = it.rot || 0; rot.setAttribute('aria-label', 'Otočení ' + it.name);
+      const rv = document.createElement('span'); rv.className = 'deg'; rv.textContent = (it.rot || 0) + '°';
+      rot.addEventListener('input', () => { it.rot = +rot.value; rv.textContent = rot.value + '°'; rerender(); });
+      rot.addEventListener('dblclick', () => { it.rot = 0; rot.value = 0; rv.textContent = '0°'; rerender(); });
+      const zs = () => IMGS.filter((i) => !i.bg).map((i, n) => (i.z != null ? i.z : n));
+      const up = document.createElement('button'); up.type = 'button'; up.className = 'mini'; up.textContent = 'Dopředu'; up.title = 'Posunout před ostatní produkty';
+      up.addEventListener('click', () => { it.z = Math.max(...zs()) + 1; rerender(); status(it.name + ' je vpředu.'); });
+      const dn = document.createElement('button'); dn.type = 'button'; dn.className = 'mini'; dn.textContent = 'Dozadu'; dn.title = 'Posunout za ostatní produkty';
+      dn.addEventListener('click', () => { it.z = Math.min(...zs()) - 1; rerender(); status(it.name + ' je vzadu.'); });
+      const pick = document.createElement('button'); pick.type = 'button'; pick.className = 'mini' + (isSel ? ' on' : ''); pick.textContent = isSel ? 'Vybráno' : 'Vybrat';
+      pick.title = 'Posun tažením a velikost jen tohoto produktu v aktivním formátu';
+      pick.addEventListener('click', () => { S.sel = 'item:' + it.id; buildImgList(); syncSize(); reqMain(); persist(); });
+      ctl2.append(rot, rv, up, dn, pick);
+      ctl.append(r, bgl); mid.append(nm, ctl, ctl2);
       const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', 'Odebrat ' + it.name);
       x.addEventListener('click', () => { IMGS = IMGS.filter((i) => i !== it); buildImgList(); rerender(); status('Obrázek odebrán. Vrátíš ho tlačítkem Krok zpět.'); });
       li.append(im, mid, x); ul.appendChild(li);
@@ -298,14 +314,25 @@
     document.querySelector('#selPick [data-sel="kiss"]').hidden = S.brand === 'ks';
   }
   $('#slon').addEventListener('change', (e) => { S.slon[S.brand] = e.target.value; rerender(); });
-  document.querySelectorAll('#selPick button').forEach((b) => b.addEventListener('click', () => { S.sel = b.dataset.sel; syncSize(); reqMain(); persist(); }));
+  document.querySelectorAll('#selPick button').forEach((b) => b.addEventListener('click', () => { S.sel = b.dataset.sel; S.groupLock = S.sel === 'scene'; buildImgList(); syncSize(); reqMain(); persist(); }));
+  const itemId = () => (String(S.sel).startsWith('item:') ? S.sel.slice(5) : null);
+  function selOv(create) {
+    const f = fmt(), id = itemId();
+    if (!create) { const o = S.ov[f.id] || {}; return (id ? (o.items || {})[id] : o[S.sel]) || {}; }
+    const o = ovOf(f);
+    if (id) { o.items = o.items || {}; return o.items[id] || (o.items[id] = {}); }
+    return o[S.sel] || (o[S.sel] = {});
+  }
   function syncSize() {
     document.querySelectorAll('#selPick button').forEach((b) => b.classList.toggle('on', b.dataset.sel === S.sel));
-    const f = fmt(), o = (S.ov[f.id] || {})[S.sel] || {};
+    document.querySelectorAll('#imgList li').forEach((li, n) => { const it = IMGS[n]; if (it) li.classList.toggle('on', S.sel === 'item:' + it.id); });
+    const id = itemId(), it = id && IMGS.find((i) => i.id === id);
+    $('#sizeLbl').textContent = it ? 'Velikost: ' + it.name : 'Velikost';
+    const f = fmt(), o = selOv(false);
     $('#sizeWrap').hidden = S.sel === 'kiss';
     $('#size').value = Math.round((o.s || 1) * 100); $('#sizeVal').textContent = Math.round((o.s || 1) * 100) + ' %';
   }
-  $('#size').addEventListener('input', (e) => { const o = ovOf(fmt()); (o[S.sel] || (o[S.sel] = {})).s = e.target.value / 100; $('#sizeVal').textContent = e.target.value + ' %'; rerender(); });
+  $('#size').addEventListener('input', (e) => { selOv(true).s = e.target.value / 100; $('#sizeVal').textContent = e.target.value + ' %'; rerender(); });
   $('#btnReset').addEventListener('click', () => { delete S.ov[fmt().id]; status('Formát ' + fmt().name + ' je zase podle šablony.'); rerender(); });
 
   // tažení prvků v náhledu
@@ -314,16 +341,18 @@
     if (!lastInfo) return;
     const f = fmt(), r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * f.W, y = (e.clientY - r.top) / r.height * f.H;
     const inside = (b) => b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
-    const order = [S.sel, 'label', 'slon', 'scene', 'kiss'];
+    const order = (S.sel === 'scene' && S.groupLock ? ['scene'] : [S.sel === 'scene' ? null : S.sel]).concat(lastInfo.items || [], ['label', 'slon', 'scene', 'kiss']).filter(Boolean);
     const k = order.find((n) => inside(lastInfo[n]) && !(n === 'kiss' && S.brand === 'ks'));
     if (!k) return;
+    const changed = S.sel !== k; if (k !== 'scene') S.groupLock = false;
     S.sel = k; drag = { k, x, y, sx: e.clientX, sy: e.clientY, scale: f.W / r.width };
-    const o = ovOf(f); o[k] = o[k] || {}; drag.dx0 = o[k].dx || 0; drag.dy0 = o[k].dy || 0;
+    drag.o = selOv(true); drag.dx0 = drag.o.dx || 0; drag.dy0 = drag.o.dy || 0;
+    if (changed) { buildImgList(); syncSize(); }
     cv.setPointerCapture(e.pointerId); cv.classList.add('drag'); reqMain();
   });
   cv.addEventListener('pointermove', (e) => {
     if (!drag) return;
-    const o = ovOf(fmt())[drag.k];
+    const o = drag.o;
     o.dx = Math.round(drag.dx0 + (e.clientX - drag.sx) * drag.scale); o.dy = Math.round(drag.dy0 + (e.clientY - drag.sy) * drag.scale);
     reqMain();
   });

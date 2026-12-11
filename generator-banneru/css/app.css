@@ -130,3 +130,9 @@ label.btn{display:inline-flex;align-items:center}
 .vers .btn.small{margin:0}
 .vers .x{border:0;background:none;font-size:18px;cursor:pointer;color:var(--mut);min-width:32px;height:32px;font-size:13px}
 .tabs button{font-size:14px}
+
+.imgs li.on{outline:2px solid #DC004E}
+.imgs .ctl{flex-wrap:wrap}
+.imgs .deg{min-width:36px;font-variant-numeric:tabular-nums}
+.mini{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:3px 9px;font-size:12px;cursor:pointer;color:var(--ink)}
+.mini.on{background:#240A49;color:#fff;border-color:#240A49}
