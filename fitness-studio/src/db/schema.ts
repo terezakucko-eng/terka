@@ -316,6 +316,8 @@ export const classSessions = pgTable(
     /** Štítek u termínu v rozvrhu (např. „🎄 Christmas edition“); null = bez štítku */
     badge: text("badge"),
     note: text("note"),
+    /** Vlastní popis termínu (akce, večírek); nahradí popis lekce na stránce termínu. null = popis lekce */
+    description: text("description"),
     /** Rezervace otevřít už od (akce, brunch…); null = podle běžného rezervačního okna */
     bookingOpensAt: timestamp("booking_opens_at", { withTimezone: true }),
     /** Balíček lekcí (např. obě lekce Zumba SPECIAL jednou platbou za zvýhodněnou cenu) */

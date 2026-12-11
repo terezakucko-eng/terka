@@ -91,19 +91,41 @@ export const SONICKA_KEYS = [
   "popup.repeatDay", "popup.showSpots", "popup.until", "popup.countdown", "popupNext.from",
 ];
 
+/** Puts the content keys back from the backups a migration made under `prefix` (missing backup = the field was empty). */
+async function restoreBackup(db: Awaited<ReturnType<typeof testDb>>["db"], prefix: string, list: string[]) {
+  const keys = list.map((k) => `'${k}'`).join(", ");
+  const done = `EXISTS (SELECT 1 FROM "content" h WHERE h."key" = '${prefix}hotovo')`;
+  await db.execute(
+    sql.raw(`UPDATE "content" c SET "value" = b."value" FROM "content" b WHERE b."key" = '${prefix}' || c."key" AND c."key" IN (${keys}) AND ${done}`),
+  );
+  await db.execute(
+    sql.raw(`DELETE FROM "content" c WHERE c."key" IN (${keys}) AND ${done} AND NOT EXISTS (SELECT 1 FROM "content" b WHERE b."key" = '${prefix}' || c."key")`),
+  );
+  await db.execute(sql.raw(`DELETE FROM "content" WHERE "key" LIKE '${prefix}%'`));
+}
+
 /**
  * Puts the bar and the pop-up back as they were before 0208, the way its 17:00 undo does – tests of older
  * migrations then see their state whether or not 0208 ran (it only runs before Mon 7 Dec 17:00).
  */
 export async function withoutSonicka(db: Awaited<ReturnType<typeof testDb>>["db"]) {
-  const keys = SONICKA_KEYS.map((k) => `'${k}'`).join(", ");
-  const done = `EXISTS (SELECT 1 FROM "content" h WHERE h."key" = 'zaloha.sonicka.hotovo')`;
-  await db.execute(
-    sql.raw(`UPDATE "content" c SET "value" = b."value" FROM "content" b WHERE b."key" = 'zaloha.sonicka.' || c."key" AND c."key" IN (${keys}) AND ${done}`),
-  );
-  await db.execute(
-    sql.raw(`DELETE FROM "content" c WHERE c."key" IN (${keys}) AND ${done} AND NOT EXISTS (SELECT 1 FROM "content" b WHERE b."key" = 'zaloha.sonicka.' || c."key")`),
-  );
-  await db.execute(sql.raw(`DELETE FROM "content" WHERE "key" LIKE 'zaloha.sonicka.%'`));
+  await restoreBackup(db, "zaloha.sonicka.", SONICKA_KEYS);
 }
 
+/** The pop-up fields 0213 (Vánoční večírek taking turns with the combo until 20 Dec) changes and backs up. */
+export const VECIREK_KEYS = [
+  "popup.title", "popup.text", "popup.image", "popup.imageMobile", "popup.image2",
+  "popup.buttonLabel", "popup.buttonUrl", "popup.buttonLabel2", "popup.buttonUrl2", "popup.buttonLabel3", "popup.buttonUrl3",
+  "popup.repeatDay", "popup.showSpots", "popup.until", "popup.countdown",
+  "popupNext.text", "popupNext.countdown", "popupNext.alternate",
+];
+
+/** The pop-up as before 0213 – for tests of older promo migrations. */
+export async function withoutChristmasPopup(db: Awaited<ReturnType<typeof testDb>>["db"]) {
+  await restoreBackup(db, "zaloha.vecirek.", VECIREK_KEYS);
+}
+
+/** The cancellation e-mail as before 0213 (which adds „z důvodu nízké obsazenosti“ for one weekend). */
+export async function withoutCancelReason(db: Awaited<ReturnType<typeof testDb>>["db"]) {
+  await restoreBackup(db, "zaloha.zruseni.", ["emails.sessionCancelled.body"]);
+}

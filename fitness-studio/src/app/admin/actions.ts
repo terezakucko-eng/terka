@@ -389,6 +389,7 @@ async function sessionValues(fd: FormData) {
       title: field.optional(fd, "title"),
       badge: field.optional(fd, "badge")?.slice(0, 40) ?? null,
       note: field.optional(fd, "note"),
+      description: field.optional(fd, "description"),
       bookingOpensAt: opensAtFrom(fd),
     },
   };
