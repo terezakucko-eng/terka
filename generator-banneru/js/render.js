@@ -170,7 +170,7 @@
     const res = best || F.scene;
     autoCache.set(key, res); return res;
   }
-  function sceneLayout(F, imgs, ov, lab) {
+  function sceneLayout(F, imgs, ov, lab, itemOv) {
     const items = imgs.filter((i) => !i.bg && i.el);
     if (!items.length) return null;
     let base = F.scene;
@@ -179,13 +179,23 @@
       base = autoScene(F, asp, lab);
     }
     const s = ov.s || 1, h = base.h * s, gap = -0.06 * h;
-    const parts = items.map((i) => { const hh = h * (i.rel || 1), ww = hh * i.el.naturalWidth / Math.max(1, i.el.naturalHeight); return { el: i.el, w: ww, h: hh }; });
+    const parts = items.map((i, n) => { const hh = h * (i.rel || 1), ww = hh * i.el.naturalWidth / Math.max(1, i.el.naturalHeight); return { id: i.id, el: i.el, w: ww, h: hh, rot: i.rot || 0, z: i.z != null ? i.z : n }; });
     const total = parts.reduce((a, p) => a + p.w, 0) + gap * (parts.length - 1);
     let x = base.cx + (ov.dx || 0) - total / 2;
     const bottom = base.bottom + (ov.dy || 0);
     let top = bottom;
-    parts.forEach((p) => { p.x = x; p.y = bottom - p.h; x += p.w + gap; top = Math.min(top, p.y); });
-    return { parts, box: { x: parts[0].x, y: top, w: total, h: bottom - top }, bottom };
+    parts.forEach((p) => { p.x = x; p.y = bottom - p.h; x += p.w + gap; });
+    // úpravy jednotlivých produktů v tomto formátu: posun a velikost (od spodního středu), otočení kolem středu
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    parts.forEach((p) => {
+      const io = (itemOv || {})[p.id] || {}, k = io.s || 1;
+      if (k !== 1) { const cx = p.x + p.w / 2, b = p.y + p.h; p.w *= k; p.h *= k; p.x = cx - p.w / 2; p.y = b - p.h; }
+      p.x += io.dx || 0; p.y += io.dy || 0;
+      const a = p.rot * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), bw = p.w * c + p.h * s, bh = p.w * s + p.h * c;
+      p.box = { x: p.x + p.w / 2 - bw / 2, y: p.y + p.h / 2 - bh / 2, w: bw, h: bh };
+      x0 = Math.min(x0, p.box.x); y0 = Math.min(y0, p.box.y); x1 = Math.max(x1, p.box.x + p.box.w); y1 = Math.max(y1, p.box.y + p.box.h);
+    });
+    return { parts, box: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, bottom: y1 };
   }
   function drawCover(ctx, el, W, H) {
     const r = Math.max(W / el.naturalWidth, H / el.naturalHeight), w = el.naturalWidth * r, h = el.naturalHeight * r;
@@ -337,14 +347,19 @@
     if (F.kiss) info.kiss = { x: F.kiss[0] + ((ov.kiss || {}).dx || 0), y: F.kiss[1] + ((ov.kiss || {}).dy || 0), w: F.kiss[2], h: F.kiss[3] };
 
     const lab = (!F.noLabel && T.labelMode !== 'off' && (T.num || T.lw)) ? labelBox(F, o.lang, ov.label || {}) : null;
-    const scene = sceneLayout(F, o.imgs || [], ov.scene || {}, lab ? labelBox(F, o.lang, {}) : null);
+    const scene = sceneLayout(F, o.imgs || [], ov.scene || {}, lab ? labelBox(F, o.lang, {}) : null, ov.items || {});
     const sl = slonBox(F, o.slonEl, scene, ov.slon || {});
     if (lab) { label(ctx, lab, T, C, brand, sc); info.label = lab; }
     if (sl) { ctx.drawImage(o.slonEl, sl.x, sl.y, sl.w, sl.h); info.slon = sl; }
     if (scene) {
       ctx.save();
       if (o.shadow !== false) { ctx.shadowColor = C.dark ? 'rgba(10,0,30,.45)' : 'rgba(36,10,73,.22)'; ctx.shadowBlur = 0.05 * scene.box.h * sc; ctx.shadowOffsetY = 0.025 * scene.box.h * sc; }
-      scene.parts.forEach((p) => ctx.drawImage(p.el, p.x, p.y, p.w, p.h));
+      scene.parts.slice().sort((a, b) => a.z - b.z).forEach((p) => {
+        ctx.save(); ctx.translate(p.x + p.w / 2, p.y + p.h / 2); if (p.rot) ctx.rotate(p.rot * Math.PI / 180);
+        ctx.drawImage(p.el, -p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
+        info['item:' + p.id] = p.box;
+      });
+      info.items = scene.parts.slice().sort((a, b) => b.z - a.z).map((p) => 'item:' + p.id);
       ctx.restore(); info.scene = scene.box;
     }
     if (F.txt && o.lang !== 'ONE') {
@@ -363,7 +378,7 @@
       if (sl && hit({ x: sl.x + sl.w * 0.2, y: sl.y + sl.h * 0.05, w: sl.w * 0.6, h: sl.h * 0.9 }, { x: lab.x + lab.w * 0.25, y: lab.y + lab.h * 0.25, w: lab.w * 0.5, h: lab.h * 0.5 })) info.warn.push((brand.id === 'ks' ? 'Maskot' : 'Slon') + ' zakrývá text pusinky. Posuň ho tažením.');
       if (scene) {
         const L = { x: lab.x + lab.w * 0.25, y: lab.y + lab.h * 0.25, w: lab.w * 0.5, h: lab.h * 0.5 };
-        const covered = scene.parts.some((p) => hit({ x: p.x + p.w * 0.15, y: p.y + p.h * 0.05, w: p.w * 0.7, h: p.h * 0.9 }, L));
+        const covered = scene.parts.some((p) => hit({ x: p.box.x + p.box.w * 0.15, y: p.box.y + p.box.h * 0.05, w: p.box.w * 0.7, h: p.box.h * 0.9 }, L));
         if (covered) info.warn.push('Produkty zakrývají text pusinky. Má být lehounce za nimi, nebo s jasnou mezerou.');
       }
     }

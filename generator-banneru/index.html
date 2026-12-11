@@ -24,6 +24,7 @@
     </div>
     <label class="camp"><span>Kampaň</span><input id="camp" type="text" autocomplete="off" placeholder="nazev-kampane"></label>
     <div class="acts">
+      <span class="hist"><button type="button" class="btn ghost" id="undo" title="Krok zpět (Ctrl+Z)" disabled>↶ Krok zpět</button><button type="button" class="btn ghost" id="redo" title="Znovu (Ctrl+Shift+Z)" aria-label="Znovu" disabled>↷</button></span>
       <button type="button" class="btn ghost" id="btnOne">Stáhnout PNG</button>
       <button type="button" class="btn" id="btnZip">Stáhnout vše (ZIP)</button>
     </div>
@@ -37,6 +38,7 @@
       <button type="button" role="tab" data-tab="scena">Scéna</button>
       <button type="button" role="tab" data-tab="barvy">Barvy</button>
       <button type="button" role="tab" data-tab="formaty">Formáty</button>
+      <button type="button" role="tab" data-tab="verze">Verze</button>
     </nav>
 
     <section class="pane" data-pane="texty">
@@ -68,13 +70,13 @@
       <p class="hint" id="slonHint">Jen oficiální slon s lampou, max. jeden na banner, nikdy hlavní hrdina. Lampa patří ke sdělením o plnění přání.</p>
       <div class="row-lbl">Úpravy v aktivním formátu</div>
       <div class="chips" id="selPick">
-        <button type="button" data-sel="scene">Produkty</button>
+        <button type="button" data-sel="scene">Všechny produkty</button>
         <button type="button" data-sel="label">Pusinka se slevou</button>
         <button type="button" data-sel="slon">Slon</button>
         <button type="button" data-sel="kiss">Rozmazaná pusinka</button>
       </div>
-      <label class="rng" id="sizeWrap"><span>Velikost <b id="sizeVal">100 %</b></span><input id="size" type="range" min="40" max="200" value="100"></label>
-      <p class="hint">Prvek posuneš tažením přímo v náhledu. Pusinka se slevou: lehounce za produktem, nebo s jasnou mezerou, nikdy natěsno.</p>
+      <label class="rng" id="sizeWrap"><span><span id="sizeLbl">Velikost</span> <b id="sizeVal">100 %</b></span><input id="size" type="range" min="40" max="200" value="100"></label>
+      <p class="hint">Prvek posuneš tažením přímo v náhledu. Kliknutím na produkt v náhledu ho vybereš a posouváš samostatně, „Všechny produkty“ posune celou skupinu. Otočení a pořadí (dopředu, dozadu) nastavíš u produktu nahoře a platí ve všech formátech, posun a velikost jen v aktivním formátu. Pusinka se slevou: lehounce za produktem, nebo s jasnou mezerou, nikdy natěsno.</p>
       <button type="button" class="btn ghost small" id="btnReset">Vrátit formát na šablonu</button>
     </section>
 
@@ -86,6 +88,18 @@
 
     <section class="pane" data-pane="formaty" hidden>
       <div id="fmtList"></div>
+    </section>
+
+    <section class="pane" data-pane="verze" hidden>
+      <div class="row-lbl">Uložit verzi</div>
+      <div class="inline"><input id="verName" type="text" maxlength="60" placeholder="Název verze, např. Varianta s pouty"><button type="button" class="btn small" id="btnVerSave">Uložit</button></div>
+      <ul class="vers" id="verList"></ul>
+      <p class="hint">Verze i rozpracovaná kampaň se ukládají jen v tomto prohlížeči. Chceš-li ji mít jinde nebo ji poslat, stáhni si zálohu.</p>
+      <div class="row-lbl">Záloha do souboru <em>i s obrázky</em></div>
+      <div class="inline"><button type="button" class="btn ghost small" id="btnBackup">Stáhnout zálohu</button><label class="btn ghost small" for="impFile">Načíst zálohu</label><input id="impFile" type="file" accept=".json,application/json" hidden></div>
+      <div class="row-lbl">Začít znovu</div>
+      <button type="button" class="btn ghost small" id="btnNew">Nová prázdná kampaň</button>
+      <p class="hint">Vymaže texty, obrázky a úpravy formátů. Nejdřív se zeptá a jde to vrátit tlačítkem Krok zpět. Jen jeden formát vrátíš v záložce Scéna.</p>
     </section>
   </aside>
 

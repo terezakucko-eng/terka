@@ -43,10 +43,45 @@
   function persist() {
     clearTimeout(saveT);
     saveT = setTimeout(() => {
-      S.imgMeta = IMGS.map(({ id, name, rel, bg, src }) => ({ id, name, rel, bg, src }));
+      S.imgMeta = IMGS.map(({ id, name, rel, bg, src, rot, z }) => ({ id, name, rel, bg, src, rot, z }));
       try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) { /* plné nebo zakázané úložiště */ }
     }, 400);
+    record();
   }
+
+  // ---------- krok zpět / znovu ----------
+  const IMGCACHE = new Map(); // id → {el, url}, aby šly vrátit i odebrané obrázky
+  const snapshot = () => JSON.stringify(Object.assign({}, S, { imgMeta: IMGS.map(({ id, name, rel, bg, src, rot, z }) => ({ id, name, rel, bg, src, rot, z })) }));
+  let H = [], HI = -1, applying = false, histT = null;
+  function record(now) {
+    if (applying) return;
+    clearTimeout(histT);
+    const go = () => { const sn = snapshot(); if (H[HI] === sn) return; H = H.slice(0, HI + 1); H.push(sn); if (H.length > 100) H.shift(); HI = H.length - 1; updHist(); };
+    if (now) go(); else histT = setTimeout(go, 500);
+  }
+  function updHist() { const u = document.getElementById('undo'), r = document.getElementById('redo'); if (u) u.disabled = HI <= 0; if (r) r.disabled = HI >= H.length - 1; }
+  async function imgFor(m) {
+    if (IMGCACHE.has(m.id)) return IMGCACHE.get(m.id);
+    let url = m.src;
+    if (!url) { const blob = await idb.get(m.id); if (!blob) return null; url = URL.createObjectURL(blob); }
+    const el = await loadImg(url); if (!el) return null;
+    const c = { el, url }; IMGCACHE.set(m.id, c); return c;
+  }
+  async function applySnap(str, keepHistory) {
+    applying = true;
+    try {
+      const o = JSON.parse(str); S = o;
+      const list = [];
+      for (const m of (S.imgMeta || [])) { const c = await imgFor(m); if (c) list.push(Object.assign({}, m, c)); }
+      IMGS = list;
+      $('#camp').value = S.camp || ''; $('#shadow').checked = S.shadow !== false;
+      refreshBrand(); buildImgList(); reqGallery(0);
+      try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) { /* bez uložení */ }
+    } finally { applying = false; }
+    if (!keepHistory) record(true);
+  }
+  async function undo() { if (HI <= 0) return; clearTimeout(histT); HI--; await applySnap(H[HI], true); updHist(); status('Krok zpět.'); }
+  async function redo() { if (HI >= H.length - 1) return; HI++; await applySnap(H[HI], true); updHist(); status('Znovu.'); }
 
   // ---------- pomocné ----------
   const brand = () => D.BRANDS[S.brand];
@@ -228,9 +263,25 @@
       r.addEventListener('input', () => { it.rel = r.value / 100; rerender(); });
       const bgl = document.createElement('label'); const bg = document.createElement('input'); bg.type = 'checkbox'; bg.checked = !!it.bg;
       bg.addEventListener('change', () => { it.bg = bg.checked; rerender(); }); bgl.append(bg, document.createTextNode('pozadí'));
-      ctl.append(r, bgl); mid.append(nm, ctl);
+      const isSel = S.sel === 'item:' + it.id;
+      li.className = isSel ? 'on' : '';
+      const ctl2 = document.createElement('div'); ctl2.className = 'ctl';
+      const rot = document.createElement('input'); rot.type = 'range'; rot.min = -180; rot.max = 180; rot.value = it.rot || 0; rot.setAttribute('aria-label', 'Otočení ' + it.name);
+      const rv = document.createElement('span'); rv.className = 'deg'; rv.textContent = (it.rot || 0) + '°';
+      rot.addEventListener('input', () => { it.rot = +rot.value; rv.textContent = rot.value + '°'; rerender(); });
+      rot.addEventListener('dblclick', () => { it.rot = 0; rot.value = 0; rv.textContent = '0°'; rerender(); });
+      const zs = () => IMGS.filter((i) => !i.bg).map((i, n) => (i.z != null ? i.z : n));
+      const up = document.createElement('button'); up.type = 'button'; up.className = 'mini'; up.textContent = 'Dopředu'; up.title = 'Posunout před ostatní produkty';
+      up.addEventListener('click', () => { it.z = Math.max(...zs()) + 1; rerender(); status(it.name + ' je vpředu.'); });
+      const dn = document.createElement('button'); dn.type = 'button'; dn.className = 'mini'; dn.textContent = 'Dozadu'; dn.title = 'Posunout za ostatní produkty';
+      dn.addEventListener('click', () => { it.z = Math.min(...zs()) - 1; rerender(); status(it.name + ' je vzadu.'); });
+      const pick = document.createElement('button'); pick.type = 'button'; pick.className = 'mini' + (isSel ? ' on' : ''); pick.textContent = isSel ? 'Vybráno' : 'Vybrat';
+      pick.title = 'Posun tažením a velikost jen tohoto produktu v aktivním formátu';
+      pick.addEventListener('click', () => { S.sel = 'item:' + it.id; buildImgList(); syncSize(); reqMain(); persist(); });
+      ctl2.append(rot, rv, up, dn, pick);
+      ctl.append(r, bgl); mid.append(nm, ctl, ctl2);
       const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', 'Odebrat ' + it.name);
-      x.addEventListener('click', () => { IMGS = IMGS.filter((i) => i !== it); if (!it.src) idb.del(it.id); buildImgList(); rerender(); });
+      x.addEventListener('click', () => { IMGS = IMGS.filter((i) => i !== it); buildImgList(); rerender(); status('Obrázek odebrán. Vrátíš ho tlačítkem Krok zpět.'); });
       li.append(im, mid, x); ul.appendChild(li);
     });
   }
@@ -240,7 +291,7 @@
       const id = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       const url = URL.createObjectURL(file), el = await loadImg(url);
       if (!el) { status('Obrázek ' + file.name + ' se nepodařilo načíst.'); continue; }
-      IMGS.push({ id, name: file.name, rel: 1, bg: false, el, url });
+      IMGS.push({ id, name: file.name, rel: 1, bg: false, el, url }); IMGCACHE.set(id, { el, url });
       idb.put(id, file);
     }
     buildImgList(); rerender();
@@ -263,14 +314,25 @@
     document.querySelector('#selPick [data-sel="kiss"]').hidden = S.brand === 'ks';
   }
   $('#slon').addEventListener('change', (e) => { S.slon[S.brand] = e.target.value; rerender(); });
-  document.querySelectorAll('#selPick button').forEach((b) => b.addEventListener('click', () => { S.sel = b.dataset.sel; syncSize(); reqMain(); persist(); }));
+  document.querySelectorAll('#selPick button').forEach((b) => b.addEventListener('click', () => { S.sel = b.dataset.sel; S.groupLock = S.sel === 'scene'; buildImgList(); syncSize(); reqMain(); persist(); }));
+  const itemId = () => (String(S.sel).startsWith('item:') ? S.sel.slice(5) : null);
+  function selOv(create) {
+    const f = fmt(), id = itemId();
+    if (!create) { const o = S.ov[f.id] || {}; return (id ? (o.items || {})[id] : o[S.sel]) || {}; }
+    const o = ovOf(f);
+    if (id) { o.items = o.items || {}; return o.items[id] || (o.items[id] = {}); }
+    return o[S.sel] || (o[S.sel] = {});
+  }
   function syncSize() {
     document.querySelectorAll('#selPick button').forEach((b) => b.classList.toggle('on', b.dataset.sel === S.sel));
-    const f = fmt(), o = (S.ov[f.id] || {})[S.sel] || {};
+    document.querySelectorAll('#imgList li').forEach((li, n) => { const it = IMGS[n]; if (it) li.classList.toggle('on', S.sel === 'item:' + it.id); });
+    const id = itemId(), it = id && IMGS.find((i) => i.id === id);
+    $('#sizeLbl').textContent = it ? 'Velikost: ' + it.name : 'Velikost';
+    const f = fmt(), o = selOv(false);
     $('#sizeWrap').hidden = S.sel === 'kiss';
     $('#size').value = Math.round((o.s || 1) * 100); $('#sizeVal').textContent = Math.round((o.s || 1) * 100) + ' %';
   }
-  $('#size').addEventListener('input', (e) => { const o = ovOf(fmt()); (o[S.sel] || (o[S.sel] = {})).s = e.target.value / 100; $('#sizeVal').textContent = e.target.value + ' %'; rerender(); });
+  $('#size').addEventListener('input', (e) => { selOv(true).s = e.target.value / 100; $('#sizeVal').textContent = e.target.value + ' %'; rerender(); });
   $('#btnReset').addEventListener('click', () => { delete S.ov[fmt().id]; status('Formát ' + fmt().name + ' je zase podle šablony.'); rerender(); });
 
   // tažení prvků v náhledu
@@ -279,16 +341,18 @@
     if (!lastInfo) return;
     const f = fmt(), r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * f.W, y = (e.clientY - r.top) / r.height * f.H;
     const inside = (b) => b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
-    const order = [S.sel, 'label', 'slon', 'scene', 'kiss'];
+    const order = (S.sel === 'scene' && S.groupLock ? ['scene'] : [S.sel === 'scene' ? null : S.sel]).concat(lastInfo.items || [], ['label', 'slon', 'scene', 'kiss']).filter(Boolean);
     const k = order.find((n) => inside(lastInfo[n]) && !(n === 'kiss' && S.brand === 'ks'));
     if (!k) return;
+    const changed = S.sel !== k; if (k !== 'scene') S.groupLock = false;
     S.sel = k; drag = { k, x, y, sx: e.clientX, sy: e.clientY, scale: f.W / r.width };
-    const o = ovOf(f); o[k] = o[k] || {}; drag.dx0 = o[k].dx || 0; drag.dy0 = o[k].dy || 0;
+    drag.o = selOv(true); drag.dx0 = drag.o.dx || 0; drag.dy0 = drag.o.dy || 0;
+    if (changed) { buildImgList(); syncSize(); }
     cv.setPointerCapture(e.pointerId); cv.classList.add('drag'); reqMain();
   });
   cv.addEventListener('pointermove', (e) => {
     if (!drag) return;
-    const o = ovOf(fmt())[drag.k];
+    const o = drag.o;
     o.dx = Math.round(drag.dx0 + (e.clientX - drag.sx) * drag.scale); o.dy = Math.round(drag.dy0 + (e.clientY - drag.sy) * drag.scale);
     reqMain();
   });
@@ -405,6 +469,71 @@
     btn.disabled = false;
   });
 
+  // ---------- verze, záloha, nová kampaň ----------
+  const VER_KEY = 'gb2-verze-v1';
+  const loadVers = () => { try { return JSON.parse(localStorage.getItem(VER_KEY) || '[]'); } catch (e) { return []; } };
+  const saveVers = (v) => { try { localStorage.setItem(VER_KEY, JSON.stringify(v)); return true; } catch (e) { status('Verzi se nepodařilo uložit (úložiště prohlížeče je plné nebo zakázané). Stáhni si zálohu do souboru.'); return false; } };
+  // dvoukrokové potvrzení (okna confirm() v artefaktu nefungují)
+  function twoStep(btn, label, fn) {
+    if (btn.dataset.arm) { delete btn.dataset.arm; btn.textContent = label; fn(); return; }
+    btn.dataset.arm = '1'; btn.textContent = 'Opravdu? Klikni znovu';
+    setTimeout(() => { if (btn.dataset.arm) { delete btn.dataset.arm; btn.textContent = label; } }, 4000);
+  }
+  function buildVersions() {
+    const ul = $('#verList'); if (!ul) return; ul.textContent = '';
+    const v = loadVers();
+    if (!v.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'Zatím žádná uložená verze.'; ul.appendChild(li); }
+    v.slice().reverse().forEach((it) => {
+      const li = document.createElement('li');
+      const t = document.createElement('div'); const b = document.createElement('b'); b.textContent = it.name;
+      const d = document.createElement('small'); d.textContent = new Date(it.at).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+      t.append(b, d);
+      const ld = document.createElement('button'); ld.type = 'button'; ld.className = 'btn ghost small'; ld.textContent = 'Načíst';
+      ld.addEventListener('click', async () => { await applySnap(it.snap); status('Načtena verze „' + it.name + '“. Předchozí stav vrátíš tlačítkem Krok zpět.'); });
+      const del = document.createElement('button'); del.type = 'button'; del.className = 'x'; del.textContent = '×'; del.setAttribute('aria-label', 'Smazat verzi ' + it.name);
+      del.addEventListener('click', () => twoStep(del, '×', () => { saveVers(loadVers().filter((x) => x.id !== it.id)); buildVersions(); status('Verze „' + it.name + '“ smazána.'); }));
+      li.append(t, ld, del); ul.appendChild(li);
+    });
+  }
+  $('#btnVerSave').addEventListener('click', () => {
+    const name = ($('#verName').value || '').trim() || `${S.camp || 'kampaň'} ${new Date().toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
+    const v = loadVers(); v.push({ id: 'v' + Date.now().toString(36), name, at: Date.now(), snap: snapshot() });
+    if (saveVers(v)) { $('#verName').value = ''; buildVersions(); status('Verze „' + name + '“ uložena.'); }
+  });
+  const blobToData = (b) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(b); });
+  $('#btnBackup').addEventListener('click', async () => {
+    const images = {};
+    for (const it of IMGS) { if (it.src) continue; const blob = await idb.get(it.id) || await fetch(it.url).then((r) => r.blob()).catch(() => null); if (blob) images[it.id] = await blobToData(blob); }
+    const data = JSON.stringify({ app: 'generator-banneru', v: 1, at: new Date().toISOString(), state: JSON.parse(snapshot()), images });
+    save(`${slug(S.camp)}-zaloha.json`, new Blob([data], { type: 'application/json' }));
+  });
+  $('#impFile').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const o = JSON.parse(await f.text());
+      if (!o || o.app !== 'generator-banneru' || !o.state) throw new Error('to není záloha z Generátoru bannerů');
+      for (const [id, du] of Object.entries(o.images || {})) {
+        if (typeof du !== 'string' || !du.startsWith('data:image/')) continue;
+        const blob = await fetch(du).then((r) => r.blob()); await idb.put(id, blob);
+        const url = URL.createObjectURL(blob), el = await loadImg(url); if (el) IMGCACHE.set(id, { el, url });
+      }
+      await applySnap(JSON.stringify(o.state)); status('Záloha načtena. Předchozí stav vrátíš tlačítkem Krok zpět.');
+    } catch (err) { status('Zálohu se nepodařilo načíst: ' + (err && err.message ? err.message : err)); }
+  });
+  $('#btnNew').addEventListener('click', (e) => twoStep(e.currentTarget, 'Nová prázdná kampaň', async () => {
+    const fresh = { brand: S.brand, camp: '', combo: { rs: 'gfuchs', ks: 'ks-modra' }, langs: ['CZ', 'SK'], lang: 'CZ', fmt: S.brand === 'ks' ? 'ks-d' : 'hp-d',
+      T: { CZ: blankT('CZ'), SK: blankT('SK') }, on: {}, ov: {}, shadow: true, slon: { rs: 'none', ks: 'none' }, sel: 'scene', imgMeta: [] };
+    await applySnap(JSON.stringify(fresh)); status('Začínáš s prázdnou kampaní. Předchozí stav vrátíš tlačítkem Krok zpět.');
+  }));
+  $('#undo').addEventListener('click', undo); $('#redo').addEventListener('click', redo);
+  document.addEventListener('keydown', (e) => {
+    const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+    if (typing || !(e.ctrlKey || e.metaKey)) return;
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+    else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
+  });
+
   // ---------- start ----------
   window.addEventListener('resize', reqMain);
   async function start() {
@@ -413,12 +542,8 @@
     const files = names.map((n) => [n, `assets/${n}.svg`]).concat([['slon-zakladni', 'assets/slon-zakladni.svg'], ['slon-s-pomuckou', 'assets/slon-s-pomuckou.svg'], ['ks-maskot', 'assets/ks-maskot.webp']]);
     await Promise.all(files.map(async ([k, src]) => { A[k] = await loadImg(src); }));
     IMGS = [];
-    for (const m of (S.imgMeta || [])) {
-      let url = m.src, blob = null;
-      if (!url) { blob = await idb.get(m.id); if (!blob) continue; url = URL.createObjectURL(blob); }
-      const el = await loadImg(url); if (el) IMGS.push(Object.assign({}, m, { el, url }));
-    }
-    buildImgList(); rerender();
+    for (const m of (S.imgMeta || [])) { const c = await imgFor(m); if (c) IMGS.push(Object.assign({}, m, c)); }
+    buildImgList(); rerender(); record(true); buildVersions();
     const FONTS = ['800 40px "Inter Tight"', '700 40px "Inter Tight"', '400 20px Roboto', '500 20px Roboto', '600 20px Roboto', '700 20px Montserrat', '800 20px Montserrat'];
     if (document.fonts && document.fonts.load) {
       await Promise.race([Promise.all(FONTS.map((f) => document.fonts.load(f, 'AŘžĽőțșđБб%0').catch(() => null))), new Promise((r) => setTimeout(r, 5000))]);
