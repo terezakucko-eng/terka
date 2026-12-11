@@ -355,10 +355,12 @@ def stav(_data: dict) -> None:
     if r != "blokuj":
         varovani.append(f"režim ochrany je „{r}“ (bezpečný je „blokuj“); osobní údaje v promptech nejsou blokovány.")
     ma_jmena = os.environ.get("OCHRANA_JMENA", "").strip() or os.environ.get("OCHRANA_JMENA_HASHE", "").strip()
-    if not s.PRAVIDLA_LOKALNI.is_file() and not ma_jmena:
+    bez_seznamu = os.environ.get("OCHRANA_BEZ_SEZNAMU_JMEN", "").strip() == "1"  # vědomé rozhodnutí Terezy (11. 12. 2026)
+    if not s.PRAVIDLA_LOKALNI.is_file() and not ma_jmena and not bez_seznamu:
         varovani.append("chybí seznam jmen (proměnná OCHRANA_JMENA nebo OCHRANA_JMENA_HASHE v nastavení prostředí, "
                         "nebo ochrana-dat/pravidla.local.json): bez něj se zachytí jen e-maily, telefony, účty, oslovení, "
-                        "jména v hlavičkách e-mailů a dvojice „Křestní Příjmení“.")
+                        "jména v hlavičkách e-mailů a dvojice „Křestní Příjmení“. Když seznam vědomě nechceš, nastav proměnnou "
+                        "OCHRANA_BEZ_SEZNAMU_JMEN=1 (upozornění pak zmizí, ochrana se nemění).")
     if not cisla.brana(s.nacti_pravidla()):
         varovani.append("není nastavená brána pro finanční čísla (proměnná OCHRANA_BRANA): surové tabulky se jen "
                         "maskují v Claude Code; Claude na webu, v aplikaci a dashboard je čtou bez ochrany.")
