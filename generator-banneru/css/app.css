@@ -145,3 +145,6 @@ label.btn{display:inline-flex;align-items:center}
 .sw2.on{border-color:#DC004E}
 .imgs .cm{display:inline-flex;align-items:center;gap:4px}
 .imgs .cm input{width:64px;font-size:14px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.kimg{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.kimg img{width:64px;height:44px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
+.kimg .btn.small{margin:0}

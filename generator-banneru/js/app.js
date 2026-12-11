@@ -75,7 +75,7 @@
       for (const m of (S.imgMeta || [])) { const c = await imgFor(m); if (c) list.push(Object.assign({}, m, c)); }
       IMGS = list;
       $('#camp').value = S.camp || ''; $('#shadow').checked = S.shadow !== false;
-      refreshBrand(); buildImgList(); reqGallery(0);
+      await ensureKissImg(); refreshBrand(); buildImgList(); reqGallery(0);
       try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) { /* bez uložení */ }
     } finally { applying = false; }
     if (!keepHistory) record(true);
@@ -94,7 +94,8 @@
   function combo() {
     if (S.brand !== 'rs') return presetOf();
     const L = look(), b = D.BG_OPTS.find((x) => x.id === L.bg) || D.BG_OPTS[0], k = D.KISS_OPTS.find((x) => x.id === L.kiss) || D.KISS_OPTS[1];
-    return { id: 'look', name: b.name + ' + ' + k.name, bg: b.c, bg2: b.c2 || null, grad: !!b.c2, kiss: k.c, kiss2: k.c2 || null, kdir: L.kdir || 'diag', kint: L.kint != null ? L.kint : (k.c2 ? 1 : 0), ko: L.ko != null ? L.ko : 1, dark: !!b.dark, t: b.dark ? D.DARK_TEXT : D.LIGHT_TEXT };
+    const foto = L.kiss === 'foto' && A.kissimg && A.kissimgId === L.kimg;
+    return { id: 'look', kimgEl: foto ? A.kissimg : null, ksoft: L.ksoft != null ? L.ksoft : 0.35, name: b.name + ' + ' + (foto ? 'obrázek v pusince' : k.name), bg: b.c, bg2: b.c2 || null, grad: !!b.c2, kiss: k.c, kiss2: k.c2 || null, kdir: L.kdir || 'diag', kint: L.kint != null ? L.kint : (k.c2 ? 1 : 0), ko: L.ko != null ? L.ko : 1, dark: !!b.dark, t: b.dark ? D.DARK_TEXT : D.LIGHT_TEXT };
   }
   const lookEq = (a, b) => a && b && a.bg === b.bg && a.kiss === b.kiss && Math.abs((a.ko || 1) - (b.ko || 1)) < 0.01;
   const fmts = () => D.FORMATS.filter((f) => f.brand === S.brand);
@@ -188,8 +189,8 @@
     if (S.brand === 'rs' && S.slon.rs !== 'none' && S.slon.rs !== 's-darkem' && S.lampa && S.lampa !== 'none') items.push(['warn', 'Oficiální slon už lampu drží. Druhá lampa vedle něj je navíc, nech jen jednu.']);
     if (S.brand === 'rs') {
       const C = combo(), lum = (h) => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
-      if (C.kiss && Math.abs(lum(C.kiss) - lum(C.bg)) < 0.03 && Math.abs(lum(C.kiss2 || C.kiss) - lum(C.bg2 || C.bg)) < 0.03) items.push(['warn', 'Pusinka v pozadí skoro splývá s pozadím (visualbook: nedostatečný kontrast).']);
-      if (C.kiss && !C.dark && lum(C.kiss) < 0.6) items.push(['warn', 'Pusinka v pozadí je moc sytá (visualbook: příliš sytá barva pusinky).']);
+      if (C.kiss && !C.kimgEl && Math.abs(lum(C.kiss) - lum(C.bg)) < 0.03 && Math.abs(lum(C.kiss2 || C.kiss) - lum(C.bg2 || C.bg)) < 0.03) items.push(['warn', 'Pusinka v pozadí skoro splývá s pozadím (visualbook: nedostatečný kontrast).']);
+      if (C.kiss && !C.kimgEl && !C.dark && lum(C.kiss) < 0.6) items.push(['warn', 'Pusinka v pozadí je moc sytá (visualbook: příliš sytá barva pusinky).']);
     }
     if (!items.some((i) => i[0] !== 'ok')) items.push(['ok', 'Formát sedí na mřížku a pravidla značky.']);
     const box = $('#check'); box.textContent = '';
@@ -389,7 +390,7 @@
     const id = itemId(), it = id && IMGS.find((i) => i.id === id);
     $('#sizeLbl').textContent = it ? (S.realSize ? 'Velikost všech produktů (skutečný poměr)' : 'Velikost: ' + it.name) : 'Velikost';
     const f = fmt(), o = selOv(false);
-    $('#sizeWrap').hidden = S.sel === 'kiss';
+    $('#sizeWrap').hidden = false;
     $('#size').value = Math.round((o.s || 1) * 100); $('#sizeVal').textContent = Math.round((o.s || 1) * 100) + ' %';
   }
   $('#size').addEventListener('input', (e) => { selOv(true).s = e.target.value / 100; $('#sizeVal').textContent = e.target.value + ' %'; rerender(); });
@@ -474,6 +475,30 @@
   }
   $('#kint').addEventListener('input', (e) => { look().kint = e.target.value / 100; $('#kintVal').textContent = e.target.value + ' %'; markCombos(); rerender(); });
   document.querySelectorAll('#kdir button').forEach((b) => b.addEventListener('click', () => { look().kdir = b.dataset.dir; document.querySelectorAll('#kdir button').forEach((x) => x.classList.toggle('on', x === b)); rerender(); }));
+  async function ensureKissImg() {
+    const L = S.look || {};
+    if (!L.kimg) { A.kissimg = null; A.kissimgId = null; return; }
+    if (A.kissimgId === L.kimg && A.kissimg) return;
+    const blob = await idb.get('kiss:' + L.kimg); if (!blob) { A.kissimg = null; A.kissimgId = null; return; }
+    A.kissimg = await loadImg(URL.createObjectURL(blob)); A.kissimgId = A.kissimg ? L.kimg : null;
+  }
+  function syncKissImg() {
+    const L = look(), on = L.kiss === 'foto';
+    $('#kimgThumb').hidden = !A.kissimg; if (A.kissimg) $('#kimgThumb').src = A.kissimg.src;
+    $('#kimgUse').checked = on; $('#kimgUse').disabled = !A.kissimg; $('#kimgDel').hidden = !A.kissimg;
+    $('#ksoftWrap').hidden = !on;
+    $('#ksoft').value = Math.round((L.ksoft != null ? L.ksoft : 0.35) * 100); $('#ksoftVal').textContent = $('#ksoft').value + ' %';
+  }
+  $('#kimgFile').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f || !f.type.startsWith('image/')) return;
+    const id = 'k' + Date.now().toString(36); await idb.put('kiss:' + id, f);
+    const L = look(); L.kimg = id; L.kiss = 'foto'; await ensureKissImg();
+    status('Obrázek je v pusince. Velikost pusinky změníš v záložce Scéna (Rozmazaná pusinka), posuneš ji tažením.');
+    buildCombos(); rerender();
+  });
+  $('#kimgUse').addEventListener('change', (e) => { const L = look(); L.kiss = e.target.checked ? 'foto' : 'bila'; buildCombos(); rerender(); });
+  $('#kimgDel').addEventListener('click', () => { const L = look(); L.kimg = null; if (L.kiss === 'foto') L.kiss = 'bila'; A.kissimg = null; A.kissimgId = null; buildCombos(); rerender(); });
+  $('#ksoft').addEventListener('input', (e) => { look().ksoft = e.target.value / 100; $('#ksoftVal').textContent = e.target.value + ' %'; rerender(); });
   $('#ko').addEventListener('input', (e) => { look().ko = e.target.value / 100; $('#koVal').textContent = e.target.value + ' %'; markCombos(); rerender(); });
   function markCombos() { document.querySelectorAll('#combos .combo').forEach((b) => { const c = brand().combos.find((x) => x.id === b.dataset.id); b.classList.toggle('on', S.brand === 'rs' ? lookEq(c && c.look, look()) : c && c.id === presetOf().id); }); }
   function buildCombos() {
@@ -487,7 +512,7 @@
       b.append(sw, nm); b.addEventListener('click', () => { S.combo[S.brand] = c.id; if (c.look) S.look = Object.assign({}, c.look); buildCombos(); rerender(); });
       box.appendChild(b);
     });
-    markCombos(); buildLook();
+    markCombos(); buildLook(); if (S.brand === 'rs') syncKissImg();
   }
 
   // ---------- formáty ----------
@@ -621,6 +646,7 @@
   $('#btnBackup').addEventListener('click', async () => {
     const images = {};
     for (const it of IMGS) { if (it.src) continue; const blob = await idb.get(it.id) || await fetch(it.url).then((r) => r.blob()).catch(() => null); if (blob) images[it.id] = await blobToData(blob); }
+    if (S.look && S.look.kimg) { const kb = await idb.get('kiss:' + S.look.kimg); if (kb) images['kiss:' + S.look.kimg] = await blobToData(kb); }
     const data = JSON.stringify({ app: 'generator-banneru', v: 1, at: new Date().toISOString(), state: JSON.parse(snapshot()), images });
     save(`${slug(S.camp)}-zaloha.json`, new Blob([data], { type: 'application/json' }));
   });
@@ -662,6 +688,7 @@
     await Promise.all(files.map(async ([k, src]) => { A[k] = await loadImg(src); }));
     IMGS = [];
     for (const m of (S.imgMeta || [])) { const c = await imgFor(m); if (c) IMGS.push(Object.assign({}, m, c)); }
+    await ensureKissImg(); buildCombos();
     buildImgList(); rerender(); record(true); buildVersions();
     const FONTS = ['800 40px "Inter Tight"', '700 40px "Inter Tight"', '400 20px Roboto', '500 20px Roboto', '600 20px Roboto', '700 20px Montserrat', '800 20px Montserrat'];
     if (document.fonts && document.fonts.load) {

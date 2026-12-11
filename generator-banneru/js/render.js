@@ -91,13 +91,32 @@
     const g = ctx.createLinearGradient(P[0], P[1], P[2], P[3]);
     g.addColorStop(0, C.kiss); g.addColorStop(1, end); return g;
   }
+  // box rozmazané pusinky v pozadí: šablona + posun a velikost (od středu) z úprav formátu
+  function kissRect(F, ov) {
+    const [x0, y0, w0, h0] = F.kiss, s = ov.s || 1, w = w0 * s, h = h0 * s;
+    const cx = x0 + w0 / 2 + (ov.dx || 0), cy = y0 + h0 / 2 + (ov.dy || 0);
+    return { x: cx - w / 2, y: cy - h / 2, w, h };
+  }
+  // obrázek vložený do pusinky: vyplní tvar (jako cover), okraj se změkčí rozmazanou maskou
+  function kissPhoto(ctx, r, C, sc, bl) {
+    const el = C.kimgEl, soft = bl * (C.ksoft != null ? C.ksoft : 0.35), p = soft * 2.5;
+    const oc = document.createElement('canvas'); oc.width = Math.max(1, Math.ceil((r.w + 2 * p) * sc)); oc.height = Math.max(1, Math.ceil((r.h + 2 * p) * sc));
+    const o = oc.getContext('2d'); o.scale(sc, sc); o.translate(p, p);
+    const iw = el.naturalWidth || el.width, ih = el.naturalHeight || el.height, k = Math.max(r.w / iw, r.h / ih);
+    o.drawImage(el, (r.w - iw * k) / 2, (r.h - ih * k) / 2, iw * k, ih * k);
+    o.globalCompositeOperation = 'destination-in';
+    if (soft > 0.5 && canBlur(o)) o.filter = `blur(${soft * sc}px)`;
+    o.scale(r.w / 1484, r.h / 1000); o.fillStyle = '#000'; o.fill(KISS);
+    ctx.save(); ctx.globalAlpha = C.ko; ctx.drawImage(oc, r.x - p, r.y - p, r.w + 2 * p, r.h + 2 * p); ctx.restore();
+  }
   function kiss(ctx, F, C, ov, sc) {
-    if (!F.kiss || !C.kiss) return;
-    const [x0, y0, w, h] = F.kiss, x = x0 + (ov.dx || 0), y = y0 + (ov.dy || 0);
+    if (!F.kiss || !(C.kiss || C.kimgEl)) return;
+    const r = kissRect(F, ov), x = r.x, y = r.y, w = r.w, h = r.h;
     // Visualbook › Grafické prvky › Rozostřená pusinka: rozostřit „do ztracena“, sílu přizpůsobit velikosti pusinky.
     // Povolené příklady mají rozptyl ≈ 0,10–0,12 výšky pusinky, zakázaný „nedostatečně rozostřená“ ≈ 0,04 (změřeno 11. 12. 2026).
     // Figma šablona má blur 67 (≈ 0,054 výšky), to je blízko zakázanému příkladu, proto platí visualbook.
     const bl = 0.11 * h;
+    if (C.kimgEl) { kissPhoto(ctx, r, C, sc, bl); return; }
     ctx.save(); ctx.globalAlpha = C.ko;
     if (canBlur(ctx)) {
       ctx.filter = `blur(${bl * sc}px)`;
@@ -375,7 +394,7 @@
     const bgImg = (o.imgs || []).find((i) => i.bg && i.el);
     if (bgImg) drawCover(ctx, bgImg.el, F.W, F.H);
     if (brand.id === 'rs') kiss(ctx, F, C, ov.kiss || {}, sc);
-    if (F.kiss) info.kiss = { x: F.kiss[0] + ((ov.kiss || {}).dx || 0), y: F.kiss[1] + ((ov.kiss || {}).dy || 0), w: F.kiss[2], h: F.kiss[3] };
+    if (F.kiss) info.kiss = kissRect(F, ov.kiss || {});
 
     const lab = (!F.noLabel && T.labelMode !== 'off' && (T.num || T.lw)) ? labelBox(F, o.lang, ov.label || {}) : null;
     const scene = sceneLayout(F, o.imgs || [], ov.scene || {}, lab ? labelBox(F, o.lang, {}) : null, ov.items || {}, o.realSize);
