@@ -15,10 +15,10 @@ beforeAll(async () => {
 });
 afterAll(async () => h.close());
 
-const run = async () => {
-  for (const statement of readFileSync("drizzle/0213_christmas_party_popup.sql", "utf8").split("--> statement-breakpoint"))
-    await h.db.execute(sql.raw(statement));
+const migrate = async (file: string) => {
+  for (const statement of readFileSync(`drizzle/${file}.sql`, "utf8").split("--> statement-breakpoint")) await h.db.execute(sql.raw(statement));
 };
+const run = () => migrate("0213_christmas_party_popup");
 const PARTY = "24b16ae5-9f78-4f4d-b5ce-2a03859ceb97";
 const COMBO_TEXT = `**🥐 Barre + Brunch · soboty 12. 12. a 23. 1. v 8:30**
 Nejdřív Barre u tyče – zpevníš celé tělo a narovnáš se.
@@ -98,6 +98,23 @@ describe("0213: Vánoční večírek in the pop-up, Saturday brunch gone", () =>
     await withoutChristmasPopup(h.db);
     await withoutCancelReason(h.db);
     expect(await rows()).toEqual(BEFORE);
+  });
+
+  it("0214 brings the cancellation e-mail back – the default one, or the studio's own text", async () => {
+    await reset();
+    await run();
+    await migrate("0214_cancel_reason_end");
+    const s = await rows();
+    expect(s["emails.sessionCancelled.body"]).toBeUndefined();
+    expect(Object.keys(s).filter((k) => k.startsWith("zaloha.zruseni."))).toEqual([]);
+    await migrate("0214_cancel_reason_end");
+    expect(await rows()).toEqual(s);
+
+    await reset({ "emails.sessionCancelled.body": "Vlastní text studia {{lekce}}" });
+    await run();
+    expect((await rows())["emails.sessionCancelled.body"]).toContain("nízké obsazenosti");
+    await migrate("0214_cancel_reason_end");
+    expect((await rows())["emails.sessionCancelled.body"]).toBe("Vlastní text studia {{lekce}}");
   });
 
   it("leaves a pop-up the studio has running in the first window alone", async () => {
