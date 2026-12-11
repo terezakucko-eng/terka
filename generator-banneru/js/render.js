@@ -76,7 +76,7 @@
   }
   // barva pusinky v pozadí: plná, nebo přechod (vlevo dole → vpravo nahoře) v souřadnicích tvaru 1484 × 1000
   // kint = síla přechodu 0–1: u přechodu míchá druhou barvu, u plné barvy pusinku do druhé strany zprůhlední.
-  // kdir: 'diag' (vlevo dole → vpravo nahoře), 'lr' (zleva doprava), 'rl' (zprava doleva)
+  // kdir: 'diag' ↗, 'diagd' ↘, 'diagl' ↖, 'diagld' ↙, 'lr' →, 'rl' ←
   const rgb = (h) => { const n = parseInt(String(h).slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
   function kissFill(ctx, C) {
     const t = C.kint == null ? (C.kiss2 ? 1 : 0) : C.kint;
@@ -86,7 +86,9 @@
     if (C.kiss2) { const b = rgb(C.kiss2); end = `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`; }
     else end = `rgba(${a.join(',')},${(1 - t).toFixed(3)})`;
     const d = C.kdir || 'diag';
-    const g = d === 'lr' ? ctx.createLinearGradient(0, 500, 1484, 500) : d === 'rl' ? ctx.createLinearGradient(1484, 500, 0, 500) : ctx.createLinearGradient(0, 1000, 1484, 0);
+    // odkud kam: barva pusinky začíná v prvním bodě a přechází k druhému (souřadnice tvaru 1484 × 1000)
+    const P = { diag: [0, 1000, 1484, 0], diagd: [0, 0, 1484, 1000], diagl: [1484, 1000, 0, 0], diagld: [1484, 0, 0, 1000], lr: [0, 500, 1484, 500], rl: [1484, 500, 0, 500] }[d] || [0, 1000, 1484, 0];
+    const g = ctx.createLinearGradient(P[0], P[1], P[2], P[3]);
     g.addColorStop(0, C.kiss); g.addColorStop(1, end); return g;
   }
   function kiss(ctx, F, C, ov, sc) {
