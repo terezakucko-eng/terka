@@ -141,7 +141,7 @@ const POPUP_FIELDS = {
     type: "image",
     default: "",
     optional: true,
-    hint: "Když okno zve na tři akce – pod textem se ukážou tři karty pod sebou: obrázek, datum a čas, název (text tlačítka) a volná místa. Patří k nim tlačítko 1, 2 a třetí tlačítko níže. Vede-li tlačítko na lekci (/rozvrh/…), datum a čas se doplní sám a po začátku lekce karta zmizí. Prázdné = nejvýš dva obrázky.",
+    hint: "Když okno zve na tři akce – pod textem se ukážou tři karty pod sebou: obrázek, datum a čas, název akce a tlačítko. Patří k nim tlačítko 1, 2 a třetí tlačítko níže; jejich text je výzva na kartě (např. „Jdu se vyřádit“). Vede-li tlačítko na lekci (/rozvrh/…), název, datum a čas se doplní z rozvrhu a po začátku lekce karta zmizí. Prázdné = nejvýš dva obrázky.",
   },
   buttonLabel: opt("Text tlačítka", "Chci to"),
   buttonUrl: t(

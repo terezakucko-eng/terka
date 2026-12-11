@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getContent } from "@/content";
 import { getDb } from "@/db";
-import { seatsLeft, upcomingStarts } from "@/domain/booking";
+import { seatsLeft, upcomingSessions } from "@/domain/booking";
 import { dateKey } from "@/lib/dates";
 import { popupOver, popupSlot, weekdayIndex } from "@/lib/popup-seen";
 import { isYes, sessionOf, spotsHint } from "@/lib/spots";
@@ -60,11 +60,11 @@ export async function Popup() {
   const ids = showSpots ? sessionIds : [];
   const none = new Map<string, number>();
   // the pop-up is on every page – a hiccup here must not take the site down
-  const [left, starts] = await Promise.all([
+  const [left, sessions] = await Promise.all([
     ids.length > 0 ? getDb().then((db) => seatsLeft(db, ids)).catch(() => none) : none,
-    trio && sessionIds.length > 0 ? getDb().then((db) => upcomingStarts(db, sessionIds)).catch(() => null) : null,
+    trio && sessionIds.length > 0 ? getDb().then((db) => upcomingSessions(db, sessionIds)).catch(() => null) : null,
   ]);
-  const events = popupEvents(cards, starts, left);
+  const events = popupEvents(cards, sessions, left);
   const rowButtons = trio ? [] : buttons;
   const linkProps = (href: string) => ({
     href,
@@ -144,7 +144,7 @@ export async function Popup() {
       </div>
     </div>
   );
-  // three events, one card each: picture, date and time, name, free places – the whole card leads to the event
+  // three events, one card each: picture, date and time, name and a call to come – the whole card leads to the event
   const eventList = events.length > 0 && (
     <ul className="mt-6 flex flex-col gap-3">
       {events.map((e) => (
@@ -156,22 +156,20 @@ export async function Popup() {
             <div className="relative size-20 shrink-0 overflow-hidden rounded-xl sm:size-24">
               <ContentImage src={e.image} alt="" fill sizes="6rem" className="object-cover" markClassName="right-1 bottom-1 w-7 sm:w-8" />
             </div>
-            <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 flex-1 flex-col items-start">
               {e.when && <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-les/55">{e.when}</p>}
-              <p className="mt-0.5 font-semibold leading-snug">{e.label}</p>
+              {e.name && <p className="mt-0.5 text-lg font-semibold leading-snug">{e.name}</p>}
               {e.left !== undefined && (
-                <p className={e.left <= 4 ? "mt-1 text-xs font-bold text-chyba" : "mt-1 text-xs font-semibold text-les/60"}>
+                <p className={e.left <= 4 ? "mt-0.5 text-xs font-bold text-chyba" : "mt-0.5 text-xs font-semibold text-les/60"}>
                   {e.left > 0 && e.left <= 4 ? "🔥 " : ""}
                   {spotsHint(e.left)}
                 </p>
               )}
+              <span className="bg-gold mt-2 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.12em] text-les shadow-[0_8px_20px_-10px_rgba(103,67,41,.7)] transition group-hover:brightness-105">
+                {e.left === 0 ? "Zapsat se do pořadníku" : e.label}
+                <span aria-hidden className="transition group-hover:translate-x-0.5">→</span>
+              </span>
             </div>
-            <span
-              aria-hidden
-              className="bg-gold grid size-10 shrink-0 place-items-center rounded-full text-lg font-bold text-les shadow-[0_8px_20px_-8px_rgba(103,67,41,.7)] transition group-hover:translate-x-0.5"
-            >
-              →
-            </span>
           </Link>
         </li>
       ))}
