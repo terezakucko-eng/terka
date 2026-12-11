@@ -70,21 +70,41 @@
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
     if (C.grad) {
       const gr = ctx.createLinearGradient(0.018 * W, 0.99 * H, 1.19 * W, 0.346 * H);
-      gr.addColorStop(0, C.bg); gr.addColorStop(1, '#FFFFFF');
+      gr.addColorStop(0, C.bg); gr.addColorStop(1, C.bg2 || '#FFFFFF');
       ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
     }
+  }
+  // barva pusinky v pozadí: plná, nebo přechod (vlevo dole → vpravo nahoře) v souřadnicích tvaru 1484 × 1000
+  // kint = síla přechodu 0–1: u přechodu míchá druhou barvu, u plné barvy pusinku do druhé strany zprůhlední.
+  // kdir: 'diag' ↗, 'diagd' ↘, 'diagl' ↖, 'diagld' ↙, 'lr' →, 'rl' ←
+  const rgb = (h) => { const n = parseInt(String(h).slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  function kissFill(ctx, C) {
+    const t = C.kint == null ? (C.kiss2 ? 1 : 0) : C.kint;
+    if (t <= 0) return C.kiss;
+    const a = rgb(C.kiss);
+    let end;
+    if (C.kiss2) { const b = rgb(C.kiss2); end = `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`; }
+    else end = `rgba(${a.join(',')},${(1 - t).toFixed(3)})`;
+    const d = C.kdir || 'diag';
+    // odkud kam: barva pusinky začíná v prvním bodě a přechází k druhému (souřadnice tvaru 1484 × 1000)
+    const P = { diag: [0, 1000, 1484, 0], diagd: [0, 0, 1484, 1000], diagl: [1484, 1000, 0, 0], diagld: [1484, 0, 0, 1000], lr: [0, 500, 1484, 500], rl: [1484, 500, 0, 500] }[d] || [0, 1000, 1484, 0];
+    const g = ctx.createLinearGradient(P[0], P[1], P[2], P[3]);
+    g.addColorStop(0, C.kiss); g.addColorStop(1, end); return g;
   }
   function kiss(ctx, F, C, ov, sc) {
     if (!F.kiss || !C.kiss) return;
     const [x0, y0, w, h] = F.kiss, x = x0 + (ov.dx || 0), y = y0 + (ov.dy || 0);
-    const bl = F.kissBlur || 33.5; // Figma: layer blur 67 (CSS 33,5 px), stejné na všech formátech šablony
+    // Visualbook › Grafické prvky › Rozostřená pusinka: rozostřit „do ztracena“, sílu přizpůsobit velikosti pusinky.
+    // Povolené příklady mají rozptyl ≈ 0,10–0,12 výšky pusinky, zakázaný „nedostatečně rozostřená“ ≈ 0,04 (změřeno 11. 12. 2026).
+    // Figma šablona má blur 67 (≈ 0,054 výšky), to je blízko zakázanému příkladu, proto platí visualbook.
+    const bl = 0.11 * h;
     ctx.save(); ctx.globalAlpha = C.ko;
     if (canBlur(ctx)) {
       ctx.filter = `blur(${bl * sc}px)`;
-      ctx.translate(x, y); ctx.scale(w / 1484, h / 1000); ctx.fillStyle = C.kiss; ctx.fill(KISS);
+      ctx.translate(x, y); ctx.scale(w / 1484, h / 1000); ctx.fillStyle = kissFill(ctx, C); ctx.fill(KISS);
     } else { // náhradní rozmazání (Safari): malé plátno roztažené na velikost
-      const k = 10, oc = document.createElement('canvas'); oc.width = Math.max(4, Math.round(w / k)); oc.height = Math.max(4, Math.round(h / k));
-      const o = oc.getContext('2d'); o.scale(oc.width / 1484, oc.height / 1000); o.fillStyle = C.kiss; o.fill(KISS);
+      const k = Math.max(4, bl * 0.8), oc = document.createElement('canvas'); oc.width = Math.max(4, Math.round(w / k)); oc.height = Math.max(4, Math.round(h / k));
+      const o = oc.getContext('2d'); o.scale(oc.width / 1484, oc.height / 1000); o.fillStyle = kissFill(o, C); o.fill(KISS);
       ctx.imageSmoothingQuality = 'high'; ctx.drawImage(oc, x, y, w, h);
     }
     ctx.restore();
@@ -203,6 +223,14 @@
   function drawCover(ctx, el, W, H) {
     const r = Math.max(W / el.naturalWidth, H / el.naturalHeight), w = el.naturalWidth * r, h = el.naturalHeight * r;
     ctx.drawImage(el, (W - w) / 2, (H - h) / 2, w, h);
+  }
+  // lampa z visualbooku (V1 bez kouře, V2 a V3 s kouřem); svg je čtverec s okrajem, proto mírně pod spodní hranu scény
+  function lampaBox(F, el, scene, sl, ov) {
+    if (!el) return null;
+    const s = ov.s || 1, h = F.scene.h * 0.5 * s, w = h * el.naturalWidth / Math.max(1, el.naturalHeight);
+    const bottom = (scene ? scene.bottom : F.scene.bottom) + h * 0.14 + (ov.dy || 0);
+    const left = sl ? sl.x - w * 0.55 : scene ? scene.box.x - w * 0.8 : F.scene.cx - w / 2;
+    return { x: left + (ov.dx || 0), y: bottom - h, w, h };
   }
   function slonBox(F, el, scene, ov) {
     if (!el) return null;
@@ -354,6 +382,8 @@
     const sl = slonBox(F, o.slonEl, scene, ov.slon || {});
     if (lab) { label(ctx, lab, T, C, brand, sc); info.label = lab; }
     if (sl) { ctx.drawImage(o.slonEl, sl.x, sl.y, sl.w, sl.h); info.slon = sl; }
+    const lp = lampaBox(F, o.lampaEl, scene, sl, ov.lampa || {});
+    if (lp) { ctx.drawImage(o.lampaEl, lp.x, lp.y, lp.w, lp.h); info.lampa = lp; }
     if (scene) {
       ctx.save();
       if (o.shadow !== false) { ctx.shadowColor = C.dark ? 'rgba(10,0,30,.45)' : 'rgba(36,10,73,.22)'; ctx.shadowBlur = 0.05 * scene.box.h * sc; ctx.shadowOffsetY = 0.025 * scene.box.h * sc; }

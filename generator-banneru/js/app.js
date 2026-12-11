@@ -85,7 +85,18 @@
 
   // ---------- pomocné ----------
   const brand = () => D.BRANDS[S.brand];
-  const combo = () => brand().combos.find((c) => c.id === S.combo[S.brand]) || brand().combos[0];
+  const presetOf = () => brand().combos.find((c) => c.id === S.combo[S.brand]) || brand().combos[0];
+  function look() {
+    if (!S.look || !S.look.bg) { const p = D.BRANDS.rs.combos.find((c) => c.id === S.combo.rs) || D.BRANDS.rs.combos[0]; S.look = Object.assign({}, p.look); }
+    return S.look;
+  }
+  // Růžový slon: pozadí a pusinka se skládají z voleb (předvolba je jen rychlá volba), Kondomshop má jen své kombinace.
+  function combo() {
+    if (S.brand !== 'rs') return presetOf();
+    const L = look(), b = D.BG_OPTS.find((x) => x.id === L.bg) || D.BG_OPTS[0], k = D.KISS_OPTS.find((x) => x.id === L.kiss) || D.KISS_OPTS[1];
+    return { id: 'look', name: b.name + ' + ' + k.name, bg: b.c, bg2: b.c2 || null, grad: !!b.c2, kiss: k.c, kiss2: k.c2 || null, kdir: L.kdir || 'diag', kint: L.kint != null ? L.kint : (k.c2 ? 1 : 0), ko: L.ko != null ? L.ko : 1, dark: !!b.dark, t: b.dark ? D.DARK_TEXT : D.LIGHT_TEXT };
+  }
+  const lookEq = (a, b) => a && b && a.bg === b.bg && a.kiss === b.kiss && Math.abs((a.ko || 1) - (b.ko || 1)) < 0.01;
   const fmts = () => D.FORMATS.filter((f) => f.brand === S.brand);
   const isOn = (f) => (S.on[f.id] != null ? S.on[f.id] : !f.off);
   const onFmts = () => fmts().filter(isOn);
@@ -100,6 +111,7 @@
   }
   function pLang(f) { const L = langsFor(f); return L.includes(S.lang) ? S.lang : (L[0] || 'CZ'); }
   const textsFor = (lang) => (lang === 'ONE' ? S.T.CZ || blankT('CZ') : S.T[lang] || blankT(lang));
+  const lampaEl = () => (S.brand === 'rs' && S.lampa && S.lampa !== 'none' ? A['lampa-' + S.lampa] : null);
   const slonEl = () => (S.brand === 'ks' ? (S.slon.ks === 'maskot' ? A['ks-maskot'] : null) : (S.slon.rs !== 'none' ? A['slon-' + S.slon.rs] : null));
   const slug = (s) => (String(s || 'kampan').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'kampan');
   const ovOf = (f) => (S.ov[f.id] || (S.ov[f.id] = {}));
@@ -110,7 +122,7 @@
     cv.width = Math.max(1, Math.round(f.W * scale)); cv.height = Math.max(1, Math.round(f.H * scale));
     const ctx = cv.getContext('2d');
     const T = Object.assign({}, textsFor(lang));
-    return D.render(ctx, f, { lang, T, combo: combo(), brand: brand(), imgs: IMGS, slonEl: slonEl(), assets: A, ov: S.ov[f.id] || {}, scale: cv.width / f.W, guides, sel: S.sel, shadow: S.shadow });
+    return D.render(ctx, f, { lang, T, combo: combo(), brand: brand(), imgs: IMGS, slonEl: slonEl(), lampaEl: lampaEl(), assets: A, ov: S.ov[f.id] || {}, scale: cv.width / f.W, guides, sel: S.sel, shadow: S.shadow });
   }
 
   // ---------- kontrola textů podle pravidel značky ----------
@@ -143,6 +155,12 @@
     const items = textChecks(lang).concat(lastInfo.warn.map((w) => ['warn', w]));
     if (!f.txt) items.unshift(['ok', f.id === 'google' ? 'Bez textu, slevy, ceny a loga: pravidla Google pro titulní fotku.' : 'Bez textu a bez loga, jen scéna a pusinka se slevou.']);
     if (!IMGS.some((i) => i.el && !i.bg)) items.push(['warn', 'Scéna je prázdná. Nahraj produkty bez pozadí v záložce Scéna.']);
+    if (S.brand === 'rs' && S.slon.rs !== 'none' && S.slon.rs !== 's-darkem' && S.lampa && S.lampa !== 'none') items.push(['warn', 'Oficiální slon už lampu drží. Druhá lampa vedle něj je navíc, nech jen jednu.']);
+    if (S.brand === 'rs') {
+      const C = combo(), lum = (h) => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+      if (C.kiss && Math.abs(lum(C.kiss) - lum(C.bg)) < 0.03 && Math.abs(lum(C.kiss2 || C.kiss) - lum(C.bg2 || C.bg)) < 0.03) items.push(['warn', 'Pusinka v pozadí skoro splývá s pozadím (visualbook: nedostatečný kontrast).']);
+      if (C.kiss && !C.dark && lum(C.kiss) < 0.6) items.push(['warn', 'Pusinka v pozadí je moc sytá (visualbook: příliš sytá barva pusinky).']);
+    }
     if (!items.some((i) => i[0] !== 'ok')) items.push(['ok', 'Formát sedí na mřížku a pravidla značky.']);
     const box = $('#check'); box.textContent = '';
     items.forEach(([k, t]) => { const d = document.createElement('div'); d.className = k; const b = document.createElement('b'); b.textContent = k === 'ok' ? '✓' : k === 'err' ? '✕' : '!'; const s = document.createElement('span'); s.textContent = t; d.append(b, s); box.appendChild(d); });
@@ -305,15 +323,18 @@
   $('#shadow').addEventListener('change', (e) => { S.shadow = e.target.checked; rerender(); });
   function buildSlon() {
     const sel = $('#slon'); sel.textContent = '';
-    const opts = S.brand === 'ks' ? [['none', 'Bez maskota'], ['maskot', 'Maskot (3D kondom v brýlích)']] : [['none', 'Bez slona'], ['zakladni', 'Slon v základní variantě (s lampou)'], ['s-pomuckou', 'Slon s pomůckou (s lampou)']];
+    const opts = S.brand === 'ks' ? [['none', 'Bez maskota'], ['maskot', 'Maskot (3D kondom v brýlích)']] : [['none', 'Bez slona'], ['zakladni', 'Slon v základní variantě (s lampou)'], ['s-pomuckou', 'Slon s pomůckou (s lampou)'], ['s-darkem', 'Slon v základní variantě s dárkem (bez kouře, lampy a pařezu)']];
     opts.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); });
     sel.value = S.slon[S.brand] || 'none';
     $('#slonLbl').textContent = S.brand === 'ks' ? 'Maskot' : 'Slon';
     $('#slonHint').hidden = S.brand === 'ks';
+    $('#lampaWrap').hidden = S.brand === 'ks'; $('#lampa').value = S.lampa || 'none';
+    document.querySelector('#selPick [data-sel="lampa"]').hidden = S.brand === 'ks';
     document.querySelector('#selPick [data-sel="slon"]').textContent = S.brand === 'ks' ? 'Maskot' : 'Slon';
     document.querySelector('#selPick [data-sel="kiss"]').hidden = S.brand === 'ks';
   }
   $('#slon').addEventListener('change', (e) => { S.slon[S.brand] = e.target.value; rerender(); });
+  $('#lampa').addEventListener('change', (e) => { S.lampa = e.target.value; rerender(); });
   document.querySelectorAll('#selPick button').forEach((b) => b.addEventListener('click', () => { S.sel = b.dataset.sel; S.lock = S.sel; buildImgList(); syncSize(); reqMain(); persist(); }));
   const itemId = () => (String(S.sel).startsWith('item:') ? S.sel.slice(5) : null);
   function selOv(create) {
@@ -361,7 +382,7 @@
     const inside = (b) => b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
     // přednost má to, co je v náhledu nahoře: produkty, slon, pak pusinka se slevou a pozadí.
     // Prvek vybraný tlačítkem v záložce Scéna (S.lock) jde chytit i pod produkty.
-    const top = [].concat(lastInfo.items || [], ['slon', 'label', 'scene', 'kiss']);
+    const top = [].concat(lastInfo.items || [], ['lampa', 'slon', 'label', 'scene', 'kiss']);
     const order = (S.lock ? [S.lock] : []).concat(top);
     const opaque = (n) => { const P = lastInfo.parts && lastInfo.parts[n]; return !P || hitAlpha(P, x, y); };
     const k = order.find((n) => inside(lastInfo[n]) && (n === S.lock || opaque(n)) && !(n === 'kiss' && S.brand === 'ks'));
@@ -382,17 +403,51 @@
   cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
 
   // ---------- barvy ----------
+  const swCss = (o) => (o.c2 ? `linear-gradient(45deg, ${o.c} 10%, ${o.c2} 95%)` : o.c);
+  function buildLook() {
+    const rs = S.brand === 'rs';
+    $('#lookWrap').hidden = !rs; if (!rs) return;
+    const L = look();
+    const grid = (box, opts, key) => {
+      box.textContent = '';
+      opts.forEach((o) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'sw2' + (L[key] === o.id ? ' on' : '') + (o.c ? '' : ' none');
+        b.title = o.name; b.setAttribute('aria-label', o.name);
+        const i = document.createElement('i'); if (o.c) i.style.background = swCss(o);
+        if (key === 'kiss' && o.c) { i.style.background = $('#bgPreview').dataset.bg || '#F0D6E9'; const k = document.createElement('b'); k.style.background = swCss(o); i.appendChild(k); }
+        const n = document.createElement('span'); n.textContent = o.name;
+        b.append(i, n);
+        b.addEventListener('click', () => { L[key] = o.id; if (key === 'kiss') L.kint = o.c2 ? 1 : 0; if (key === 'bg') { const bo = o; if (bo.dark && L.kiss !== 'purpurova' && L.kiss !== 'none') { L.kiss = 'purpurova'; L.ko = 0.6; } if (!bo.dark && L.kiss === 'purpurova') { L.kiss = 'bila'; L.ko = 1; } } buildCombos(); rerender(); });
+        box.appendChild(b);
+      });
+    };
+    const bo = D.BG_OPTS.find((x) => x.id === L.bg) || D.BG_OPTS[0];
+    $('#bgPreview').dataset.bg = bo.c2 ? `linear-gradient(45deg, ${bo.c} 10%, ${bo.c2} 95%)` : bo.c;
+    grid($('#bgOpts'), D.BG_OPTS, 'bg');
+    grid($('#kissOpts'), D.KISS_OPTS.filter((k) => !k.darkOnly || bo.dark), 'kiss');
+    $('#ko').value = Math.round((L.ko != null ? L.ko : 1) * 100); $('#koVal').textContent = $('#ko').value + ' %';
+    const kopt = D.KISS_OPTS.find((x) => x.id === L.kiss) || {}, kint = L.kint != null ? L.kint : (kopt.c2 ? 1 : 0);
+    $('#kint').value = Math.round(kint * 100); $('#kintVal').textContent = $('#kint').value + ' %';
+    document.querySelectorAll('#kdir button').forEach((b) => b.classList.toggle('on', b.dataset.dir === (L.kdir || 'diag')));
+    $('#kintHint').textContent = kopt.c2 ? 'Míchá barvu pusinky do druhé barvy přechodu.' : 'U plné barvy pusinka do druhé strany slábne až do průhledna.';
+    $('#kissGradWrap').hidden = !kopt.c;
+  }
+  $('#kint').addEventListener('input', (e) => { look().kint = e.target.value / 100; $('#kintVal').textContent = e.target.value + ' %'; markCombos(); rerender(); });
+  document.querySelectorAll('#kdir button').forEach((b) => b.addEventListener('click', () => { look().kdir = b.dataset.dir; document.querySelectorAll('#kdir button').forEach((x) => x.classList.toggle('on', x === b)); rerender(); }));
+  $('#ko').addEventListener('input', (e) => { look().ko = e.target.value / 100; $('#koVal').textContent = e.target.value + ' %'; markCombos(); rerender(); });
+  function markCombos() { document.querySelectorAll('#combos .combo').forEach((b) => { const c = brand().combos.find((x) => x.id === b.dataset.id); b.classList.toggle('on', S.brand === 'rs' ? lookEq(c && c.look, look()) : c && c.id === presetOf().id); }); }
   function buildCombos() {
     const box = $('#combos'); box.textContent = '';
     brand().combos.forEach((c) => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'combo' + (c.id === combo().id ? ' on' : '');
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'combo'; b.dataset.id = c.id;
       const sw = document.createElement('span'); sw.className = 'sw';
       sw.style.background = c.radial ? `radial-gradient(circle at 70% 50%, ${c.bg1}, ${c.bg})` : c.grad ? `linear-gradient(60deg, ${c.bg} 10%, #fff 110%)` : c.bg;
       const pill = document.createElement('i'); pill.style.background = c.t.cta; sw.appendChild(pill);
       const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = c.name + (c.note ? ' · ' + c.note : '');
-      b.append(sw, nm); b.addEventListener('click', () => { S.combo[S.brand] = c.id; buildCombos(); rerender(); });
+      b.append(sw, nm); b.addEventListener('click', () => { S.combo[S.brand] = c.id; if (c.look) S.look = Object.assign({}, c.look); buildCombos(); rerender(); });
       box.appendChild(b);
     });
+    markCombos(); buildLook();
   }
 
   // ---------- formáty ----------
@@ -542,11 +597,13 @@
       await applySnap(JSON.stringify(o.state)); status('Záloha načtena. Předchozí stav vrátíš tlačítkem Krok zpět.');
     } catch (err) { status('Zálohu se nepodařilo načíst: ' + (err && err.message ? err.message : err)); }
   });
-  $('#btnNew').addEventListener('click', (e) => twoStep(e.currentTarget, 'Nová prázdná kampaň', async () => {
+  async function resetAll() {
     const fresh = { brand: S.brand, camp: '', combo: { rs: 'gfuchs', ks: 'ks-modra' }, langs: ['CZ', 'SK'], lang: 'CZ', fmt: S.brand === 'ks' ? 'ks-d' : 'hp-d',
-      T: { CZ: blankT('CZ'), SK: blankT('SK') }, on: {}, ov: {}, shadow: true, slon: { rs: 'none', ks: 'none' }, sel: 'scene', imgMeta: [] };
-    await applySnap(JSON.stringify(fresh)); status('Začínáš s prázdnou kampaní. Předchozí stav vrátíš tlačítkem Krok zpět.');
-  }));
+      T: { CZ: blankT('CZ'), SK: blankT('SK') }, on: {}, ov: {}, shadow: true, slon: { rs: 'none', ks: 'none' }, lampa: 'none', sel: 'scene', imgMeta: [] };
+    await applySnap(JSON.stringify(fresh)); status('Vše je vymazané a vrácené na začátek. Předchozí stav vrátíš tlačítkem Krok zpět.');
+  }
+  $('#btnNew').addEventListener('click', (e) => twoStep(e.currentTarget, 'Nová prázdná kampaň', resetAll));
+  $('#btnResetAll').addEventListener('click', (e) => twoStep(e.currentTarget, '⟲ Resetovat vše', resetAll));
   $('#undo').addEventListener('click', undo); $('#redo').addEventListener('click', redo);
   document.addEventListener('keydown', (e) => {
     const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
@@ -561,7 +618,7 @@
   async function start() {
     refreshBrand(); buildImgList();
     const names = ['logo-radek', 'logo-dvaradky', 'logo-symbol', 'logo-radek-sk', 'logo-radek-bila', 'logo-radek-bila-sk'];
-    const files = names.map((n) => [n, `assets/${n}.svg`]).concat([['slon-zakladni', 'assets/slon-zakladni.svg'], ['slon-s-pomuckou', 'assets/slon-s-pomuckou.svg'], ['ks-maskot', 'assets/ks-maskot.webp']]);
+    const files = names.map((n) => [n, `assets/${n}.svg`]).concat([['slon-zakladni', 'assets/slon-zakladni.svg'], ['slon-s-pomuckou', 'assets/slon-s-pomuckou.svg'], ['slon-s-darkem', 'assets/slon-s-darkem.webp'], ['ks-maskot', 'assets/ks-maskot.webp'], ['lampa-v1', 'assets/lampa-v1.svg'], ['lampa-v2', 'assets/lampa-v2.svg'], ['lampa-v3', 'assets/lampa-v3.svg']]);
     await Promise.all(files.map(async ([k, src]) => { A[k] = await loadImg(src); }));
     IMGS = [];
     for (const m of (S.imgMeta || [])) { const c = await imgFor(m); if (c) IMGS.push(Object.assign({}, m, c)); }
