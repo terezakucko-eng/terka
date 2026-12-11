@@ -238,9 +238,28 @@ def vystup(data: dict) -> None:
 # ------------------------------------------------------------------ odchozí argumenty
 
 
+# Nástroje, které odesílají zprávu. Tereza (11. 12. 2026): nic se neodesílá, vždy vznikne koncept
+# a odešle ho ona sama v mailu nebo v Basecampu. Platí bez ohledu na režim ochrany a nejde to povolit v chatu.
+ODESILACI_NASTROJE = {
+    "mcp__Gmail__send_message", "mcp__Gmail__reply", "mcp__Gmail__forward",
+    "mcp__Google_Calendar__respond_to_event",
+}
+
+
 def odchozi(data: dict) -> None:
     nastroj = data.get("tool_name", "")
     vstup = data.get("tool_input")
+    if nastroj in ODESILACI_NASTROJE:
+        log("odchozi", nastroj, {"ODESLANI": 1}, "zablokovano")
+        vypis({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": (
+                "Nic se neodesílá. Vytvoř koncept (mcp__Gmail__create_draft nebo update_draft) a napiš Tereze, "
+                "kde ho najde. Odešle ho sama v mailu nebo v Basecampu."
+            ),
+        }})
+        return
     if rezim() == "vypnuto" or not nastroj.startswith("mcp__") or vstup is None:
         return
     vystup_hooku: dict = {"hookEventName": "PreToolUse"}
