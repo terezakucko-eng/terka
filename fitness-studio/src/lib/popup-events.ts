@@ -1,8 +1,8 @@
 import { formatEventWhen } from "@/lib/dates";
 import { sessionOf } from "@/lib/spots";
 
-/** One event in the pop-up: its button (a call to come), where it leads and its picture. */
-export type PopupEventInput = { label: string; url: string; image: string };
+/** One event in the pop-up: its button (a call to come), where it leads, its picture and what it gives you. */
+export type PopupEventInput = { label: string; url: string; image: string; benefit?: string };
 export type PopupEvent = PopupEventInput & { name?: string; when?: string; left?: number };
 
 /**

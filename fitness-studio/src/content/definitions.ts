@@ -165,6 +165,15 @@ const POPUP_FIELDS = {
     hint: "Ukáže se přes celou šířku nad ostatními tlačítky a ta pak budou menší – např. „Rezervovat výhodně obě lekce“. Se třetím obrázkem je to třetí akce (karta). Prázdné = nic navrch.",
   },
   buttonUrl3: opt("Třetí tlačítko (hlavní navrch) – kam vede", ""),
+  benefit: {
+    label: "Karta 1 – co ti akce dá (jen u tří karet)",
+    type: "text",
+    default: "",
+    optional: true,
+    hint: "Jedna krátká věta pod názvem první akce, např. „Vytančíš ze sebe předvánoční shon a naladíš se na svátky.“ Ukáže se jen se třetím obrázkem. Prázdné = bez věty.",
+  },
+  benefit2: opt("Karta 2 – co ti akce dá", ""),
+  benefit3: opt("Karta 3 – co ti akce dá", ""),
   repeatDay: {
     label: "Ukázat znovu každý (den v týdnu)",
     type: "text",

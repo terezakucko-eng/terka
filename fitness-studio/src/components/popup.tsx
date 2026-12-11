@@ -53,7 +53,15 @@ export async function Popup() {
   // with three pictures the third button is the third event's card, not the featured one above
   const trio = !!image3 && buttons.length === 2 && !!third;
   const featured = trio ? null : third;
-  const cards = trio && third ? [{ ...buttons[0], image }, { ...buttons[1], image: image2 }, { ...third, image: image3 }] : [];
+  const benefit = (n: string) => c(`${s}.benefit${n}`).trim();
+  const cards =
+    trio && third
+      ? [
+          { ...buttons[0], image, benefit: benefit("") },
+          { ...buttons[1], image: image2, benefit: benefit("2") },
+          { ...third, image: image3, benefit: benefit("3") },
+        ]
+      : [];
   // a button leading to a class can show how many spots are left – live, so "last spots" is always true
   const showSpots = isYes(c(`${s}.showSpots`));
   const sessionIds = (trio ? cards : buttons).map((b) => sessionOf(b.url)).filter((id): id is string => !!id);
@@ -144,7 +152,7 @@ export async function Popup() {
       </div>
     </div>
   );
-  // three events, one card each: picture, date and time, name and a call to come – the whole card leads to the event
+  // three events, one card each: picture, date and time, name, what it gives you and a call to come – the whole card leads to the event
   const eventList = events.length > 0 && (
     <ul className="mt-6 flex flex-col gap-3">
       {events.map((e) => (
@@ -159,6 +167,11 @@ export async function Popup() {
             <div className="flex min-w-0 flex-1 flex-col items-start">
               {e.when && <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-les/55">{e.when}</p>}
               {e.name && <p className="mt-0.5 text-lg font-semibold leading-snug">{e.name}</p>}
+              {e.benefit && (
+                <p className="mt-0.5 text-[13px] leading-snug text-les/70">
+                  <Em text={e.benefit} />
+                </p>
+              )}
               {e.left !== undefined && (
                 <p className={e.left <= 4 ? "mt-0.5 text-xs font-bold text-chyba" : "mt-0.5 text-xs font-semibold text-les/60"}>
                   {e.left > 0 && e.left <= 4 ? "🔥 " : ""}
@@ -189,7 +202,7 @@ export async function Popup() {
   );
   return (
     <PopupShell
-      id={`${title}|${text}|${image}${image2 ? `+${image2}` : ""}${image3 ? `+${image3}` : ""}|${until}|${[third, ...buttons].flatMap((b) => (b ? [b.label] : [])).join("|")}${countdownText ? `|${countdownText}` : ""}${final ? "|final" : ""}`}
+      id={`${title}|${text}|${image}${image2 ? `+${image2}` : ""}${image3 ? `+${image3}` : ""}|${until}|${[third, ...buttons].flatMap((b) => (b ? [b.label] : [])).join("|")}${cards.some((e) => e.benefit) ? `|${cards.map((e) => e.benefit).join("|")}` : ""}${countdownText ? `|${countdownText}` : ""}${final ? "|final" : ""}`}
       wide={imageOnly}
       repeatDay={weekdayIndex(c(`${s}.repeatDay`))}
     >
