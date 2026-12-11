@@ -1,0 +1,431 @@
+/*
+ * Generátor bannerů 2.0 – stav, ovládání, galerie, kontrola a export.
+ */
+(function () {
+  'use strict';
+  const D = window.BG;
+  const $ = (s) => document.querySelector(s);
+  const LS_KEY = 'gb2-stav-v1';
+  const LANG = Object.fromEntries(D.LANGS.map((l) => [l.code, l]));
+
+  // Ukázka po prvním otevření (povánoční výprodej 2026), aby bylo hned vidět, jak appka pracuje.
+  const SAMPLE = {
+    CZ: { kick: 'Ponožky tě nerozpálily?', h: 'Tentokrát\nvybíráš ty!', sub: 'Vybrané bestsellery o 30 % levněji do 31. 12. 2026.', cta: 'Chci vibrátor', lw: 'SLEVA', num: '30', pct: true, labelMode: 'sleva' },
+    SK: { kick: 'Ponožky ťa nerozpálili?', h: 'Tentoraz\nvyberáš ty!', sub: 'Vybrané bestsellery o 30 % lacnejšie do 31. 12. 2026.', cta: 'Chcem vibrátor', lw: 'ZĽAVA', num: '30', pct: true, labelMode: 'sleva' },
+  };
+  const blankT = (c) => ({ kick: '', h: '', sub: '', cta: '', lw: LANG[c].lab, num: '', pct: true, labelMode: 'sleva' });
+
+  let S = {
+    brand: 'rs', camp: 'ukazka-prani-po-vanocich', combo: { rs: 'gfuchs', ks: 'ks-modra' },
+    langs: ['CZ', 'SK'], lang: 'CZ', fmt: 'hp-d', T: { CZ: { ...SAMPLE.CZ }, SK: { ...SAMPLE.SK } },
+    on: {}, ov: {}, shadow: true, slon: { rs: 'none', ks: 'maskot' }, sel: 'scene',
+    imgMeta: [
+      { id: 'ukazka-akuwand', name: 'Ukázka: AkuWand Next Gen', rel: 1, bg: false, src: 'assets/ukazka-akuwand.webp' },
+      { id: 'ukazka-lemon', name: 'Ukázka: Lemon Pulse', rel: 0.55, bg: false, src: 'assets/ukazka-lemon-pulse.webp' },
+    ],
+  };
+  try { const sv = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (sv && sv.T) S = Object.assign(S, sv); } catch (e) { /* bez uložení */ }
+
+  let IMGS = []; // {id,name,rel,bg,src,el,url}
+  const A = {};  // načtené podklady (loga, slon, maskot)
+
+  // ---------- úložiště obrázků (IndexedDB, jen v tomto prohlížeči) ----------
+  const idb = (() => {
+    let p = null;
+    const open = () => p || (p = new Promise((res, rej) => {
+      try { const r = indexedDB.open('gb2', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); }
+    }));
+    const op = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const tx = db.transaction('img', mode); const r = fn(tx.objectStore('img')); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error); }); };
+    return { put: (k, v) => op('readwrite', (s) => s.put(v, k)).catch(() => null), get: (k) => op('readonly', (s) => s.get(k)).catch(() => null), del: (k) => op('readwrite', (s) => s.delete(k)).catch(() => null) };
+  })();
+
+  let saveT = null;
+  function persist() {
+    clearTimeout(saveT);
+    saveT = setTimeout(() => {
+      S.imgMeta = IMGS.map(({ id, name, rel, bg, src }) => ({ id, name, rel, bg, src }));
+      try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) { /* plné nebo zakázané úložiště */ }
+    }, 400);
+  }
+
+  // ---------- pomocné ----------
+  const brand = () => D.BRANDS[S.brand];
+  const combo = () => brand().combos.find((c) => c.id === S.combo[S.brand]) || brand().combos[0];
+  const fmts = () => D.FORMATS.filter((f) => f.brand === S.brand);
+  const isOn = (f) => (S.on[f.id] != null ? S.on[f.id] : !f.off);
+  const onFmts = () => fmts().filter(isOn);
+  const fmt = () => D.FORMATS.find((f) => f.id === S.fmt && f.brand === S.brand) || onFmts()[0] || fmts()[0];
+  const brandLangs = () => S.langs.filter((l) => !brand().langs || brand().langs.includes(l));
+  function langsFor(f) {
+    const L = brandLangs();
+    if (f.langs === 'one') return ['ONE'];
+    if (f.langs === 'cz') return ['CZ'];
+    if (f.langs === 'czsk') return L.filter((l) => l === 'CZ' || l === 'SK');
+    return L;
+  }
+  function pLang(f) { const L = langsFor(f); return L.includes(S.lang) ? S.lang : (L[0] || 'CZ'); }
+  const textsFor = (lang) => (lang === 'ONE' ? S.T.CZ || blankT('CZ') : S.T[lang] || blankT(lang));
+  const slonEl = () => (S.brand === 'ks' ? (S.slon.ks === 'maskot' ? A['ks-maskot'] : null) : (S.slon.rs !== 'none' ? A['slon-' + S.slon.rs] : null));
+  const slug = (s) => (String(s || 'kampan').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'kampan');
+  const ovOf = (f) => (S.ov[f.id] || (S.ov[f.id] = {}));
+  const status = (t) => { $('#status').textContent = t; };
+  function loadImg(src) { return new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }); }
+
+  function renderTo(cv, f, lang, scale, guides) {
+    cv.width = Math.max(1, Math.round(f.W * scale)); cv.height = Math.max(1, Math.round(f.H * scale));
+    const ctx = cv.getContext('2d');
+    const T = Object.assign({}, textsFor(lang));
+    return D.render(ctx, f, { lang, T, combo: combo(), brand: brand(), imgs: IMGS, slonEl: slonEl(), assets: A, ov: S.ov[f.id] || {}, scale: cv.width / f.W, guides, sel: S.sel, shadow: S.shadow });
+  }
+
+  // ---------- kontrola textů podle pravidel značky ----------
+  function textChecks(lang) {
+    if (lang === 'ONE') return [];
+    const T = textsFor(lang), all = [T.kick, T.h, T.sub, T.cta, T.lw].join(' '), out = [];
+    if (/d[žz]in/i.test(all)) out.push(['err', 'Slovo „džin“ je zakázané ve všech materiálech. Používej „slon“.']);
+    if (/(^|[^\p{L}])(loni|letos|vloni|lani|tohto roku)([^\p{L}]|$)/iu.test(all)) out.push(['warn', 'Kampaň přes Nový rok: místo „loni/letos“ piš „v minulém ročníku“, „i tentokrát“.']);
+    if (!T.h) out.push(['warn', `Chybí nadpis (${lang}).`]);
+    const pre = LANG[lang] && LANG[lang].cta;
+    if (pre && T.cta && !T.cta.trim().toUpperCase().startsWith(pre)) out.push(['warn', `Tlačítko podle Figma šablony začíná „${pre} …“.`]);
+    if (/!{2,}|\?{2,}/.test(all)) out.push(['warn', 'Bez hromadění vykřičníků a otazníků, tón je klidný a sebevědomý.']);
+    return out;
+  }
+
+  // ---------- náhled ----------
+  const cv = $('#cv');
+  let lastInfo = null, rafM = 0;
+  function drawMain() {
+    rafM = 0;
+    const f = fmt(); if (!f) return;
+    const lang = pLang(f), wrap = $('#cw');
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const avail = Math.max(120, wrap.clientWidth - 28), maxH = Math.max(220, window.innerHeight * 0.66);
+    const dispW = Math.min(avail, maxH * f.W / f.H, f.W * 3);
+    cv.style.width = dispW + 'px'; cv.style.height = (dispW * f.H / f.W) + 'px';
+    lastInfo = renderTo(cv, f, lang, dispW * dpr / f.W, true);
+    $('#meta').textContent = `${f.W} × ${f.H} px · ${lang === 'ONE' ? 'jedna verze pro CZ i SK' : lang}${f.maxKB ? ' · max. ' + f.maxKB + ' kB' : ''}`;
+    $('#fmtNote').textContent = f.note || '';
+    const items = textChecks(lang).concat(lastInfo.warn.map((w) => ['warn', w]));
+    if (!f.txt) items.unshift(['ok', f.id === 'google' ? 'Bez textu, slevy, ceny a loga: pravidla Google pro titulní fotku.' : 'Bez textu a bez loga, jen scéna a pusinka se slevou.']);
+    if (!IMGS.some((i) => i.el && !i.bg)) items.push(['warn', 'Scéna je prázdná. Nahraj produkty bez pozadí v záložce Scéna.']);
+    if (!items.some((i) => i[0] !== 'ok')) items.push(['ok', 'Formát sedí na mřížku a pravidla značky.']);
+    const box = $('#check'); box.textContent = '';
+    items.forEach(([k, t]) => { const d = document.createElement('div'); d.className = k; const b = document.createElement('b'); b.textContent = k === 'ok' ? '✓' : k === 'err' ? '✕' : '!'; const s = document.createElement('span'); s.textContent = t; d.append(b, s); box.appendChild(d); });
+    syncSize();
+  }
+  const reqMain = () => { if (!rafM) rafM = requestAnimationFrame(drawMain); };
+
+  // ---------- galerie ----------
+  let galGen = 0, galT = null;
+  function buildGallery() {
+    const g = $('#gal'); g.textContent = '';
+    onFmts().forEach((f) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'th' + (f.id === fmt().id ? ' on' : ''); b.dataset.id = f.id;
+      const box = document.createElement('span'); box.className = 'box'; const c = document.createElement('canvas'); box.appendChild(c);
+      const cap = document.createElement('span'); cap.className = 'cap';
+      const n = document.createElement('b'); n.textContent = f.name; const m = document.createElement('span'); m.textContent = `${f.folder} · ${f.W} × ${f.H}`;
+      const w = document.createElement('span'); w.className = 'w';
+      cap.append(n, m, w); b.append(box, cap); g.appendChild(b);
+      b.addEventListener('click', () => { S.fmt = f.id; persist(); refreshFmtSel(); markGal(); reqMain(); });
+    });
+    $('#galLang').textContent = `· náhled v jazyce ${S.lang}`;
+    reqGallery(0);
+  }
+  function markGal() { document.querySelectorAll('.th').forEach((t) => t.classList.toggle('on', t.dataset.id === fmt().id)); }
+  function reqGallery(delay) {
+    clearTimeout(galT);
+    galT = setTimeout(() => {
+      const gen = ++galGen, cards = [...document.querySelectorAll('.th')];
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      let i = 0;
+      const step = () => {
+        if (gen !== galGen) return;
+        const t0 = performance.now();
+        while (i < cards.length && performance.now() - t0 < 24) {
+          const card = cards[i++], f = D.FORMATS.find((x) => x.id === card.dataset.id); if (!f) continue;
+          const sc = Math.min(160 / f.W, 120 / f.H) * dpr, c = card.querySelector('canvas');
+          const info = renderTo(c, f, pLang(f), sc, false);
+          c.style.width = (c.width / dpr) + 'px';
+          const n = info.warn.length + textChecks(pLang(f)).length;
+          card.querySelector('.w').textContent = n ? `! ${n} ${n === 1 ? 'upozornění' : n < 5 ? 'upozornění' : 'upozornění'}` : '';
+        }
+        if (i < cards.length) setTimeout(step, 0);
+      };
+      step();
+    }, delay == null ? 250 : delay);
+  }
+  const rerender = () => { reqMain(); reqGallery(); persist(); };
+
+  // ---------- ovládání: značka, kampaň ----------
+  function refreshBrand() {
+    document.querySelectorAll('#brandSeg button').forEach((b) => b.classList.toggle('on', b.dataset.brand === S.brand));
+    if (!fmts().some((f) => f.id === S.fmt)) S.fmt = (onFmts()[0] || fmts()[0]).id;
+    if (!brandLangs().includes(S.lang)) S.lang = brandLangs()[0] || 'CZ';
+    buildLangPick(); buildLangTabs(); fillTexts(); buildCombos(); buildFmtList(); buildSlon(); refreshFmtSel(); buildGallery(); reqMain();
+  }
+  document.querySelectorAll('#brandSeg button').forEach((b) => b.addEventListener('click', () => { S.brand = b.dataset.brand; persist(); refreshBrand(); }));
+  $('#camp').value = S.camp;
+  $('#camp').addEventListener('input', (e) => { S.camp = e.target.value; persist(); });
+
+  // ---------- záložky ----------
+  document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.pane').forEach((p) => { p.hidden = p.dataset.pane !== b.dataset.tab; });
+  }));
+
+  // ---------- texty ----------
+  function buildLangPick() {
+    const box = $('#langPick'); box.textContent = '';
+    D.LANGS.filter((l) => !brand().langs || brand().langs.includes(l.code)).forEach((l) => {
+      const lab = document.createElement('label'); const on = S.langs.includes(l.code); lab.className = on ? 'on' : '';
+      const i = document.createElement('input'); i.type = 'checkbox'; i.checked = on; i.id = 'lang-' + l.code;
+      i.addEventListener('change', () => {
+        if (i.checked) { if (!S.langs.includes(l.code)) S.langs.push(l.code); if (!S.T[l.code]) S.T[l.code] = blankT(l.code); }
+        else if (brandLangs().length > 1) S.langs = S.langs.filter((x) => x !== l.code); else i.checked = true;
+        S.langs.sort((a, b) => D.LANGS.findIndex((x) => x.code === a) - D.LANGS.findIndex((x) => x.code === b));
+        if (!brandLangs().includes(S.lang)) S.lang = brandLangs()[0];
+        buildLangPick(); buildLangTabs(); fillTexts(); buildGallery(); rerender();
+      });
+      lab.append(i, document.createTextNode(l.code)); lab.title = l.name; box.appendChild(lab);
+    });
+  }
+  function buildLangTabs() {
+    const box = $('#langTabs'); box.textContent = '';
+    brandLangs().forEach((c) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.className = c === S.lang ? 'on' : '';
+      b.addEventListener('click', () => { S.lang = c; buildLangTabs(); fillTexts(); buildGallery(); reqMain(); persist(); });
+      box.appendChild(b);
+    });
+  }
+  const FIELDS = { tKick: 'kick', tH: 'h', tSub: 'sub', tCta: 'cta', tLw: 'lw', tNum: 'num', tLabMode: 'labelMode' };
+  function fillTexts() {
+    const T = S.T[S.lang] || (S.T[S.lang] = blankT(S.lang));
+    Object.entries(FIELDS).forEach(([id, k]) => { $('#' + id).value = T[k] != null ? T[k] : ''; });
+    $('#tPct').checked = T.pct !== false;
+    const pre = LANG[S.lang] && LANG[S.lang].cta;
+    $('#ctaHint').textContent = pre ? `„${pre} …“` : 'výzva k akci, krátce';
+    $('#tH').placeholder = S.lang === 'CZ' ? 'Např. Tentokrát vybíráš ty!' : '';
+    $('#tCta').placeholder = pre ? pre + ' …' : '';
+  }
+  Object.entries(FIELDS).forEach(([id, k]) => $('#' + id).addEventListener('input', (e) => { (S.T[S.lang] || (S.T[S.lang] = blankT(S.lang)))[k] = e.target.value; rerender(); }));
+  $('#tPct').addEventListener('change', (e) => { S.T[S.lang].pct = e.target.checked; rerender(); });
+  $('#btnLabAll').addEventListener('click', () => {
+    const src = S.T[S.lang];
+    S.langs.forEach((c) => { const T = S.T[c] || (S.T[c] = blankT(c)); T.num = src.num; T.pct = src.pct; T.labelMode = src.labelMode; if (!T.lw) T.lw = LANG[c].lab; });
+    status('Typ pusinky a číslo jsou ve všech jazycích. Slovo („SLEVA“, „ZĽAVA“…) zůstává podle jazyka.'); rerender();
+  });
+
+  // ---------- scéna ----------
+  function buildImgList() {
+    const ul = $('#imgList'); ul.textContent = '';
+    IMGS.forEach((it) => {
+      const li = document.createElement('li');
+      const im = document.createElement('img'); im.alt = ''; im.src = it.url || it.src;
+      const mid = document.createElement('div');
+      const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = it.name;
+      const ctl = document.createElement('div'); ctl.className = 'ctl';
+      const r = document.createElement('input'); r.type = 'range'; r.min = 30; r.max = 160; r.value = Math.round((it.rel || 1) * 100); r.setAttribute('aria-label', 'Velikost vůči ostatním');
+      r.addEventListener('input', () => { it.rel = r.value / 100; rerender(); });
+      const bgl = document.createElement('label'); const bg = document.createElement('input'); bg.type = 'checkbox'; bg.checked = !!it.bg;
+      bg.addEventListener('change', () => { it.bg = bg.checked; rerender(); }); bgl.append(bg, document.createTextNode('pozadí'));
+      ctl.append(r, bgl); mid.append(nm, ctl);
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', 'Odebrat ' + it.name);
+      x.addEventListener('click', () => { IMGS = IMGS.filter((i) => i !== it); if (!it.src) idb.del(it.id); buildImgList(); rerender(); });
+      li.append(im, mid, x); ul.appendChild(li);
+    });
+  }
+  async function addFiles(files) {
+    for (const file of files) {
+      if (!file.type.startsWith('image/')) continue;
+      const id = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const url = URL.createObjectURL(file), el = await loadImg(url);
+      if (!el) { status('Obrázek ' + file.name + ' se nepodařilo načíst.'); continue; }
+      IMGS.push({ id, name: file.name, rel: 1, bg: false, el, url });
+      idb.put(id, file);
+    }
+    buildImgList(); rerender();
+  }
+  $('#upl').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
+  const drop = $('#drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', (e) => addFiles([...(e.dataTransfer ? e.dataTransfer.files : [])]));
+  $('#shadow').checked = S.shadow !== false;
+  $('#shadow').addEventListener('change', (e) => { S.shadow = e.target.checked; rerender(); });
+  function buildSlon() {
+    const sel = $('#slon'); sel.textContent = '';
+    const opts = S.brand === 'ks' ? [['none', 'Bez maskota'], ['maskot', 'Maskot (3D kondom v brýlích)']] : [['none', 'Bez slona'], ['zakladni', 'Slon v základní variantě (s lampou)'], ['s-pomuckou', 'Slon s pomůckou (s lampou)']];
+    opts.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); });
+    sel.value = S.slon[S.brand] || 'none';
+    $('#slonLbl').textContent = S.brand === 'ks' ? 'Maskot' : 'Slon';
+    $('#slonHint').hidden = S.brand === 'ks';
+    document.querySelector('#selPick [data-sel="slon"]').textContent = S.brand === 'ks' ? 'Maskot' : 'Slon';
+    document.querySelector('#selPick [data-sel="kiss"]').hidden = S.brand === 'ks';
+  }
+  $('#slon').addEventListener('change', (e) => { S.slon[S.brand] = e.target.value; rerender(); });
+  document.querySelectorAll('#selPick button').forEach((b) => b.addEventListener('click', () => { S.sel = b.dataset.sel; syncSize(); reqMain(); persist(); }));
+  function syncSize() {
+    document.querySelectorAll('#selPick button').forEach((b) => b.classList.toggle('on', b.dataset.sel === S.sel));
+    const f = fmt(), o = (S.ov[f.id] || {})[S.sel] || {};
+    $('#sizeWrap').hidden = S.sel === 'kiss';
+    $('#size').value = Math.round((o.s || 1) * 100); $('#sizeVal').textContent = Math.round((o.s || 1) * 100) + ' %';
+  }
+  $('#size').addEventListener('input', (e) => { const o = ovOf(fmt()); (o[S.sel] || (o[S.sel] = {})).s = e.target.value / 100; $('#sizeVal').textContent = e.target.value + ' %'; rerender(); });
+  $('#btnReset').addEventListener('click', () => { delete S.ov[fmt().id]; status('Formát ' + fmt().name + ' je zase podle šablony.'); rerender(); });
+
+  // tažení prvků v náhledu
+  let drag = null;
+  cv.addEventListener('pointerdown', (e) => {
+    if (!lastInfo) return;
+    const f = fmt(), r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * f.W, y = (e.clientY - r.top) / r.height * f.H;
+    const inside = (b) => b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+    const order = [S.sel, 'label', 'slon', 'scene', 'kiss'];
+    const k = order.find((n) => inside(lastInfo[n]) && !(n === 'kiss' && S.brand === 'ks'));
+    if (!k) return;
+    S.sel = k; drag = { k, x, y, sx: e.clientX, sy: e.clientY, scale: f.W / r.width };
+    const o = ovOf(f); o[k] = o[k] || {}; drag.dx0 = o[k].dx || 0; drag.dy0 = o[k].dy || 0;
+    cv.setPointerCapture(e.pointerId); cv.classList.add('drag'); reqMain();
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const o = ovOf(fmt())[drag.k];
+    o.dx = Math.round(drag.dx0 + (e.clientX - drag.sx) * drag.scale); o.dy = Math.round(drag.dy0 + (e.clientY - drag.sy) * drag.scale);
+    reqMain();
+  });
+  const endDrag = () => { if (drag) { drag = null; cv.classList.remove('drag'); rerender(); } };
+  cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+
+  // ---------- barvy ----------
+  function buildCombos() {
+    const box = $('#combos'); box.textContent = '';
+    brand().combos.forEach((c) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'combo' + (c.id === combo().id ? ' on' : '');
+      const sw = document.createElement('span'); sw.className = 'sw';
+      sw.style.background = c.radial ? `radial-gradient(circle at 70% 50%, ${c.bg1}, ${c.bg})` : c.grad ? `linear-gradient(60deg, ${c.bg} 10%, #fff 110%)` : c.bg;
+      const pill = document.createElement('i'); pill.style.background = c.t.cta; sw.appendChild(pill);
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = c.name + (c.note ? ' · ' + c.note : '');
+      b.append(sw, nm); b.addEventListener('click', () => { S.combo[S.brand] = c.id; buildCombos(); rerender(); });
+      box.appendChild(b);
+    });
+  }
+
+  // ---------- formáty ----------
+  function buildFmtList() {
+    const box = $('#fmtList'); box.textContent = '';
+    D.CHANNELS.filter((c) => c.brand === S.brand).forEach((ch) => {
+      const list = fmts().filter((f) => f.ch === ch.id); if (!list.length) return;
+      const grp = document.createElement('div'); grp.className = 'fgrp';
+      const h = document.createElement('h3'); h.textContent = ch.name;
+      const all = document.createElement('button'); all.type = 'button';
+      const allOn = () => list.every(isOn);
+      all.textContent = allOn() ? 'nic' : 'vše';
+      all.addEventListener('click', () => { const v = !allOn(); list.forEach((f) => { S.on[f.id] = v; }); buildFmtList(); refreshFmtSel(); buildGallery(); rerender(); });
+      h.appendChild(all); grp.appendChild(h);
+      list.forEach((f) => {
+        const l = document.createElement('label'); const i = document.createElement('input'); i.type = 'checkbox'; i.checked = isOn(f); i.id = 'f-' + f.id;
+        i.addEventListener('change', () => { S.on[f.id] = i.checked; if (!onFmts().length) { S.on[f.id] = true; i.checked = true; } buildFmtList(); refreshFmtSel(); buildGallery(); rerender(); });
+        const t = document.createElement('span'); t.textContent = f.name + ' ';
+        const sm = document.createElement('small'); sm.textContent = (f.name.includes('×') ? '' : `${f.W} × ${f.H} · `) + ({ all: 'všechny jazyky', czsk: 'CZ, SK', cz: 'jen CZ', one: 'jedna verze' })[f.langs];
+        l.append(i, t, sm); grp.appendChild(l);
+      });
+      box.appendChild(grp);
+    });
+    const p = document.createElement('p'); p.className = 'hint';
+    p.textContent = S.brand === 'rs' ? 'Firmy.cz a Google Firmy patří ke každé kampani s bannery na HP. Kontrolu před tiskem a nasazením udělá i skill „kontrola-grafiky“.' : 'Kondomshop: koncept z prosince 2026, čeká na schválení. Pusinka patří jen Růžovému slonovi, tady je žluté kolečko.';
+    box.appendChild(p);
+  }
+  function refreshFmtSel() {
+    const sel = $('#fmtSel'); sel.textContent = '';
+    const list = onFmts(); if (!list.some((f) => f.id === S.fmt) && list[0]) S.fmt = list[0].id;
+    D.CHANNELS.filter((c) => c.brand === S.brand).forEach((ch) => {
+      const fs = list.filter((f) => f.ch === ch.id); if (!fs.length) return;
+      const og = document.createElement('optgroup'); og.label = ch.name;
+      fs.forEach((f) => { const o = document.createElement('option'); o.value = f.id; o.textContent = `${f.name}${f.name.includes('×') ? '' : ' · ' + f.W + ' × ' + f.H}`; og.appendChild(o); });
+      sel.appendChild(og);
+    });
+    sel.value = S.fmt;
+  }
+  $('#fmtSel').addEventListener('change', (e) => { S.fmt = e.target.value; persist(); markGal(); reqMain(); });
+  const stepF = (d) => { const l = onFmts(), i = l.findIndex((f) => f.id === S.fmt); S.fmt = l[(i + d + l.length) % l.length].id; $('#fmtSel').value = S.fmt; markGal(); reqMain(); persist(); };
+  $('#prevF').addEventListener('click', () => stepF(-1)); $('#nextF').addEventListener('click', () => stepF(1));
+
+  // ---------- export ----------
+  let dlP = null;
+  const dl = () => { if (!(window.claude && typeof window.claude.use === 'function')) return Promise.resolve(null); return dlP || (dlP = window.claude.use('downloads').catch(() => null)); };
+  async function save(name, blob) {
+    const d = await dl();
+    if (d) {
+      try { await d.save({ filename: name, data: blob }); status('Uloženo: ' + name); }
+      catch (e) { status(e && e.code === 'declined' ? 'Stažení jsi zrušila.' : 'Stažení se nepodařilo (' + ((e && (e.code || e.message)) || 'chyba') + ').'); }
+      return;
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000); status('Staženo: ' + name);
+  }
+  const toBlob = (c, type, q) => new Promise((res) => c.toBlob(res, type, q));
+  async function encode(c, f) {
+    const png = await toBlob(c, 'image/png');
+    const lim = (f.maxKB || 0) * 1024;
+    if (!f.jpg && (!lim || png.size <= lim)) return { blob: png, ext: 'png', over: false };
+    let jpg = null;
+    for (const q of [0.92, 0.88, 0.84, 0.8, 0.74, 0.68, 0.6, 0.52]) { jpg = await toBlob(c, 'image/jpeg', q); if (!lim || jpg.size <= lim) break; }
+    return { blob: jpg, ext: 'jpg', over: lim && jpg.size > lim };
+  }
+  function fileName(f, lang, ext) {
+    const c = slug(S.camp);
+    let n = f.file ? f.file(c) : `${c}-${f.ch}-${f.W}x${f.H}${f.id === 'heu-l' ? '-levy' : f.id === 'heu-r' ? '-pravy' : ''}-${lang.toLowerCase()}.png`;
+    return n.replace(/\.png$/, '.' + ext);
+  }
+  $('#btnOne').addEventListener('click', async () => {
+    const f = fmt(), lang = pLang(f), c = document.createElement('canvas');
+    renderTo(c, f, lang, 1, false);
+    const e = await encode(c, f); save(fileName(f, lang, e.ext), e.blob);
+  });
+  $('#btnZip').addEventListener('click', async () => {
+    const btn = $('#btnZip'); btn.disabled = true;
+    try {
+      const zip = new window.ZipWriter(), jobs = [], log = [];
+      onFmts().forEach((f) => langsFor(f).forEach((lang) => jobs.push({ f, lang })));
+      const c = document.createElement('canvas');
+      for (let i = 0; i < jobs.length; i++) {
+        const { f, lang } = jobs[i];
+        status(`Vyrábím ${i + 1} / ${jobs.length}: ${f.name} ${lang === 'ONE' ? '' : lang}`);
+        const info = renderTo(c, f, lang, 1, false), e = await encode(c, f), name = fileName(f, lang, e.ext);
+        zip.addFile(`${f.folder}/${name}`, new Uint8Array(await e.blob.arrayBuffer()));
+        const w = textChecks(lang).map((x) => x[1]).concat(info.warn);
+        if (e.over) w.push(`Soubor má ${Math.round(e.blob.size / 1024)} kB, limit je ${f.maxKB} kB.`);
+        log.push(`${f.folder}/${name}  (${Math.round(e.blob.size / 1024)} kB)` + (w.length ? '\n   - ' + [...new Set(w)].join('\n   - ') : ''));
+        await new Promise((r) => setTimeout(r, 0));
+      }
+      const head = `Kampaň: ${S.camp}\nZnačka: ${brand().name}\nBarevná kombinace: ${combo().name}\nJazyky: ${brandLangs().join(', ')}\nVytvořeno: ${new Date().toLocaleString('cs-CZ')}\n\nNa Disk nahraj Firmy.cz a Google Firmy do stejnojmenných složek v kořeni kampaně.\nDo Basecampu jen odkaz na složku na Disku, žádné přílohy.\n\n`;
+      zip.addFile('kontrola.txt', new TextEncoder().encode(head + log.join('\n\n') + '\n'));
+      await save(`${slug(S.camp)}-bannery.zip`, zip.toBlob());
+      status(`Hotovo: ${jobs.length} bannerů v ZIPu (kontrola.txt uvnitř).`);
+    } catch (e) { status('Export se nepodařil: ' + (e && e.message ? e.message : e)); }
+    btn.disabled = false;
+  });
+
+  // ---------- start ----------
+  window.addEventListener('resize', reqMain);
+  async function start() {
+    refreshBrand(); buildImgList();
+    const names = ['logo-radek', 'logo-dvaradky', 'logo-symbol', 'logo-radek-sk', 'logo-radek-bila', 'logo-radek-bila-sk'];
+    const files = names.map((n) => [n, `assets/${n}.svg`]).concat([['slon-zakladni', 'assets/slon-zakladni.svg'], ['slon-s-pomuckou', 'assets/slon-s-pomuckou.svg'], ['ks-maskot', 'assets/ks-maskot.webp']]);
+    await Promise.all(files.map(async ([k, src]) => { A[k] = await loadImg(src); }));
+    IMGS = [];
+    for (const m of (S.imgMeta || [])) {
+      let url = m.src, blob = null;
+      if (!url) { blob = await idb.get(m.id); if (!blob) continue; url = URL.createObjectURL(blob); }
+      const el = await loadImg(url); if (el) IMGS.push(Object.assign({}, m, { el, url }));
+    }
+    buildImgList(); rerender();
+    const FONTS = ['800 40px "Inter Tight"', '700 40px "Inter Tight"', '400 20px Roboto', '500 20px Roboto', '600 20px Roboto', '700 20px Montserrat', '800 20px Montserrat'];
+    if (document.fonts && document.fonts.load) {
+      await Promise.race([Promise.all(FONTS.map((f) => document.fonts.load(f, 'AŘžĽőțșđБб%0').catch(() => null))), new Promise((r) => setTimeout(r, 5000))]);
+      rerender();
+      document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => rerender());
+    }
+    dl();
+  }
+  start();
+})();
