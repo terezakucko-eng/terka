@@ -75,6 +75,14 @@ const PROMO_FIELDS = {
         hint: "Když lišta zve na dvě věci najednou – druhé tlačítko vedle prvního. Prázdné = jen jedno.",
       },
       linkUrl2: opt("Kam vede druhý odkaz", ""),
+      linkLabel3: {
+        label: "Text třetího odkazu (nepovinné)",
+        type: "text",
+        default: "",
+        optional: true,
+        hint: "Když lišta zve na tři věci – třetí tlačítko vedle druhého, např. „✨ Reformer 29. 1.“. Prázdné = jen dvě.",
+      },
+      linkUrl3: opt("Kam vede třetí odkaz", ""),
       until: {
         label: "Zobrazovat do (včetně)",
         type: "text",
@@ -128,6 +136,13 @@ const POPUP_FIELDS = {
     optional: true,
     hint: "Když okno zve na dvě věci – dva obrázky vedle sebe (každý vede tam, kam jeho tlačítko) a obě tlačítka stejně velká. Prázdné = jeden obrázek.",
   },
+  image3: {
+    label: "Třetí obrázek (nepovinný)",
+    type: "image",
+    default: "",
+    optional: true,
+    hint: "Když okno zve na tři akce – pod textem se ukážou tři karty pod sebou: obrázek, datum a čas, název (text tlačítka) a volná místa. Patří k nim tlačítko 1, 2 a třetí tlačítko níže. Vede-li tlačítko na lekci (/rozvrh/…), datum a čas se doplní sám a po začátku lekce karta zmizí. Prázdné = nejvýš dva obrázky.",
+  },
   buttonLabel: opt("Text tlačítka", "Chci to"),
   buttonUrl: t(
     "Kam tlačítko vede",
@@ -143,13 +158,13 @@ const POPUP_FIELDS = {
   },
   buttonUrl2: opt("Druhé tlačítko – kam vede", ""),
   buttonLabel3: {
-    label: "Hlavní tlačítko navrch – text (nepovinné)",
+    label: "Třetí tlačítko (hlavní navrch) – text (nepovinné)",
     type: "text",
     default: "",
     optional: true,
-    hint: "Ukáže se přes celou šířku nad ostatními tlačítky a ta pak budou menší – např. „Rezervovat výhodně obě lekce“. Prázdné = nic navrch.",
+    hint: "Ukáže se přes celou šířku nad ostatními tlačítky a ta pak budou menší – např. „Rezervovat výhodně obě lekce“. Se třetím obrázkem je to třetí akce (karta). Prázdné = nic navrch.",
   },
-  buttonUrl3: opt("Hlavní tlačítko navrch – kam vede", ""),
+  buttonUrl3: opt("Třetí tlačítko (hlavní navrch) – kam vede", ""),
   repeatDay: {
     label: "Ukázat znovu každý (den v týdnu)",
     type: "text",
