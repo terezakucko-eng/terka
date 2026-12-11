@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Generátor bannerů</title>
+<meta name="claude:search" content="Nástroj na výrobu reklamních bannerů Růžového slona a Kondomshopu podle visualbooku a Figma šablon. Napíšeš texty v jazycích, nahraješ produkty bez pozadí, vybereš barevnou kombinaci a formáty, appka hlídá mřížku a pravidla značky a vše stáhne jako ZIP. Vypadá jako editor s velkým náhledem banneru a galerií všech rozměrů.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800&family=Montserrat:wght@700;800&family=Roboto:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="ttl">
+      <svg class="mark" viewBox="0 0 1484 1000" aria-hidden="true"><path d="M1483.97 500L1069.81 123.455C888.757 -41.1515 595.212 -41.1515 414.133 123.455L0 500L414.164 876.545C595.212 1041.15 888.757 1041.15 1069.84 876.545L1484 500H1483.97Z"/></svg>
+      <h1>Generátor bannerů</h1>
+    </div>
+    <div class="seg" id="brandSeg" role="group" aria-label="Značka">
+      <button type="button" data-brand="rs">Růžový slon</button>
+      <button type="button" data-brand="ks">Kondomshop</button>
+    </div>
+    <label class="camp"><span>Kampaň</span><input id="camp" type="text" autocomplete="off" placeholder="nazev-kampane"></label>
+    <div class="acts">
+      <button type="button" class="btn ghost" id="btnOne">Stáhnout PNG</button>
+      <button type="button" class="btn" id="btnZip">Stáhnout vše (ZIP)</button>
+    </div>
+  </div>
+</header>
+
+<main class="app">
+  <aside class="side">
+    <nav class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="texty" class="on">Texty</button>
+      <button type="button" role="tab" data-tab="scena">Scéna</button>
+      <button type="button" role="tab" data-tab="barvy">Barvy</button>
+      <button type="button" role="tab" data-tab="formaty">Formáty</button>
+    </nav>
+
+    <section class="pane" data-pane="texty">
+      <div class="row-lbl">Jazyky v kampani</div>
+      <div class="chips" id="langPick"></div>
+      <div class="langtabs" id="langTabs"></div>
+      <label class="fld"><span>Nadtitulek <em>krátký, verzálky dělá appka</em></span><input id="tKick" type="text" maxlength="60"></label>
+      <label class="fld"><span>Nadpis <em>jasné sdělení, Enter = nový řádek</em></span><textarea id="tH" rows="2" maxlength="120"></textarea></label>
+      <label class="fld"><span>Podnadpis <em>konkrétní přínos, tykání</em></span><textarea id="tSub" rows="2" maxlength="160"></textarea></label>
+      <label class="fld"><span>Tlačítko <em id="ctaHint">„CHCI …“</em></span><input id="tCta" type="text" maxlength="40"></label>
+      <div class="row-lbl">Pusinka se slevou</div>
+      <div class="grid3">
+        <label class="fld"><span>Typ</span><select id="tLabMode"><option value="sleva">Sleva v %</option><option value="text">Jen text</option><option value="off">Bez pusinky</option></select></label>
+        <label class="fld"><span>Slovo</span><input id="tLw" type="text" maxlength="14"></label>
+        <label class="fld"><span>Číslo</span><input id="tNum" type="text" maxlength="5" inputmode="numeric"></label>
+      </div>
+      <label class="chk"><input id="tPct" type="checkbox" checked> Za číslem znak %</label>
+      <button type="button" class="btn ghost small" id="btnLabAll">Pusinku a číslo do všech jazyků</button>
+      <p class="hint">Texty podle „Strategie značky“: otevřeně, s respektem, bez studu, nic infantilního. U kampaní přes Nový rok nepiš „loni“ ani „letos“.</p>
+    </section>
+
+    <section class="pane" data-pane="scena" hidden>
+      <div class="row-lbl">Produkty a ilustrace <em>PNG bez pozadí</em></div>
+      <label class="drop" id="drop"><input id="upl" type="file" accept="image/*" multiple hidden><span>Přetáhni sem obrázky, nebo klikni a vyber</span></label>
+      <ul class="imgs" id="imgList"></ul>
+      <label class="chk"><input id="shadow" type="checkbox" checked> Jemný stín pod produkty</label>
+      <div class="row-lbl" id="slonLbl">Slon</div>
+      <select id="slon" class="sel"></select>
+      <p class="hint" id="slonHint">Jen oficiální slon s lampou, max. jeden na banner, nikdy hlavní hrdina. Lampa patří ke sdělením o plnění přání.</p>
+      <div class="row-lbl">Úpravy v aktivním formátu</div>
+      <div class="chips" id="selPick">
+        <button type="button" data-sel="scene">Produkty</button>
+        <button type="button" data-sel="label">Pusinka se slevou</button>
+        <button type="button" data-sel="slon">Slon</button>
+        <button type="button" data-sel="kiss">Rozmazaná pusinka</button>
+      </div>
+      <label class="rng" id="sizeWrap"><span>Velikost <b id="sizeVal">100 %</b></span><input id="size" type="range" min="40" max="200" value="100"></label>
+      <p class="hint">Prvek posuneš tažením přímo v náhledu. Pusinka se slevou: lehounce za produktem, nebo s jasnou mezerou, nikdy natěsno.</p>
+      <button type="button" class="btn ghost small" id="btnReset">Vrátit formát na šablonu</button>
+    </section>
+
+    <section class="pane" data-pane="barvy" hidden>
+      <div class="row-lbl">Doporučené kombinace <em>Figma › 🎨 Colors</em></div>
+      <div class="combos" id="combos"></div>
+      <p class="hint">Tlačítko je na světlém pozadí tmavé #240A49, na tmavém růžové #DC004E. Barvy se mění jen výběrem kombinace, aby banner vždy seděl s visualbookem.</p>
+    </section>
+
+    <section class="pane" data-pane="formaty" hidden>
+      <div id="fmtList"></div>
+    </section>
+  </aside>
+
+  <section class="stage">
+    <div class="stage-bar">
+      <button type="button" class="icon" id="prevF" aria-label="Předchozí formát">‹</button>
+      <select id="fmtSel" class="sel"></select>
+      <button type="button" class="icon" id="nextF" aria-label="Další formát">›</button>
+      <span class="meta" id="meta"></span>
+    </div>
+    <div class="canvas-wrap" id="cw"><canvas id="cv"></canvas></div>
+    <p class="note" id="fmtNote"></p>
+    <div class="check" id="check"></div>
+    <h2 class="gal-h">Všechny formáty <span id="galLang"></span></h2>
+    <div class="gal" id="gal"></div>
+    <p class="status" id="status" aria-live="polite"></p>
+  </section>
+</main>
+
+<script src="js/zip.js"></script>
+<script src="js/ppc-sablony.js"></script>
+<script src="js/data.js"></script>
+<script src="js/render.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
