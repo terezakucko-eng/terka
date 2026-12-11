@@ -277,7 +277,7 @@
       dn.addEventListener('click', () => { it.z = Math.min(...zs()) - 1; rerender(); status(it.name + ' je vzadu.'); });
       const pick = document.createElement('button'); pick.type = 'button'; pick.className = 'mini' + (isSel ? ' on' : ''); pick.textContent = isSel ? 'Vybráno' : 'Vybrat';
       pick.title = 'Posun tažením a velikost jen tohoto produktu v aktivním formátu';
-      pick.addEventListener('click', () => { S.sel = 'item:' + it.id; buildImgList(); syncSize(); reqMain(); persist(); });
+      pick.addEventListener('click', () => { S.sel = 'item:' + it.id; S.lock = S.sel; buildImgList(); syncSize(); reqMain(); persist(); });
       ctl2.append(rot, rv, up, dn, pick);
       ctl.append(r, bgl); mid.append(nm, ctl, ctl2);
       const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', 'Odebrat ' + it.name);
@@ -314,7 +314,7 @@
     document.querySelector('#selPick [data-sel="kiss"]').hidden = S.brand === 'ks';
   }
   $('#slon').addEventListener('change', (e) => { S.slon[S.brand] = e.target.value; rerender(); });
-  document.querySelectorAll('#selPick button').forEach((b) => b.addEventListener('click', () => { S.sel = b.dataset.sel; S.groupLock = S.sel === 'scene'; buildImgList(); syncSize(); reqMain(); persist(); }));
+  document.querySelectorAll('#selPick button').forEach((b) => b.addEventListener('click', () => { S.sel = b.dataset.sel; S.lock = S.sel; buildImgList(); syncSize(); reqMain(); persist(); }));
   const itemId = () => (String(S.sel).startsWith('item:') ? S.sel.slice(5) : null);
   function selOv(create) {
     const f = fmt(), id = itemId();
@@ -335,16 +335,38 @@
   $('#size').addEventListener('input', (e) => { selOv(true).s = e.target.value / 100; $('#sizeVal').textContent = e.target.value + ' %'; rerender(); });
   $('#btnReset').addEventListener('click', () => { delete S.ov[fmt().id]; status('Formát ' + fmt().name + ' je zase podle šablony.'); rerender(); });
 
+  // zásah do skutečného tvaru produktu (průhledné okolí se nepočítá)
+  const alphaCache = new Map();
+  function hitAlpha(P, x, y) {
+    let c = alphaCache.get(P.el);
+    if (!c) {
+      const k = Math.min(1, 256 / Math.max(P.el.naturalWidth, P.el.naturalHeight)), cw = Math.max(1, Math.round(P.el.naturalWidth * k)), ch = Math.max(1, Math.round(P.el.naturalHeight * k));
+      const oc = document.createElement('canvas'); oc.width = cw; oc.height = ch; const o = oc.getContext('2d'); o.drawImage(P.el, 0, 0, cw, ch);
+      try { c = { w: cw, h: ch, d: o.getImageData(0, 0, cw, ch).data }; } catch (e) { c = { w: cw, h: ch, d: null }; }
+      alphaCache.set(P.el, c);
+    }
+    const a = -(P.rot || 0) * Math.PI / 180, cx = P.x + P.w / 2, cy = P.y + P.h / 2;
+    const lx = Math.cos(a) * (x - cx) - Math.sin(a) * (y - cy) + P.w / 2, ly = Math.sin(a) * (x - cx) + Math.cos(a) * (y - cy) + P.h / 2;
+    if (lx < 0 || ly < 0 || lx > P.w || ly > P.h) return false;
+    if (!c.d) return true;
+    const px = Math.min(c.w - 1, Math.floor(lx / P.w * c.w)), py = Math.min(c.h - 1, Math.floor(ly / P.h * c.h));
+    return c.d[(py * c.w + px) * 4 + 3] > 24;
+  }
+
   // tažení prvků v náhledu
   let drag = null;
   cv.addEventListener('pointerdown', (e) => {
     if (!lastInfo) return;
     const f = fmt(), r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * f.W, y = (e.clientY - r.top) / r.height * f.H;
     const inside = (b) => b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
-    const order = (S.sel === 'scene' && S.groupLock ? ['scene'] : [S.sel === 'scene' ? null : S.sel]).concat(lastInfo.items || [], ['label', 'slon', 'scene', 'kiss']).filter(Boolean);
-    const k = order.find((n) => inside(lastInfo[n]) && !(n === 'kiss' && S.brand === 'ks'));
+    // přednost má to, co je v náhledu nahoře: produkty, slon, pak pusinka se slevou a pozadí.
+    // Prvek vybraný tlačítkem v záložce Scéna (S.lock) jde chytit i pod produkty.
+    const top = [].concat(lastInfo.items || [], ['slon', 'label', 'scene', 'kiss']);
+    const order = (S.lock ? [S.lock] : []).concat(top);
+    const opaque = (n) => { const P = lastInfo.parts && lastInfo.parts[n]; return !P || hitAlpha(P, x, y); };
+    const k = order.find((n) => inside(lastInfo[n]) && (n === S.lock || opaque(n)) && !(n === 'kiss' && S.brand === 'ks'));
     if (!k) return;
-    const changed = S.sel !== k; if (k !== 'scene') S.groupLock = false;
+    const changed = S.sel !== k; S.lock = null; // zámek z tlačítka platí jen pro jeden tah
     S.sel = k; drag = { k, x, y, sx: e.clientX, sy: e.clientY, scale: f.W / r.width };
     drag.o = selOv(true); drag.dx0 = drag.o.dx || 0; drag.dy0 = drag.o.dy || 0;
     if (changed) { buildImgList(); syncSize(); }

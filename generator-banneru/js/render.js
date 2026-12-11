@@ -357,7 +357,7 @@
       scene.parts.slice().sort((a, b) => a.z - b.z).forEach((p) => {
         ctx.save(); ctx.translate(p.x + p.w / 2, p.y + p.h / 2); if (p.rot) ctx.rotate(p.rot * Math.PI / 180);
         ctx.drawImage(p.el, -p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
-        info['item:' + p.id] = p.box;
+        info['item:' + p.id] = p.box; (info.parts = info.parts || {})['item:' + p.id] = { x: p.x, y: p.y, w: p.w, h: p.h, rot: p.rot, el: p.el };
       });
       info.items = scene.parts.slice().sort((a, b) => b.z - a.z).map((p) => 'item:' + p.id);
       ctx.restore(); info.scene = scene.box;
