@@ -346,6 +346,17 @@ export async function seatsLeft(tx: Executor, sessionIds: string[], now = new Da
   return new Map(rows.map((r) => [r.id, Math.max(0, r.capacity - r.taken)]));
 }
 
+/** The classes still ahead – when they start and what they're called (cancelled and past ones are left out); the pop-up's event cards. */
+export async function upcomingSessions(tx: Executor, sessionIds: string[], now = new Date()) {
+  if (sessionIds.length === 0) return new Map<string, { startsAt: Date; name: string }>();
+  const rows = await tx
+    .select({ id: classSessions.id, startsAt: classSessions.startsAt, name: sessionNameSql })
+    .from(classSessions)
+    .innerJoin(classTypes, eq(classTypes.id, classSessions.classTypeId))
+    .where(and(inArray(classSessions.id, sessionIds), eq(classSessions.status, "scheduled"), gt(classSessions.startsAt, now)));
+  return new Map(rows.map((r) => [r.id, { startsAt: r.startsAt, name: r.name }]));
+}
+
 async function activeBooking(tx: Executor, userId: string, sessionId: string) {
   const [b] = await tx
     .select()
