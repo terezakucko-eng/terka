@@ -31,7 +31,9 @@
     { id: 'gprim', name: 'Gradient Primární + bílá', bg: RS.ruzova20, grad: true, kiss: '#FFFFFF', ko: 1, t: LIGHT_TEXT },
     { id: 'gpurp', name: 'Gradient Purpurová + bílá', bg: RS.purp20, grad: true, kiss: '#FFFFFF', ko: 1, t: LIGHT_TEXT },
     { id: 'gkrem', name: 'Gradient Krémová + bílá', bg: RS.kremova, grad: true, kiss: '#FFFFFF', ko: 1, t: LIGHT_TEXT },
-    { id: 'purp20', name: 'Purpurová 20 + bílá 80 %', bg: RS.purp20, grad: false, kiss: '#FFFFFF', ko: 0.8, t: LIGHT_TEXT, note: 'HP šablona' },
+    { id: 'gkrem60', name: 'Gradient Krémová + bílá 60 %', bg: RS.kremova, grad: true, kiss: '#FFFFFF', ko: 0.6, t: LIGHT_TEXT, note: 'šablona 2026_08 Volný prostor' },
+    { id: 'gfuchs60', name: 'Gradient Fuchsiová + bílá 60 %', bg: RS.fuchs20, grad: true, kiss: '#FFFFFF', ko: 0.6, t: LIGHT_TEXT, note: 'šablona Fotka produktu' },
+    { id: 'purp20', name: 'Purpurová 20 + bílá 80 %', bg: RS.purp20, grad: false, kiss: '#FFFFFF', ko: 0.8, t: LIGHT_TEXT, note: 'šablona 2026_06 Vánoce' },
     { id: 'prim20', name: 'Primární 20 + bílá 80 %', bg: RS.ruzova20, grad: false, kiss: '#FFFFFF', ko: 0.8, t: LIGHT_TEXT },
     { id: 'fuchs20', name: 'Fuchsiová 20 + bílá 80 %', bg: RS.fuchs20, grad: false, kiss: '#FFFFFF', ko: 0.8, t: LIGHT_TEXT },
     { id: 'prim10', name: 'Primární 10 + bílá', bg: RS.ruzova10, grad: false, kiss: '#FFFFFF', ko: 1, t: LIGHT_TEXT },
@@ -64,19 +66,19 @@
 
   // 1. HP Růžový slon
   add({ id: 'hp-d', ch: 'hp', folder: 'HP', name: 'HP počítač', W: 1350, H: 480, brand: 'rs', langs: 'all', maxKB: 500,
-    kiss: [581, -57, 914, 620], label: [488, 63, 346], scene: { cx: 1075, bottom: 500, h: 520 },
+    kiss: [581, -57, 914, 620], label: [488, 63, 346], labelBy: { cz: [488, 63, 346], sk: [524, 43, 341.1] }, scene: { cx: 1075, bottom: 500, h: 520 },
     txt: { mode: 'grid', al: 'L', x: 48, maxW: 600,
       kick: { fs: 25, base: 70, maxW: 640 }, h: { fs: 62, lh: 67, base: 145, max: 3, maxW: 520 }, sub: { fs: 24, lh: 31, gap: 56, maxW: 430 },
       cta: { x: 48, y: 376, h: 56, fs: 24, px: 28, maxW: 560 } },
     note: 'Zamčená mřížka podle adventu 2026: vše od x 48, tlačítko 48 px od levého i spodního okraje.' });
   add({ id: 'hp-m', ch: 'hp', folder: 'HP', name: 'HP mobil', W: 599, H: 767, brand: 'rs', langs: 'all', maxKB: 500,
-    kiss: [-171, 295, 914, 620], label: [321, 346, 255], scene: { cx: 255, bottom: 630, h: 280 }, sceneMaxBottom: 636,
+    kiss: [-171, 295, 914, 620], label: [321, 346, 255], labelBy: { cz: [321, 346, 255.1], sk: [329, 324, 240] }, scene: { cx: 255, bottom: 630, h: 280 }, sceneMaxBottom: 636,
     txt: { mode: 'grid', al: 'C', x: 299.5, maxW: 535,
       kick: { fs: 25, base: 70 }, h: { fs: 58, lh: 59, base: 138, max: 3 }, sub: { fs: 24, lh: 31, gap: 56 },
       cta: { cx: 299.5, y: 663, h: 56, fs: 24, px: 28, maxW: 535 } },
     note: 'Vše na střed, tlačítko na středu nad tečkami posuvníku, scéna končí nejpozději y 636.' });
   add({ id: 'hp-s', ch: 'hp', folder: 'HP', name: 'HP malý (390 × 200)', W: 390, H: 200, brand: 'rs', langs: 'all', maxKB: 200, off: true,
-    kiss: [150, -50, 330, 224], label: null, scene: { cx: 318, bottom: 200, h: 175 },
+    kiss: [136, -19, 384, 261], kissBlur: 11.55, label: [155, 94, 114], labelBy: { cz: [155, 94, 114], sk: [142, 101, 114] }, scene: { cx: 318, bottom: 200, h: 175 },
     txt: { mode: 'grid', al: 'L', x: 16, maxW: 215,
       kick: { fs: 10, base: 27 }, h: { fs: 24, lh: 26, base: 56, max: 2 }, sub: { fs: 12, lh: 15, gap: 22 },
       cta: { x: 16, y: 148, h: 36, fs: 14, px: 26, maxW: 215 } },
@@ -120,7 +122,7 @@
     txt: { mode: 'grid', al: 'L', x: 48, maxW: 560, kick: null, h: { fs: 64, lh: 70, base: 107, max: 2 }, sub: { fs: 26, lh: 32, gap: 46, font: 'kick' },
       cta: { x: 48, y: 296, h: 56, fs: 24, px: 28, maxW: 560 } }, note: 'Podle Flash sale 12/2026: bez nadtitulku, podnadpis jako krátký řádek s datem.' });
   add({ id: 'nlm', ch: 'newsletter', folder: 'Newsletter', name: 'Newsletter hlavní', W: 1280, H: 1800, brand: 'rs', langs: 'czsk', maxKB: 400, off: true,
-    kiss: [-100, 760, 1480, 1000], label: null, scene: { cx: 640, bottom: 1560, h: 820 },
+    kiss: [-100, 760, 1480, 1000], kissBlur: 56, label: null, scene: { cx: 640, bottom: 1560, h: 820 },
     txt: { mode: 'grid', al: 'C', x: 640, maxW: 1120, kick: { fs: 54, base: 128 }, h: { fs: 160, lh: 176, base: 309, max: 3 }, sub: { fs: 48, lh: 62, gap: 126 },
       cta: { cx: 640, y: 1584, h: 136, fs: 60, px: 80, maxW: 1120 } }, note: 'Podle Flash sale 12/2026.' });
   add({ id: 'kat', ch: 'newsletter', folder: 'Kategorie', name: 'Banner kategorie', W: 870, H: 435, brand: 'rs', langs: 'czsk', maxKB: 300, off: true,

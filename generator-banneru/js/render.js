@@ -77,7 +77,7 @@
   function kiss(ctx, F, C, ov, sc) {
     if (!F.kiss || !C.kiss) return;
     const [x0, y0, w, h] = F.kiss, x = x0 + (ov.dx || 0), y = y0 + (ov.dy || 0);
-    const bl = Math.max(4, 30 * w / 914);
+    const bl = F.kissBlur || 33.5; // Figma: layer blur 67 (CSS 33,5 px), stejné na všech formátech šablony
     ctx.save(); ctx.globalAlpha = C.ko;
     if (canBlur(ctx)) {
       ctx.filter = `blur(${bl * sc}px)`;
@@ -118,8 +118,9 @@
       ctx.scale(w / 1484, h / 1000); ctx.fillStyle = t.label; ctx.fill(KISS); ctx.setTransform(ctx.getTransform().scale(1484 / w, 1000 / h));
       if (mode === 'text') fit1(ctx, word, w / 2, h * 0.58, w * 0.66, w * 0.16, head, 800, t.labelText);
       else {
-        if (word) fit1(ctx, word, w / 2, h * 0.36, w * 0.6, w * 0.107, head, 800, t.labelText);
-        numPct(ctx, num, T.pct !== false, w / 2, h * 0.73, w * 0.278, 0.56, head, t.labelText, w * 0.66);
+        // poměry podle komponenty Label ve Figmě „Růžový slon – PPC bannery“ (ověřeno 11. 12. 2026)
+        if (word) fit1(ctx, word, w / 2, h * 0.353, w * 0.62, w / 9, head, 800, t.labelText);
+        numPct(ctx, num, T.pct !== false, w / 2, h * 0.708, w * 0.2778, 0.54, head, t.labelText, w * 0.66, 0.1, h * 0.012);
       }
     }
     ctx.restore();
@@ -129,14 +130,16 @@
     if (tw > maxW) { fs *= maxW / tw; f = font(wgt, fs, fam); }
     text(ctx, s, cx, base, f, color, 'center', ls);
   }
-  function numPct(ctx, num, pct, cx, base, fn, pr, fam, color, maxW) {
+  // gap = mezera mezi číslem a „%“ (násobek velikosti čísla), lift = o kolik výš je účaří „%“
+  function numPct(ctx, num, pct, cx, base, fn, pr, fam, color, maxW, gap, lift) {
     if (!num) return;
+    gap = gap == null ? 0.03 : gap; lift = lift || 0;
     let fN = font(800, fn, fam), fP = font(800, fn * pr, fam);
-    let wn = measure(ctx, num, fN), wp = pct ? measure(ctx, '%', fP) + fn * 0.03 : 0;
-    if (wn + wp > maxW) { const k = maxW / (wn + wp); fn *= k; fN = font(800, fn, fam); fP = font(800, fn * pr, fam); wn *= k; wp *= k; }
+    let wn = measure(ctx, num, fN), wp = pct ? measure(ctx, '%', fP) + fn * gap : 0;
+    if (wn + wp > maxW) { const k = maxW / (wn + wp); fn *= k; fN = font(800, fn, fam); fP = font(800, fn * pr, fam); wn *= k; wp *= k; lift *= k; }
     const x0 = cx - (wn + wp) / 2;
     text(ctx, num, x0, base, fN, color, 'left');
-    if (pct) text(ctx, '%', x0 + wn + fn * 0.03, base, fP, color, 'left');
+    if (pct) text(ctx, '%', x0 + wn + fn * gap, base - lift, fP, color, 'left');
   }
 
   // ---------- obrázky (produkty, fotka pozadí, slon) ----------
@@ -357,7 +360,7 @@
       scene.parts.slice().sort((a, b) => a.z - b.z).forEach((p) => {
         ctx.save(); ctx.translate(p.x + p.w / 2, p.y + p.h / 2); if (p.rot) ctx.rotate(p.rot * Math.PI / 180);
         ctx.drawImage(p.el, -p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
-        info['item:' + p.id] = p.box;
+        info['item:' + p.id] = p.box; (info.parts = info.parts || {})['item:' + p.id] = { x: p.x, y: p.y, w: p.w, h: p.h, rot: p.rot, el: p.el };
       });
       info.items = scene.parts.slice().sort((a, b) => b.z - a.z).map((p) => 'item:' + p.id);
       ctx.restore(); info.scene = scene.box;
