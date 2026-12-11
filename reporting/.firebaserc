@@ -1,0 +1,8 @@
+{
+  "projects": { "default": "publikacni-plan" },
+  "targets": {
+    "publikacni-plan": {
+      "hosting": { "reporting": ["ruzovyslon-reporting"] }
+    }
+  }
+}

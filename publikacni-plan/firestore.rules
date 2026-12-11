@@ -101,6 +101,32 @@ service cloud.firestore {
       allow read, write: if canSeeFinance();
     }
 
+    // ---- Reporting dashboard (appka v adresáři reporting/) ----
+    // Data publikuje export z Apps Scriptu přes IAM (pravidla ho neomezují). Jsou v nich tržby a náklady,
+    // proto je stejně jako ostatní peníze smí jen číst lidé ze seznamu v plan_access/finance.
+    match /{col}/{id} {
+      allow read: if col.matches('reporting_.*') && canSeeFinance();
+    }
+
+    function validImpact(d) {
+      return d.keys().hasOnly(['akceId', 'name', 'dateFrom', 'dateTo', 'markets', 'upliftCzk', 'confidence', 'inModel', 'note',
+                               'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+        && d.akceId is string && d.akceId.size() <= 100
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 300
+        && isDate(d.dateFrom) && isDate(d.dateTo) && d.dateFrom <= d.dateTo
+        && d.markets is list && d.markets.size() <= 20
+        && d.upliftCzk is number && d.upliftCzk >= 0 && d.upliftCzk < 1000000000
+        && d.confidence in ['nizka', 'stredni', 'vysoka']
+        && d.inModel is bool
+        && d.note is string && d.note.size() <= 2000;
+    }
+
+    // Odhad dopadu velké kampaně na tržby (zadávají ho v dashboardu lidé, kteří vidí peníze; kampaň samotná je v plan_akce).
+    match /reporting_impact/{id} {
+      allow read, delete: if canSeeFinance();
+      allow create, update: if canSeeFinance() && validImpact(request.resource.data);
+    }
+
     // Stará appka (rs-publikacni-plan.netlify.app) se nepřihlašuje, proto ji zatím nechávám beze změny.
     // Po přechodu na nový plán přepni na:   allow read: if isTeam();   allow write: if false;
     match /campaigns/{id} {
