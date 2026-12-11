@@ -1,0 +1,47 @@
+{
+  "_popis": "Vzor obsahu vlastnosti skriptu BRANA_KATALOG. Sloupce se zadávají písmenem (A, B …) nebo přesným názvem z hlavičky. Typy: text (popisek, čísla se nepustí), pomer (citatel ÷ jmenovatel × krat, výchozí × 100), zmena (citatel ÷ jmenovatel − 1, v %), podil (hodnota ÷ řádek celek, v %). Částky brána přenést neumí. {MESIC} se nahradí běžícím měsícem (RRRR_MM), na začátku měsíce předchozím.",
+  "tabulky": [
+    {
+      "nazev": "Trhy – celý měsíc",
+      "zdroj": "AVENGERS",
+      "rozsah": "'{MESIC} Přehled trhů'!A10:P20",
+      "hlavicka": 1,
+      "klic": "A",
+      "celek": "TOTAL",
+      "sloupce": [
+        {"nazev": "Plnění plánu tržby (%)", "typ": "pomer", "citatel": "B", "jmenovatel": "C"},
+        {"nazev": "Podíl na tržbě (%)", "typ": "podil", "z": "B"},
+        {"nazev": "Čerpání PPC Google Ads (%)", "typ": "pomer", "citatel": "F", "jmenovatel": "G"},
+        {"nazev": "PNO (%)", "typ": "pomer", "citatel": "F", "jmenovatel": "B"},
+        {"nazev": "Čerpání ostatního performance (%)", "typ": "pomer", "citatel": "J", "jmenovatel": "K"},
+        {"nazev": "Plnění plánu MKT profitu 1 (%)", "typ": "pomer", "citatel": "N", "jmenovatel": "O"}
+      ]
+    },
+    {
+      "nazev": "Trhy – od 1. dne",
+      "zdroj": "AVENGERS",
+      "rozsah": "'{MESIC} Přehled trhů'!A23:P33",
+      "hlavicka": 1,
+      "klic": "A",
+      "celek": "TOTAL",
+      "sloupce": [
+        {"nazev": "Plnění plánu tržby od 1. dne (%)", "typ": "pomer", "citatel": "B", "jmenovatel": "C"},
+        {"nazev": "Čerpání PPC od 1. dne (%)", "typ": "pomer", "citatel": "F", "jmenovatel": "G"},
+        {"nazev": "PNO od 1. dne (%)", "typ": "pomer", "citatel": "F", "jmenovatel": "B"},
+        {"nazev": "Plnění plánu MKT profitu 1 od 1. dne (%)", "typ": "pomer", "citatel": "N", "jmenovatel": "O"}
+      ]
+    },
+    {
+      "nazev": "Den po dni – plnění plánu tržby",
+      "zdroj": "AVENGERS",
+      "rozsah": "'{MESIC} Křivky targetu'!A5:W36",
+      "hlavicka": 1,
+      "klic": "A",
+      "sloupce": [
+        {"nazev": "Všechny trhy (%)", "typ": "pomer", "citatel": "W", "jmenovatel": "K"},
+        {"nazev": "RS CZ (%)", "typ": "pomer", "citatel": "N", "jmenovatel": "B"},
+        {"nazev": "RS SK (%)", "typ": "pomer", "citatel": "O", "jmenovatel": "C"}
+      ]
+    }
+  ]
+}

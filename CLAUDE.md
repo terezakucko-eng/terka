@@ -14,6 +14,7 @@ Podrobnosti, matice agentů a postup při úniku: `ochrana-dat/README.md`.
 - Když hook blokuje zbytečně nebo něco nechytá, neobcházej to. Řekni to Tereze, doplní se pravidlo a test.
 - **Riziko oznamuj vždy a hned, na začátku odpovědi, česky a stručně.** Riziko je: zpráva „RIZIKO – ochrana dat“, zablokovaná akce, tajný údaj (heslo, klíč, karta, rodné číslo), selhání hooku (ochrana tehdy neproběhla), oslabená ochrana při startu (režim není „blokuj“, chybí `pravidla.local.json`). Napiš, co se stalo, co se nestalo a co má Tereza udělat. Nikdy to nezamlčuj ani nezlehčuj a po chybě hooku nepokračuj s citlivými daty. Běžné maskování osobního údaje stačí zmínit jednou větou.
 - Exporty z e-shopu nejdřív očisti: `python3 ochrana-dat/exporty.py data-private/<soubor>.csv`, pracuj jen s výsledkem v `data-cisty/`.
+- **Finanční čísla (tržby, náklady, marže, profity) jen jako poměry z brány** (Tereza, 11. 12. 2026: „musí to být absolutně zabezpečeno pro Claude i Claude Code“). Analýzy, reporty a dashboardy dělat nad tabulkou brány (plnění v %, meziročí, PNO, podíly), ne nad surovými tabulkami. Surové tabulky číst jen kvůli vzorcům; čísla v nich jsou tokeny `<CISLO_n>`, `<CASTKA_n>`, `<PROCENTO_n>`, neodhadovat je a nepočítat s nimi. Marže v procentech nikdy. Podrobnosti: `ochrana-dat/README.md`, kapitola 8.
 - Když chceš zjistit, jestli se něco dělo: `python3 ochrana-dat/prehled.py`.
 - Soukromí (nastaveno v `.claude/settings.json`): telemetrie, hlášení chyb, `/feedback`, `/share` a průzkumy jsou vypnuté. Transkripty nikam neposílej a neuváděj je v PR ani v Basecampu.
 

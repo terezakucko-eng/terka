@@ -43,6 +43,16 @@ Vlož do preferencí účtu nebo do instrukcí projektu, ve kterém s Claude pra
 - [ ] Cowork a desktopová aplikace mají přístup k tvým souborům a prohlížeči: povol jen složky, které mají povolené být, a nic jiného.
 - [ ] Přístup k počítači (computer use) zapínat jen na konkrétní úkol.
 
+## H. Finanční čísla: tržby, náklady, marže, profity (README, kapitola 8)
+Tady hooky nejsou, takže ochranu dělá jen to, k čemu má Claude přístup. Bez těchto kroků čte Claude na webu, v aplikaci i v dashboardu surová čísla.
+- [ ] Založit vyhrazený Google účet pro Claude (např. „ai-data@“). Konektory Google Disk, Sheets, Docs a Slides v Claude propojit **jen tímhle účtem**, ne svým.
+- [ ] Vyhrazený účet nesmí mít přístup k Avengers, finančnímu plánu, Power BI ani k fakturám. Sdílet s ním jen složku „Brána pro Claude“, a to jen ke čtení.
+- [ ] Nasadit bránu (`ochrana-dat/brana/Brana.gs`) pod svým účtem nebo pod účtem pro finance, vyplnit Vlastnosti skriptu, spustit `spustitBranu()` a `nastavSpousteni()`.
+- [ ] Dashboardy a artifacty v Claude číst jen z tabulky brány. Přehled se skutečnými korunami pro board patří mimo Claude (reporting appka ve Firebase, data jdou z Googlu rovnou, ne přes Claude).
+- [ ] V administraci organizace (Team/Enterprise) zakázat ostatním propojovat Google konektory vlastním účtem.
+- [ ] Do chatu a příloh nevkládat čísla z Avengers ani screenshoty s nimi. Poměry (plnění v %, meziročí, PNO) jsou v pořádku.
+- [ ] V Claude Code nastavit proměnnou prostředí `OCHRANA_BRANA` (ID tabulky brány), jinak hook při každém startu hlásí oslabenou ochranu.
+
 ---
 
 Poslední kontrola: ____________  Provedla: ____________

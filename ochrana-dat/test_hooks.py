@@ -23,6 +23,7 @@ class Hook(unittest.TestCase):
             "OCHRANA_MAPA": str(d / "mapa.json"),
             "OCHRANA_LOG": str(self.log),
             "OCHRANA_PRAVIDLA_LOKALNI": str(d / "neexistuje.json"),
+            "OCHRANA_BRANA": "test-brana",  # brána nastavená; chybějící bránu testuje test_cisla.py
         }
         self.env.pop("OCHRANA_REZIM", None)
         self.env.pop("OCHRANA_JMENA_HASHE", None)
