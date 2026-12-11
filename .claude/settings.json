@@ -81,7 +81,11 @@
       "mcp__Gmail__list_labels",
       "mcp__Gmail__label_thread",
       "mcp__Gmail__unlabel_thread",
-      "mcp__Gmail__create_label"
+      "mcp__Gmail__create_label",
+      "mcp__Gmail__create_draft",
+      "mcp__Gmail__update_draft",
+      "mcp__Gmail__get_draft",
+      "mcp__Gmail__list_drafts"
     ],
     "deny": [
       "Read(**/.env)",
@@ -93,18 +97,23 @@
       "Read(./ochrana-dat/.mapa/**)",
       "Read(./ochrana-dat/pravidla.local.json)",
       "Bash(printenv *)",
-      "Bash(env)"
-    ],
-    "ask": [
+      "Bash(env)",
       "mcp__Gmail__send_message",
       "mcp__Gmail__reply",
       "mcp__Gmail__forward",
+      "mcp__Google_Calendar__respond_to_event"
+    ],
+    "ask": [
       "mcp__Gmail__trash_message",
       "mcp__Gmail__trash_thread",
       "mcp__Google_Drive__share_file",
       "mcp__Google_Drive__trash_file",
       "mcp__Gmail__download_gmail_attachment",
-      "mcp__Google_Drive__download_file_content"
+      "mcp__Google_Drive__download_file_content",
+      "mcp__Google_Calendar__create_event",
+      "mcp__Google_Calendar__update_event",
+      "mcp__Google_Calendar__delete_event",
+      "mcp__Gmail__delete_draft"
     ]
   },
   "env": {

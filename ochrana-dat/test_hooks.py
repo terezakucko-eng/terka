@@ -117,6 +117,26 @@ class Odchozi(Hook):
         self.assertIsNone(self.spust("odchozi", {"tool_name": "mcp__Gmail__create_draft", "tool_input": {"to": "x"}})[0])
 
 
+class Odeslani(Hook):
+    def test_odeslani_je_zablokovane_vzdy_i_pri_vypnute_ochrane(self):
+        for nastroj in ("mcp__Gmail__send_message", "mcp__Gmail__reply", "mcp__Gmail__forward",
+                        "mcp__Google_Calendar__respond_to_event"):
+            for env in ({}, {"OCHRANA_REZIM": "vypnuto"}):
+                vyst, _ = self.spust("odchozi", {"tool_name": nastroj, "tool_input": {"to": "x"}}, **env)
+                self.assertEqual(vyst["hookSpecificOutput"]["permissionDecision"], "deny", nastroj)
+                self.assertIn("koncept", vyst["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_koncept_se_vytvorit_smi(self):
+        self.assertIsNone(self.spust("odchozi", {"tool_name": "mcp__Gmail__create_draft", "tool_input": {"to": "x"}})[0])
+
+    def test_nastaveni_odeslani_je_v_deny_a_koncepty_v_allow(self):
+        cfg = json.loads((HOOK.parent.parent / "settings.json").read_text(encoding="utf-8"))["permissions"]
+        for nastroj in ("mcp__Gmail__send_message", "mcp__Gmail__reply", "mcp__Gmail__forward"):
+            self.assertIn(nastroj, cfg["deny"])
+            self.assertNotIn(nastroj, cfg["ask"])
+        self.assertIn("mcp__Gmail__create_draft", cfg["allow"])
+
+
 class Kontrola(Hook):
     def zakazano(self, vyst):
         return vyst is not None and vyst["hookSpecificOutput"]["permissionDecision"] == "deny"

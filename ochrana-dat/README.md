@@ -35,7 +35,7 @@ Tajemství, platební karty a rodná čísla se nikdy neposílají a nejde je po
 
 - Do modelu se dostanou jen tokeny (`<EMAIL_1>`, `<OSOBA_2>`). Stejná hodnota má vždy stejný token, takže Claude pozná, že jde o tutéž osobu.
 - Odpověď s tokeny se k tobě dostane a při volání nástroje (koncept e-mailu, zápis na Disk) se tokeny vrátí na skutečné hodnoty. Ven se tedy pošle správný e-mail, ale model skutečnou adresu nikdy neviděl.
-- Odeslání, přeposlání, sdílení a mazání je v `ask`, takže vždy potvrzuješ ty.
+- **Odeslání a přeposlání e-mailu a odpověď na pozvánku jsou v `deny` a hook je navíc blokuje (od 11. 12. 2026).** Vzniká jen koncept, který odešleš sama v mailu nebo v Basecampu. Sdílení a mazání je v `ask`, takže vždy potvrzuješ ty.
 - Prompt nejde hookem přepsat, jen zablokovat. Proto dostaneš čistou verzi k odeslání. Původní text se v hlášce neopakuje.
 
 ### Co se zachytí
@@ -100,7 +100,7 @@ Princip nejmenších práv: každý agent dostane jen konektory a třídy dat, k
 | Grafik / briefy a kontrola grafiky | ne | čtení a zápis (složka kampaně) | ne | ne | zelená | |
 | Plánovač kampaní | ne | čtení | čtení | čtení | zelená + oranžová | |
 | Performance / reporty | ne | čtení exportů | čtení | ne | oranžová (agregace) | exporty bez jmen, ID zahashovat |
-| E-mail / CRM | čtení štítku, koncepty | ne | ne | ne | oranžová, červená jen přes tokeny | odeslání vždy potvrzuje člověk |
+| E-mail / CRM | čtení štítku, koncepty | ne | ne | ne | oranžová, červená jen přes tokeny | odeslání zablokováno, vzniká jen koncept, odešle člověk |
 | Partnerství / PR | koncepty | čtení | ne | čtení | oranžová | |
 | Koordinátor | ne | čtení | čtení | čtení | zelená + oranžová | deleguje, nic nepíše ven |
 
