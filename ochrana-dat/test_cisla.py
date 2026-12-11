@@ -49,6 +49,17 @@ class CastkyVTextu(Zaklad):
                      "x(p.plan) + 1500"]:
             self.assertEqual(self.scrub(text), text, text)
 
+    def test_nasobeni_sta_pro_procenta_neni_castka(self):
+        # Výpočet procent v kódu a ve vzorcích: znak × a ÷ stejně jako * a /. Dřív to hook bral jako částku.
+        for text in ["plnění_planu = skutecnost ÷ plan × 100", "PNO = naklady / trzba × 100", "pct = zisk × 100 / trzba",
+                     "podil = tržba_kanalu ÷ tržba_celkem × 100", "plan × 100"]:
+            self.assertEqual(self.scrub(text), text, text)
+
+    def test_nasobeni_nesmi_schovat_skutecnou_castku(self):
+        # Věta s částkou za slovem a měnou se maskuje dál, i když se v textu objeví ×.
+        self.assertIn("<CASTKA_", self.scrub("Rozpočet 199 000 Kč, formát 1066 × 1600 px"))
+        self.assertIn("<CASTKA_", self.scrub("tržba za prosinec 38,3 mil. Kč"))
+
     def test_obnova_vraci_puvodni_castku(self):
         text = "Rozpočet 199 000 Kč a tržba 38,3 mil. Kč"
         cisty = self.scrub(text)
