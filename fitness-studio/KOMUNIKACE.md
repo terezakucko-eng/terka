@@ -21,6 +21,7 @@ Inspirace, ke které se studio hlásí – Beto Perez, zakladatel Zumby:
 - Zábavně, ne suše – ať má člověk po přečtení chuť zvednout zadek a přijít. U lekce nevypisujeme cviky, ale její kouzlo a pocit, se kterým se odchází.
 - Bez opakování slov a bez nepřesných nebo trapných formulací.
 - Píšeme hlavně ženám (ženský rod); systémové texty pro všechny („přihlášená/ý“).
+- **Zprávy od Terezy píšeme vždy za ni, v 1. osobě** (přání Terezy 11. 12. 2026): WhatsApp, e-maily, pozvánky a omluvy, které posílá, zní „omlouvám se“, „těším se na tebe“, „zvu tě“, „zrušila jsem“ (ženský rod), ne „omlouváme se / těšíme se“. Podpis „Tereza“.
 
 ## Jak mluvíme o lekcích
 
