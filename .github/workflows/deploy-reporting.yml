@@ -1,0 +1,57 @@
+name: reporting deploy
+
+# Publishes the reporting dashboard to Firebase Hosting (site target "reporting" in the
+# publikacni-plan project) whenever main changes. Uses the same FIREBASE_SERVICE_ACCOUNT secret
+# as the publication plan; without it the job is skipped instead of failing.
+# Deploys hosting only - Firestore rules are owned and deployed by publikacni-plan.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'reporting/**'
+      - '.github/workflows/deploy-reporting.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-reporting
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+    defaults:
+      run:
+        working-directory: reporting
+    steps:
+      - name: No deploy key yet
+        if: env.HAS_KEY != 'true'
+        working-directory: .
+        run: echo "::notice::FIREBASE_SERVICE_ACCOUNT is not set, skipping the deploy (see reporting/README.md)."
+      - uses: actions/checkout@v4
+        if: env.HAS_KEY == 'true'
+      - uses: actions/setup-node@v4
+        if: env.HAS_KEY == 'true'
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: reporting/package-lock.json
+      - run: npm ci
+        if: env.HAS_KEY == 'true'
+      - run: npm test
+        if: env.HAS_KEY == 'true'
+      - run: npm run build
+        if: env.HAS_KEY == 'true'
+      - uses: google-github-actions/auth@v2
+        if: env.HAS_KEY == 'true'
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Create the hosting site on first deploy
+        if: env.HAS_KEY == 'true'
+        run: |
+          SITE=$(node -p "require('./.firebaserc').targets['publikacni-plan'].hosting.reporting[0]")
+          npx -y firebase-tools@14 hosting:sites:get "$SITE" --project publikacni-plan --non-interactive >/dev/null 2>&1 \
+            || npx -y firebase-tools@14 hosting:sites:create "$SITE" --project publikacni-plan --non-interactive
+      - run: npx -y firebase-tools@14 deploy --only hosting:reporting --project publikacni-plan --non-interactive
+        if: env.HAS_KEY == 'true'
