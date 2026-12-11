@@ -235,6 +235,12 @@ Když krok 2 nefunguje (v kontextu jsou skutečné adresy), hook nemá na výstu
 - Údržba vzorců v Avengers jde dál: Claude vidí vzorce a strukturu, hodnoty jako tokeny.
 - Pseudonymizace není anonymizace: tokeny se dají vrátit jen přes mapu v `.mapa/`, kterou Claude nečte. Poměry samy nic neprozradí, dokud nejsou spojené s jedinou známou částkou (třeba z výroční zprávy). Proto se částky do Claude nevkládají ani ručně.
 
+### Zdroje a základ čísel (Tereza, 11. 12. 2026)
+- **Tržby i náklady jsou bez DPH**: tržba z Management overview v Power BI, `Sales est` v exportu `data` i náklady (Google Ads, Heureka, Zboží, Sklik, Srovnáme). PNO a podíly kanálů tak mají stejný základ.
+- **Co jde z Power BI do Avengers** (výčet bez čísel): Management overview (denní tržba po trzích, denní plán, návštěvy, vyfakturované objednávky, hrubá marže GM1, podle data zdanitelného plnění), stránka Google Analytics (odhad tržeb a návštěv po kanálech), náklady mimo Google Ads od 1. dne měsíce, objednávky od 1. dne bez dobropisů, loňská data. Export `data` (listy Data CZ a Data SK) obsahuje i sloupce hrubého zisku (GP est), které reporting nečte.
+- **Do Claude smí jen poměry** z brány: plnění plánu, meziročí, podíly, PNO, konverzní poměr. Z GM1 jen plnění plánu a meziročí, nikdy marže v % a nikdy sloupce hrubého zisku.
+- **Export z Power BI dělá člověk nebo automat mimo Claude** (zadání pro IT: Power Automate nebo stránkovaný report, vyhrazená složka na Disku bez sdílení s účtem pro Claude). Claude in Chrome ani Computer use Power BI neproklikávají, vidí tam skutečná čísla a hooky v prohlížeči nefungují.
+
 ### Nastavení
 1. Vytvořit tabulku „Brána pro Claude“ a nový Apps Script projekt pod svým účtem, vložit `brana/Brana.gs`.
 2. Vlastnosti skriptu: `BRANA_CIL` (ID tabulky brány), `ZDROJ_AVENGERS` (ID Avengers), `BRANA_KATALOG` (obsah `brana/katalog.example.json`, upravený podle potřeby), případně `BRANA_HODINA`.
