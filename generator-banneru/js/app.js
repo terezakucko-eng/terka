@@ -155,7 +155,7 @@
     const items = textChecks(lang).concat(lastInfo.warn.map((w) => ['warn', w]));
     if (!f.txt) items.unshift(['ok', f.id === 'google' ? 'Bez textu, slevy, ceny a loga: pravidla Google pro titulní fotku.' : 'Bez textu a bez loga, jen scéna a pusinka se slevou.']);
     if (!IMGS.some((i) => i.el && !i.bg)) items.push(['warn', 'Scéna je prázdná. Nahraj produkty bez pozadí v záložce Scéna.']);
-    if (S.brand === 'rs' && S.slon.rs !== 'none' && S.lampa && S.lampa !== 'none') items.push(['warn', 'Oficiální slon už lampu drží. Druhá lampa vedle něj je navíc, nech jen jednu.']);
+    if (S.brand === 'rs' && S.slon.rs !== 'none' && S.slon.rs !== 's-darkem' && S.lampa && S.lampa !== 'none') items.push(['warn', 'Oficiální slon už lampu drží. Druhá lampa vedle něj je navíc, nech jen jednu.']);
     if (S.brand === 'rs') {
       const C = combo(), lum = (h) => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
       if (C.kiss && Math.abs(lum(C.kiss) - lum(C.bg)) < 0.03 && Math.abs(lum(C.kiss2 || C.kiss) - lum(C.bg2 || C.bg)) < 0.03) items.push(['warn', 'Pusinka v pozadí skoro splývá s pozadím (visualbook: nedostatečný kontrast).']);
@@ -323,7 +323,7 @@
   $('#shadow').addEventListener('change', (e) => { S.shadow = e.target.checked; rerender(); });
   function buildSlon() {
     const sel = $('#slon'); sel.textContent = '';
-    const opts = S.brand === 'ks' ? [['none', 'Bez maskota'], ['maskot', 'Maskot (3D kondom v brýlích)']] : [['none', 'Bez slona'], ['zakladni', 'Slon v základní variantě (s lampou)'], ['s-pomuckou', 'Slon s pomůckou (s lampou)']];
+    const opts = S.brand === 'ks' ? [['none', 'Bez maskota'], ['maskot', 'Maskot (3D kondom v brýlích)']] : [['none', 'Bez slona'], ['zakladni', 'Slon v základní variantě (s lampou)'], ['s-pomuckou', 'Slon s pomůckou (s lampou)'], ['s-darkem', 'Slon v základní variantě s dárkem (bez kouře, lampy a pařezu)']];
     opts.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); });
     sel.value = S.slon[S.brand] || 'none';
     $('#slonLbl').textContent = S.brand === 'ks' ? 'Maskot' : 'Slon';
@@ -618,7 +618,7 @@
   async function start() {
     refreshBrand(); buildImgList();
     const names = ['logo-radek', 'logo-dvaradky', 'logo-symbol', 'logo-radek-sk', 'logo-radek-bila', 'logo-radek-bila-sk'];
-    const files = names.map((n) => [n, `assets/${n}.svg`]).concat([['slon-zakladni', 'assets/slon-zakladni.svg'], ['slon-s-pomuckou', 'assets/slon-s-pomuckou.svg'], ['ks-maskot', 'assets/ks-maskot.webp'], ['lampa-v1', 'assets/lampa-v1.svg'], ['lampa-v2', 'assets/lampa-v2.svg'], ['lampa-v3', 'assets/lampa-v3.svg']]);
+    const files = names.map((n) => [n, `assets/${n}.svg`]).concat([['slon-zakladni', 'assets/slon-zakladni.svg'], ['slon-s-pomuckou', 'assets/slon-s-pomuckou.svg'], ['slon-s-darkem', 'assets/slon-s-darkem.webp'], ['ks-maskot', 'assets/ks-maskot.webp'], ['lampa-v1', 'assets/lampa-v1.svg'], ['lampa-v2', 'assets/lampa-v2.svg'], ['lampa-v3', 'assets/lampa-v3.svg']]);
     await Promise.all(files.map(async ([k, src]) => { A[k] = await loadImg(src); }));
     IMGS = [];
     for (const m of (S.imgMeta || [])) { const c = await imgFor(m); if (c) IMGS.push(Object.assign({}, m, c)); }
