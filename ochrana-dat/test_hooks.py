@@ -256,6 +256,15 @@ class Upozorneni(Hook):
     def test_stav_nevari_kdyz_jsou_jmena_v_promenne_prostredi(self):
         self.assertIsNone(self.spust("stav", {}, OCHRANA_JMENA="Dvořák*; ACME s.r.o.")[0])
 
+    def test_stav_nevari_kdyz_je_seznam_jmen_vedome_vynechan(self):
+        self.assertIsNone(self.spust("stav", {}, OCHRANA_BEZ_SEZNAMU_JMEN="1")[0])
+        vyst, _ = self.spust("stav", {}, OCHRANA_BEZ_SEZNAMU_JMEN="0")  # jen hodnota 1 platí
+        self.assertIn("seznam jmen", vyst["systemMessage"])
+
+    def test_vedome_vynechani_seznamu_nezakryje_jine_oslabeni(self):
+        vyst, _ = self.spust("stav", {}, OCHRANA_BEZ_SEZNAMU_JMEN="1", OCHRANA_REZIM="vypnuto")
+        self.assertIn("režim ochrany", vyst["systemMessage"])
+
     def test_stav_nevari_kdyz_jsou_otisky_jmen(self):
         self.assertIsNone(self.spust("stav", {}, OCHRANA_JMENA_HASHE="0123456789abcdef")[0])
 
