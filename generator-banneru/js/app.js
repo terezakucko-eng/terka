@@ -94,7 +94,7 @@
   function combo() {
     if (S.brand !== 'rs') return presetOf();
     const L = look(), b = D.BG_OPTS.find((x) => x.id === L.bg) || D.BG_OPTS[0], k = D.KISS_OPTS.find((x) => x.id === L.kiss) || D.KISS_OPTS[1];
-    return { id: 'look', name: b.name + ' + ' + k.name, bg: b.c, bg2: b.c2 || null, grad: !!b.c2, kiss: k.c, kiss2: k.c2 || null, ko: L.ko != null ? L.ko : 1, dark: !!b.dark, t: b.dark ? D.DARK_TEXT : D.LIGHT_TEXT };
+    return { id: 'look', name: b.name + ' + ' + k.name, bg: b.c, bg2: b.c2 || null, grad: !!b.c2, kiss: k.c, kiss2: k.c2 || null, kdir: L.kdir || 'diag', kint: L.kint != null ? L.kint : (k.c2 ? 1 : 0), ko: L.ko != null ? L.ko : 1, dark: !!b.dark, t: b.dark ? D.DARK_TEXT : D.LIGHT_TEXT };
   }
   const lookEq = (a, b) => a && b && a.bg === b.bg && a.kiss === b.kiss && Math.abs((a.ko || 1) - (b.ko || 1)) < 0.01;
   const fmts = () => D.FORMATS.filter((f) => f.brand === S.brand);
@@ -412,7 +412,7 @@
         if (key === 'kiss' && o.c) { i.style.background = $('#bgPreview').dataset.bg || '#F0D6E9'; const k = document.createElement('b'); k.style.background = swCss(o); i.appendChild(k); }
         const n = document.createElement('span'); n.textContent = o.name;
         b.append(i, n);
-        b.addEventListener('click', () => { L[key] = o.id; if (key === 'bg') { const bo = o; if (bo.dark && L.kiss !== 'purpurova' && L.kiss !== 'none') { L.kiss = 'purpurova'; L.ko = 0.6; } if (!bo.dark && L.kiss === 'purpurova') { L.kiss = 'bila'; L.ko = 1; } } buildCombos(); rerender(); });
+        b.addEventListener('click', () => { L[key] = o.id; if (key === 'kiss') L.kint = o.c2 ? 1 : 0; if (key === 'bg') { const bo = o; if (bo.dark && L.kiss !== 'purpurova' && L.kiss !== 'none') { L.kiss = 'purpurova'; L.ko = 0.6; } if (!bo.dark && L.kiss === 'purpurova') { L.kiss = 'bila'; L.ko = 1; } } buildCombos(); rerender(); });
         box.appendChild(b);
       });
     };
@@ -421,7 +421,14 @@
     grid($('#bgOpts'), D.BG_OPTS, 'bg');
     grid($('#kissOpts'), D.KISS_OPTS.filter((k) => !k.darkOnly || bo.dark), 'kiss');
     $('#ko').value = Math.round((L.ko != null ? L.ko : 1) * 100); $('#koVal').textContent = $('#ko').value + ' %';
+    const kopt = D.KISS_OPTS.find((x) => x.id === L.kiss) || {}, kint = L.kint != null ? L.kint : (kopt.c2 ? 1 : 0);
+    $('#kint').value = Math.round(kint * 100); $('#kintVal').textContent = $('#kint').value + ' %';
+    document.querySelectorAll('#kdir button').forEach((b) => b.classList.toggle('on', b.dataset.dir === (L.kdir || 'diag')));
+    $('#kintHint').textContent = kopt.c2 ? 'Míchá barvu pusinky do druhé barvy přechodu.' : 'U plné barvy pusinka do druhé strany slábne až do průhledna.';
+    $('#kissGradWrap').hidden = !kopt.c;
   }
+  $('#kint').addEventListener('input', (e) => { look().kint = e.target.value / 100; $('#kintVal').textContent = e.target.value + ' %'; markCombos(); rerender(); });
+  document.querySelectorAll('#kdir button').forEach((b) => b.addEventListener('click', () => { look().kdir = b.dataset.dir; document.querySelectorAll('#kdir button').forEach((x) => x.classList.toggle('on', x === b)); rerender(); }));
   $('#ko').addEventListener('input', (e) => { look().ko = e.target.value / 100; $('#koVal').textContent = e.target.value + ' %'; markCombos(); rerender(); });
   function markCombos() { document.querySelectorAll('#combos .combo').forEach((b) => { const c = brand().combos.find((x) => x.id === b.dataset.id); b.classList.toggle('on', S.brand === 'rs' ? lookEq(c && c.look, look()) : c && c.id === presetOf().id); }); }
   function buildCombos() {

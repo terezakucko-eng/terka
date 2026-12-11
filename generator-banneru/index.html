@@ -88,7 +88,17 @@
         <div class="sw-grid" id="bgOpts"></div>
         <div class="row-lbl">Rozmazaná pusinka <em>barva nebo přechod do světlejší</em></div>
         <div class="sw-grid" id="kissOpts"></div>
-        <label class="rng"><span>Krytí pusinky <b id="koVal">100 %</b></span><input id="ko" type="range" min="30" max="100" value="100"></label>
+        <div id="kissGradWrap">
+          <div class="row-lbl">Směr přechodu v pusince</div>
+          <div class="chips" id="kdir">
+            <button type="button" data-dir="diag">↗ Šikmo</button>
+            <button type="button" data-dir="lr">→ Zleva doprava</button>
+            <button type="button" data-dir="rl">← Zprava doleva</button>
+          </div>
+          <label class="rng"><span>Síla přechodu <b id="kintVal">100 %</b></span><input id="kint" type="range" min="0" max="100" value="100"></label>
+          <p class="hint" id="kintHint"></p>
+        </div>
+        <label class="rng"><span>Intenzita celé pusinky <b id="koVal">100 %</b></span><input id="ko" type="range" min="10" max="100" value="100"></label>
         <p class="hint">Visualbook: pusinka rozostřená do ztracena, bílá, barevná nebo s přechodem. Ne příliš sytá a s dostatečným kontrastem k pozadí.</p>
       </div>
       <p class="hint">Tlačítko je na světlém pozadí tmavé #240A49, na tmavém růžové #DC004E. Barvy se mění jen výběrem kombinace, aby banner vždy seděl s visualbookem.</p>
