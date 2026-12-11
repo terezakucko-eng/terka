@@ -77,13 +77,16 @@
   function kiss(ctx, F, C, ov, sc) {
     if (!F.kiss || !C.kiss) return;
     const [x0, y0, w, h] = F.kiss, x = x0 + (ov.dx || 0), y = y0 + (ov.dy || 0);
-    const bl = F.kissBlur || 33.5; // Figma: layer blur 67 (CSS 33,5 px), stejné na všech formátech šablony
+    // Visualbook › Grafické prvky › Rozostřená pusinka: rozostřit „do ztracena“, sílu přizpůsobit velikosti pusinky.
+    // Povolené příklady mají rozptyl ≈ 0,10–0,12 výšky pusinky, zakázaný „nedostatečně rozostřená“ ≈ 0,04 (změřeno 11. 12. 2026).
+    // Figma šablona má blur 67 (≈ 0,054 výšky), to je blízko zakázanému příkladu, proto platí visualbook.
+    const bl = 0.11 * h;
     ctx.save(); ctx.globalAlpha = C.ko;
     if (canBlur(ctx)) {
       ctx.filter = `blur(${bl * sc}px)`;
       ctx.translate(x, y); ctx.scale(w / 1484, h / 1000); ctx.fillStyle = C.kiss; ctx.fill(KISS);
     } else { // náhradní rozmazání (Safari): malé plátno roztažené na velikost
-      const k = 10, oc = document.createElement('canvas'); oc.width = Math.max(4, Math.round(w / k)); oc.height = Math.max(4, Math.round(h / k));
+      const k = Math.max(4, bl * 0.8), oc = document.createElement('canvas'); oc.width = Math.max(4, Math.round(w / k)); oc.height = Math.max(4, Math.round(h / k));
       const o = oc.getContext('2d'); o.scale(oc.width / 1484, oc.height / 1000); o.fillStyle = C.kiss; o.fill(KISS);
       ctx.imageSmoothingQuality = 'high'; ctx.drawImage(oc, x, y, w, h);
     }

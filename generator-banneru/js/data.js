@@ -78,7 +78,7 @@
       cta: { cx: 299.5, y: 663, h: 56, fs: 24, px: 28, maxW: 535 } },
     note: 'Vše na střed, tlačítko na středu nad tečkami posuvníku, scéna končí nejpozději y 636.' });
   add({ id: 'hp-s', ch: 'hp', folder: 'HP', name: 'HP malý (390 × 200)', W: 390, H: 200, brand: 'rs', langs: 'all', maxKB: 200, off: true,
-    kiss: [136, -19, 384, 261], kissBlur: 11.55, label: [155, 94, 114], labelBy: { cz: [155, 94, 114], sk: [142, 101, 114] }, scene: { cx: 318, bottom: 200, h: 175 },
+    kiss: [136, -19, 384, 261], label: [155, 94, 114], labelBy: { cz: [155, 94, 114], sk: [142, 101, 114] }, scene: { cx: 318, bottom: 200, h: 175 },
     txt: { mode: 'grid', al: 'L', x: 16, maxW: 215,
       kick: { fs: 10, base: 27 }, h: { fs: 24, lh: 26, base: 56, max: 2 }, sub: { fs: 12, lh: 15, gap: 22 },
       cta: { x: 16, y: 148, h: 36, fs: 14, px: 26, maxW: 215 } },
@@ -122,7 +122,7 @@
     txt: { mode: 'grid', al: 'L', x: 48, maxW: 560, kick: null, h: { fs: 64, lh: 70, base: 107, max: 2 }, sub: { fs: 26, lh: 32, gap: 46, font: 'kick' },
       cta: { x: 48, y: 296, h: 56, fs: 24, px: 28, maxW: 560 } }, note: 'Podle Flash sale 12/2026: bez nadtitulku, podnadpis jako krátký řádek s datem.' });
   add({ id: 'nlm', ch: 'newsletter', folder: 'Newsletter', name: 'Newsletter hlavní', W: 1280, H: 1800, brand: 'rs', langs: 'czsk', maxKB: 400, off: true,
-    kiss: [-100, 760, 1480, 1000], kissBlur: 56, label: null, scene: { cx: 640, bottom: 1560, h: 820 },
+    kiss: [-100, 760, 1480, 1000], label: null, scene: { cx: 640, bottom: 1560, h: 820 },
     txt: { mode: 'grid', al: 'C', x: 640, maxW: 1120, kick: { fs: 54, base: 128 }, h: { fs: 160, lh: 176, base: 309, max: 3 }, sub: { fs: 48, lh: 62, gap: 126 },
       cta: { cx: 640, y: 1584, h: 136, fs: 60, px: 80, maxW: 1120 } }, note: 'Podle Flash sale 12/2026.' });
   add({ id: 'kat', ch: 'newsletter', folder: 'Kategorie', name: 'Banner kategorie', W: 870, H: 435, brand: 'rs', langs: 'czsk', maxKB: 300, off: true,
