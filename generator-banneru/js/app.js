@@ -404,10 +404,36 @@
       if (meta && meta.cm > 0) it.cm = meta.cm;
       IMGS.push(it); IMGCACHE.set(id, { el, url });
       idb.put(id, file); n++;
+      if (!(it.cm > 0)) ASK.push(it);
     }
-    buildImgList(); rerender();
+    buildImgList(); rerender(); nextAsk();
     return n;
   }
+  // Po vložení produktu se generátor hned zeptá na délku v cm (Tereza 12. 12. 2026).
+  const ASK = [];
+  function nextAsk() {
+    const f = $('#askCm');
+    while (ASK.length && !IMGS.includes(ASK[0])) ASK.shift();
+    const it = ASK[0];
+    if (!it) { f.hidden = true; return; }
+    const tab = document.querySelector('.tabs button[data-tab="scena"]'); if (tab && !tab.classList.contains('on')) tab.click();
+    $('#askImg').src = it.url || (it.el && it.el.src) || '';
+    $('#askLbl').textContent = 'Jak je dlouhý „' + it.name + '“?';
+    $('#askVal').value = ''; f.hidden = false;
+    setTimeout(() => { $('#askVal').focus(); f.scrollIntoView({ block: 'nearest' }); }, 0);
+  }
+  $('#askCm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const it = ASK[0]; const v = parseFloat(String($('#askVal').value).replace(',', '.'));
+    if (!it) return nextAsk();
+    if (!(v > 0 && v < 400)) { status('Napiš délku v cm, třeba 19,5. Nebo klikni na Přeskočit.'); $('#askVal').focus(); return; }
+    it.cm = Math.round(v * 10) / 10; ASK.shift();
+    const prods = IMGS.filter((i) => !i.bg);
+    if (!S.realSize && prods.every((i) => i.cm > 0)) { S.realSize = true; $('#realSize').checked = true; }
+    status(`Délka ${String(it.cm).replace('.', ',')} cm uložena.` + (S.realSize ? ' Produkty jsou ve skutečném poměru.' : ' Skutečné velikosti se zapnou, až budou mít délku všechny produkty.'));
+    buildImgList(); syncSize(); rerender(); nextAsk();
+  });
+  $('#askSkip').addEventListener('click', () => { ASK.shift(); nextAsk(); });
   // --- Z e-shopu: balíček ze záložky, adresa obrázku, nebo zkopírovaná stránka ---
   const IMG_URL = /^https?:\/\/\S+\.(png|jpe?g|webp|gif|avif)(\?\S*)?$/i;
   const bestVariant = (u) => u.replace(/(\/content\/images\/product\/)[^/]+\//, '$1detail-popup/').replace(/(product-gallery-fe\/)(main|mobile)\//, '$1popup/');
@@ -455,21 +481,12 @@
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
     const cd = e.clipboardData; if (!cd) return;
     const files = [...cd.files].filter((f) => f.type.startsWith('image/'));
-    if (files.length) { e.preventDefault(); addFiles(files); return; }
+    if (files.length) { e.preventDefault(); addFiles(files.map((f, k) => (/^image\.\w+$/i.test(f.name) || !f.name ? new File([f], 'Produkt ' + (IMGS.filter((i) => !i.bg).length + k + 1), { type: f.type }) : f))); return; }
     const text = cd.getData('text/plain'), html = cd.getData('text/html');
     if (text.includes('"rsgen"') || IMG_URL.test(text.trim().split(/\s+/)[0] || '') || /product-gallery-fe|content\/images\/product/.test(html)) {
       e.preventDefault(); handlePaste(text, html);
     }
   });
-  if (window.GB_ZALOZKA) {
-    const code = 'javascript:' + encodeURIComponent('(' + window.GB_ZALOZKA.toString() + ')()');
-    const zl = $('#zalLink'); zl.href = code;
-    zl.addEventListener('click', (e) => { e.preventDefault(); status('Tlačítko nepotřebuje kliknutí: přetáhni ho myší do lišty záložek v prohlížeči.'); });
-    $('#zalCopy').addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(code); status('Kód záložky je zkopírovaný. V prohlížeči přidej novou záložku a kód vlož místo adresy.'); }
-      catch (e) { window.prompt('Zkopíruj kód záložky (Ctrl+C):', code); }
-    });
-  }
   $('#upl').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
   const drop = $('#drop');
   ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));

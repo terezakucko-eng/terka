@@ -148,9 +148,15 @@ label.btn{display:inline-flex;align-items:center}
 .kimg{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .kimg img{width:64px;height:44px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
 .kimg .btn.small{margin:0}
-.eshop{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
-.eshop ol.hint{margin:4px 0 6px;padding-left:18px}.eshop ol.hint li{margin:3px 0}
-a.zal{display:inline-block;padding:2px 10px;border-radius:999px;background:#240A49;color:#fff;font-weight:700;text-decoration:none;cursor:grab}
 .linkbtn{border:0;background:none;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}
 .tr{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--panel2)}
 .tr .btn.small{margin:0 0 4px}
+.ask{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center;margin:10px 0;padding:10px;border:2px solid #DC004E;border-radius:12px;background:var(--bg)}
+.ask[hidden]{display:none}
+.ask img{width:64px;height:64px;object-fit:contain;border-radius:8px;background:repeating-conic-gradient(#0000 0 25%,#8881 0 50%) 0 0/12px 12px}
+.ask label{font-weight:700;display:block;margin-bottom:4px;overflow-wrap:anywhere}
+.ask-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ask-row input{width:90px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:16px}
+.ask-row .btn.small{margin:0}
+.ask small{color:var(--mut);font-size:12px}
+.how{margin:6px 0 4px}
