@@ -299,6 +299,58 @@
     status('Typ pusinky a číslo jsou ve všech jazycích. Slovo („SLEVA“, „ZĽAVA“…) zůstává podle jazyka.'); rerender();
   });
 
+  // ---------- automatický překlad (Claude přes capability sample) ----------
+  const TR_RULES = {
+    SK: 'slovenčina; tykanie; tlačidlo začína „CHCEM“; dátum ako „31. 12. 2026“',
+    HU: 'maďarština; tegezés; tlačítko jako krátká výzva v 1. osobě (např. „KÉREM …“ nebo „AKAROK …“, vyber přirozenější); datum „2026. 12. 31.“',
+    RO: 'rumunština; tykání („tu“), s diakritikou ș ț; tlačítko v 1. osobě („VREAU …“); datum „31.12.2026“',
+    SI: 'slovinština; tykání; tlačítko v 1. osobě („ŽELIM …“ nebo „HOČEM …“); datum „31. 12. 2026“',
+    HR: 'chorvatština; tykání; tlačítko v 1. osobě („ŽELIM …“); datum „31. 12. 2026.“',
+    BG: 'bulharština (cyrilice); tykání; tlačítko v 1. osobě („ИСКАМ …“); datum „31.12.2026 г.“',
+  };
+  let SAMPLER = null;
+  (async () => {
+    try { SAMPLER = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (e) { SAMPLER = null; }
+    if (SAMPLER) $('#trBox').hidden = false;
+  })();
+  $('#btnTr').addEventListener('click', async () => {
+    const src = S.T.CZ;
+    if (!src || !(src.h || src.kick || src.sub || src.cta).trim()) { status('Nejdřív napiš texty v CZ.'); return; }
+    const all = D.LANGS.map((l) => l.code).filter((c) => (!brand().langs || brand().langs.includes(c)) && c !== 'CZ' && TR_RULES[c]);
+    const btn = $('#btnTr'); btn.disabled = true; const old = btn.textContent; btn.textContent = 'Překládám…';
+    status('Překládám do ' + all.join(', ') + '… (může to trvat i minutu)');
+    const prompt = [
+      'Jsi seniorní copywriter e-shopu ' + (S.brand === 'ks' ? 'Kondomshop (kondomy a lubrikanty)' : 'Růžový slon (erotické zboží pro dospělé)') + '. Přelož texty reklamního banneru z češtiny.',
+      'Tón značky: otevřeně, s respektem, bez studu, konkrétní přínos, nic infantilního ani vulgárního. Žádné slovo „džin“ ani jeho překlad. Nepiš „loni“ ani „letos“.',
+      'Nepřekládej doslova, ale jako rodilý copywriter: stejný význam a pointa, přirozeně, krátce. Každý text max. o 15 % delší než český originál.',
+      'Nadpis (h): zachovej rozdělení na řádky (znak \\n v JSON), stejný počet řádků. Čísla a % ponech, datum převeď do místního formátu. Ceny v Kč nepřepočítávej, nech je a do pole "pozn" napiš, že je potřeba cena v místní měně.',
+      'Tlačítko (cta) je krátké, jen 2–3 slova.',
+      'Jazyky a pravidla:', ...all.map((c) => '- ' + c + ': ' + TR_RULES[c]),
+      '', 'České texty (JSON):', JSON.stringify({ kick: src.kick || '', h: src.h || '', sub: src.sub || '', cta: src.cta || '' }),
+      '', 'Odpověz jen JSON objektem ve tvaru {"SK":{"kick":"","h":"","sub":"","cta":"","pozn":""}, ...} pro jazyky ' + all.join(', ') + '. Prázdné české pole nech prázdné i v překladu. "pozn" vyplň jen když je něco potřeba zkontrolovat, jinak "".',
+    ].join('\n');
+    try {
+      const out = await SAMPLER.json(prompt, { modelTier: 'default' });
+      const done = [], notes = [];
+      all.forEach((c) => {
+        const r = out && out[c]; if (!r) return;
+        const T = S.T[c] || (S.T[c] = blankT(c));
+        ['kick', 'h', 'sub', 'cta'].forEach((k) => { T[k] = typeof r[k] === 'string' ? r[k].trim() : ''; });
+        T.num = src.num; T.pct = src.pct; T.labelMode = src.labelMode; if (!T.lw) T.lw = LANG[c].lab;
+        if (!S.langs.includes(c)) S.langs.push(c);
+        if (r.pozn && String(r.pozn).trim()) notes.push(c + ': ' + String(r.pozn).trim());
+        done.push(c);
+      });
+      S.langs.sort((a, b) => D.LANGS.findIndex((x) => x.code === a) - D.LANGS.findIndex((x) => x.code === b));
+      buildLangPick(); buildLangTabs(); fillTexts(); buildGallery(); rerender();
+      status(done.length ? 'Přeloženo: ' + done.join(', ') + '.' + (notes.length ? ' Zkontroluj: ' + notes.join(' · ') : ' Projdi je v záložkách jazyků.') : 'Překlad se nepovedl, zkus to znovu.');
+    } catch (e) {
+      const why = { not_granted: 'Překlady nejsou povolené (v okně s dotazem jsi dala Nepovolit). Povolíš je po obnovení stránky.', rate_limited: 'Moc požadavků najednou, zkus to za chvíli.' }[e && e.code];
+      status(why || 'Překlad se nepovedl' + (e && e.code ? ' (' + e.code + ')' : '') + '. Zkus to znovu.');
+      if (e && e.code === 'not_granted') $('#trBox').hidden = true;
+    } finally { btn.disabled = false; btn.textContent = old; }
+  });
+
   // ---------- scéna ----------
   function buildImgList() {
     const ul = $('#imgList'); ul.textContent = '';
@@ -340,22 +392,97 @@
       li.append(im, mid, x); ul.appendChild(li);
     });
   }
-  async function addFiles(files) {
+  async function addFiles(files, meta) {
+    let n = 0;
     for (const file of files) {
       if (!file.type.startsWith('image/')) continue;
       const id = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       const url = URL.createObjectURL(file), el = await loadImg(url);
-      if (!el) { status('Obrázek ' + file.name + ' se nepodařilo načíst.'); continue; }
-      IMGS.push({ id, name: file.name, rel: 1, bg: false, el, url }); IMGCACHE.set(id, { el, url });
-      idb.put(id, file);
+      const name = (meta && meta.name) || file.name || 'Obrázek';
+      if (!el) { status('Obrázek ' + name + ' se nepodařilo načíst.'); continue; }
+      const it = { id, name, rel: 1, bg: false, el, url };
+      if (meta && meta.cm > 0) it.cm = meta.cm;
+      IMGS.push(it); IMGCACHE.set(id, { el, url });
+      idb.put(id, file); n++;
     }
     buildImgList(); rerender();
+    return n;
+  }
+  // --- Z e-shopu: balíček ze záložky, adresa obrázku, nebo zkopírovaná stránka ---
+  const IMG_URL = /^https?:\/\/\S+\.(png|jpe?g|webp|gif|avif)(\?\S*)?$/i;
+  const bestVariant = (u) => u.replace(/(\/content\/images\/product\/)[^/]+\//, '$1detail-popup/').replace(/(product-gallery-fe\/)(main|mobile)\//, '$1popup/');
+  async function addFromUrl(u, meta) {
+    const fileName = decodeURIComponent((u.split('?')[0].split('/').pop()) || 'obrazek');
+    for (const cand of [...new Set([bestVariant(u), u])]) {
+      try {
+        const r = await fetch(cand, { mode: 'cors' });
+        if (!r.ok) continue;
+        const b = await r.blob();
+        if (!b.type.startsWith('image/')) continue;
+        return await addFiles([new File([b], fileName, { type: b.type })], meta || { name: fileName });
+      } catch (e) { /* zkusí další variantu */ }
+    }
+    status('Obrázek z adresy se nepodařilo stáhnout. Použij záložku „Do generátoru“, nebo fotku ulož a nahraj.');
+    return 0;
+  }
+  async function addFromPackage(p) {
+    try {
+      const [head, b64] = p.img.split(','), bin = atob(b64), arr = new Uint8Array(bin.length);
+      for (let k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+      const b = new Blob([arr], { type: (head.match(/data:([^;]+)/) || [])[1] || 'image/png' });
+      const n = await addFiles([new File([b], (p.name || 'produkt') + '.png', { type: b.type || 'image/png' })], { name: p.name, cm: p.cm });
+      if (!n) return;
+      const prods = IMGS.filter((i) => !i.bg);
+      if (p.cm > 0 && !S.realSize && prods.every((i) => i.cm > 0)) { S.realSize = true; $('#realSize').checked = true; buildImgList(); syncSize(); rerender(); }
+      status(p.cm > 0 ? `Vloženo: ${p.name}, délka ${String(p.cm).replace('.', ',')} cm.` : `Vloženo: ${p.name}. Délku na stránce nenašla, doplň ji ručně.`);
+    } catch (e) { status('Balíček z e-shopu se nepodařilo načíst. Zkus na e-shopu znovu „Zkopírovat do generátoru“.'); }
+  }
+  async function handlePaste(text, html) {
+    text = (text || '').trim();
+    if (text.startsWith('{') && text.includes('"rsgen"')) {
+      try { const p = JSON.parse(text); if (p.rsgen && p.img && /^data:image\//.test(p.img)) { await addFromPackage(p); return true; } } catch (e) { /* není balíček */ }
+    }
+    const urls = text.split(/\s+/).filter((u) => IMG_URL.test(u));
+    if (urls.length) { for (const u of urls) await addFromUrl(u); return true; }
+    if (html) {
+      const m = html.match(/https?:\/\/[^"'\s)]+?\/(?:content\/images\/product|product-gallery-fe)\/[^"'\s)]+?\.(?:png|jpe?g|webp)/i);
+      if (m) { await addFromUrl(m[0].replace(/&amp;/g, '&')); status('Fotka vložena. Délku v cm přes kopírování stránky nenajdu, použij záložku „Do generátoru“, nebo ji doplň ručně.'); return true; }
+    }
+    return false;
+  }
+  document.addEventListener('paste', async (e) => {
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    const cd = e.clipboardData; if (!cd) return;
+    const files = [...cd.files].filter((f) => f.type.startsWith('image/'));
+    if (files.length) { e.preventDefault(); addFiles(files); return; }
+    const text = cd.getData('text/plain'), html = cd.getData('text/html');
+    if (text.includes('"rsgen"') || IMG_URL.test(text.trim().split(/\s+/)[0] || '') || /product-gallery-fe|content\/images\/product/.test(html)) {
+      e.preventDefault(); handlePaste(text, html);
+    }
+  });
+  if (window.GB_ZALOZKA) {
+    const code = 'javascript:' + encodeURIComponent('(' + window.GB_ZALOZKA.toString() + ')()');
+    const zl = $('#zalLink'); zl.href = code;
+    zl.addEventListener('click', (e) => { e.preventDefault(); status('Tlačítko nepotřebuje kliknutí: přetáhni ho myší do lišty záložek v prohlížeči.'); });
+    $('#zalCopy').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(code); status('Kód záložky je zkopírovaný. V prohlížeči přidej novou záložku a kód vlož místo adresy.'); }
+      catch (e) { window.prompt('Zkopíruj kód záložky (Ctrl+C):', code); }
+    });
   }
   $('#upl').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
   const drop = $('#drop');
   ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
-  drop.addEventListener('drop', (e) => addFiles([...(e.dataTransfer ? e.dataTransfer.files : [])]));
+  drop.addEventListener('drop', (e) => {
+    const dt = e.dataTransfer; if (!dt) return;
+    const files = [...dt.files].filter((f) => f.type.startsWith('image/'));
+    if (files.length) { addFiles(files); return; }
+    const uri = (dt.getData('text/uri-list') || dt.getData('text/plain') || '').split(/\s+/).find((u) => /^https?:/.test(u));
+    const html = dt.getData('text/html'), src = (html.match(/<img[^>]+src="([^"]+)"/i) || [])[1];
+    const u = src && /^https?:/.test(src) ? src.replace(/&amp;/g, '&') : uri;
+    if (u) addFromUrl(u);
+  });
   $('#shadow').checked = S.shadow !== false;
   $('#shadow').addEventListener('change', (e) => { S.shadow = e.target.checked; rerender(); });
   $('#realSize').checked = !!S.realSize;
