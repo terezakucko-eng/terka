@@ -90,6 +90,7 @@
   // ---------- formáty ----------
   // mode 'grid' = zamčená mřížka (účaří), mode 'box' = šablona PPC (box nadpisu z Figmy).
   // langs: 'all' | 'czsk' | 'cz' | 'one' (jedna verze pro všechny trhy)
+  // Tereza 12. 12. 2026: Slovensko = web (HP) + Heureka, ostatní zahraničí = jen web (HP). Vše ostatní jen CZ.
   const F = [];
   const add = (o) => F.push(o);
 
@@ -141,20 +142,20 @@
   };
   ['h320x100', '300x300', '160x600', '970x210', '970x310', '200x200', '970x150'].forEach((t) => ppc('heureka', 'Heureka', t, 'czsk', t === 'h320x100' ? { skTpl: 'h320x100sk' } : null));
   ['480x300', 's728x90', '500x200', '720x1280', '300x600', '480x480', '160x600', '300x300', 's300x250', 's320x100', '970x210', '970x310'].forEach((t) => ppc('sklik', 'Sklik', t, 'cz'));
-  ['a728x90', '300x600', '160x600', 'a300x250', '336x280', '320x50', '468x60'].forEach((t) => ppc('affil', 'Affil', t, 'czsk'));
-  ppc('socky', 'Sociální sítě', '1440x1800', 'czsk', { name: 'IG/FB feed 1440 × 1800', maxKB: 1500 });
-  ppc('socky', 'Sociální sítě', '1080x1920', 'czsk', { name: 'Story 1080 × 1920', maxKB: 1500, note: 'Nic nad y 240, scéna a pusinka končí do y 1590 (pole pro odpověď).' });
+  ['a728x90', '300x600', '160x600', 'a300x250', '336x280', '320x50', '468x60'].forEach((t) => ppc('affil', 'Affil', t, 'cz'));
+  ppc('socky', 'Sociální sítě', '1440x1800', 'cz', { name: 'IG/FB feed 1440 × 1800', maxKB: 1500 });
+  ppc('socky', 'Sociální sítě', '1080x1920', 'cz', { name: 'Story 1080 × 1920', maxKB: 1500, note: 'Nic nad y 240, scéna a pusinka končí do y 1590 (pole pro odpověď).' });
 
   // 5. Newsletter a kategorie (rozložení z Flash sale 12/2026)
-  add({ id: 'nl', ch: 'newsletter', folder: 'Newsletter', name: 'Newsletter proužek', W: 1280, H: 400, brand: 'rs', langs: 'czsk', maxKB: 400,
+  add({ id: 'nl', ch: 'newsletter', folder: 'Newsletter', name: 'Newsletter proužek', W: 1280, H: 400, brand: 'rs', langs: 'cz', maxKB: 400,
     kiss: [700, -90, 700, 474], label: [608, 132, 308], scene: { cx: 1072, bottom: 410, h: 400 },
     txt: { mode: 'grid', al: 'L', x: 48, maxW: 560, kick: null, h: { fs: 64, lh: 70, base: 107, max: 2 }, sub: { fs: 26, lh: 32, gap: 46, font: 'kick' },
       cta: { x: 48, y: 296, h: 56, fs: 24, px: 28, maxW: 560 } }, note: 'Podle Flash sale 12/2026: bez nadtitulku, podnadpis jako krátký řádek s datem.' });
-  add({ id: 'nlm', ch: 'newsletter', folder: 'Newsletter', name: 'Newsletter hlavní', W: 1280, H: 1800, brand: 'rs', langs: 'czsk', maxKB: 400, off: true,
+  add({ id: 'nlm', ch: 'newsletter', folder: 'Newsletter', name: 'Newsletter hlavní', W: 1280, H: 1800, brand: 'rs', langs: 'cz', maxKB: 400, off: true,
     kiss: [-100, 760, 1480, 1000], label: null, scene: { cx: 640, bottom: 1560, h: 820 },
     txt: { mode: 'grid', al: 'C', x: 640, maxW: 1120, kick: { fs: 54, base: 128 }, h: { fs: 160, lh: 176, base: 309, max: 3 }, sub: { fs: 48, lh: 62, gap: 126 },
       cta: { cx: 640, y: 1584, h: 136, fs: 60, px: 80, maxW: 1120 } }, note: 'Podle Flash sale 12/2026.' });
-  add({ id: 'kat', ch: 'newsletter', folder: 'Kategorie', name: 'Banner kategorie', W: 870, H: 435, brand: 'rs', langs: 'czsk', maxKB: 300, off: true,
+  add({ id: 'kat', ch: 'newsletter', folder: 'Kategorie', name: 'Banner kategorie', W: 870, H: 435, brand: 'rs', langs: 'cz', maxKB: 300, off: true,
     kiss: [380, -40, 600, 406], label: null, scene: { cx: 650, bottom: 445, h: 400 },
     txt: { mode: 'grid', al: 'L', x: 44, maxW: 420, kick: { fs: 36, base: 84 }, h: { fs: 88, lh: 97, base: 190, max: 2 }, sub: { fs: 36, lh: 46, gap: 75 }, cta: null },
     note: 'Podle Flash sale 12/2026, bez tlačítka.' });
