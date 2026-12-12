@@ -152,3 +152,5 @@ label.btn{display:inline-flex;align-items:center}
 .eshop ol.hint{margin:4px 0 6px;padding-left:18px}.eshop ol.hint li{margin:3px 0}
 a.zal{display:inline-block;padding:2px 10px;border-radius:999px;background:#240A49;color:#fff;font-weight:700;text-decoration:none;cursor:grab}
 .linkbtn{border:0;background:none;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}
+.tr{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--panel2)}
+.tr .btn.small{margin:0 0 4px}

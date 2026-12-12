@@ -299,6 +299,58 @@
     status('Typ pusinky a číslo jsou ve všech jazycích. Slovo („SLEVA“, „ZĽAVA“…) zůstává podle jazyka.'); rerender();
   });
 
+  // ---------- automatický překlad (Claude přes capability sample) ----------
+  const TR_RULES = {
+    SK: 'slovenčina; tykanie; tlačidlo začína „CHCEM“; dátum ako „31. 12. 2026“',
+    HU: 'maďarština; tegezés; tlačítko jako krátká výzva v 1. osobě (např. „KÉREM …“ nebo „AKAROK …“, vyber přirozenější); datum „2026. 12. 31.“',
+    RO: 'rumunština; tykání („tu“), s diakritikou ș ț; tlačítko v 1. osobě („VREAU …“); datum „31.12.2026“',
+    SI: 'slovinština; tykání; tlačítko v 1. osobě („ŽELIM …“ nebo „HOČEM …“); datum „31. 12. 2026“',
+    HR: 'chorvatština; tykání; tlačítko v 1. osobě („ŽELIM …“); datum „31. 12. 2026.“',
+    BG: 'bulharština (cyrilice); tykání; tlačítko v 1. osobě („ИСКАМ …“); datum „31.12.2026 г.“',
+  };
+  let SAMPLER = null;
+  (async () => {
+    try { SAMPLER = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (e) { SAMPLER = null; }
+    if (SAMPLER) $('#trBox').hidden = false;
+  })();
+  $('#btnTr').addEventListener('click', async () => {
+    const src = S.T.CZ;
+    if (!src || !(src.h || src.kick || src.sub || src.cta).trim()) { status('Nejdřív napiš texty v CZ.'); return; }
+    const all = D.LANGS.map((l) => l.code).filter((c) => (!brand().langs || brand().langs.includes(c)) && c !== 'CZ' && TR_RULES[c]);
+    const btn = $('#btnTr'); btn.disabled = true; const old = btn.textContent; btn.textContent = 'Překládám…';
+    status('Překládám do ' + all.join(', ') + '… (může to trvat i minutu)');
+    const prompt = [
+      'Jsi seniorní copywriter e-shopu ' + (S.brand === 'ks' ? 'Kondomshop (kondomy a lubrikanty)' : 'Růžový slon (erotické zboží pro dospělé)') + '. Přelož texty reklamního banneru z češtiny.',
+      'Tón značky: otevřeně, s respektem, bez studu, konkrétní přínos, nic infantilního ani vulgárního. Žádné slovo „džin“ ani jeho překlad. Nepiš „loni“ ani „letos“.',
+      'Nepřekládej doslova, ale jako rodilý copywriter: stejný význam a pointa, přirozeně, krátce. Každý text max. o 15 % delší než český originál.',
+      'Nadpis (h): zachovej rozdělení na řádky (znak \\n v JSON), stejný počet řádků. Čísla a % ponech, datum převeď do místního formátu. Ceny v Kč nepřepočítávej, nech je a do pole "pozn" napiš, že je potřeba cena v místní měně.',
+      'Tlačítko (cta) je krátké, jen 2–3 slova.',
+      'Jazyky a pravidla:', ...all.map((c) => '- ' + c + ': ' + TR_RULES[c]),
+      '', 'České texty (JSON):', JSON.stringify({ kick: src.kick || '', h: src.h || '', sub: src.sub || '', cta: src.cta || '' }),
+      '', 'Odpověz jen JSON objektem ve tvaru {"SK":{"kick":"","h":"","sub":"","cta":"","pozn":""}, ...} pro jazyky ' + all.join(', ') + '. Prázdné české pole nech prázdné i v překladu. "pozn" vyplň jen když je něco potřeba zkontrolovat, jinak "".',
+    ].join('\n');
+    try {
+      const out = await SAMPLER.json(prompt, { modelTier: 'default' });
+      const done = [], notes = [];
+      all.forEach((c) => {
+        const r = out && out[c]; if (!r) return;
+        const T = S.T[c] || (S.T[c] = blankT(c));
+        ['kick', 'h', 'sub', 'cta'].forEach((k) => { T[k] = typeof r[k] === 'string' ? r[k].trim() : ''; });
+        T.num = src.num; T.pct = src.pct; T.labelMode = src.labelMode; if (!T.lw) T.lw = LANG[c].lab;
+        if (!S.langs.includes(c)) S.langs.push(c);
+        if (r.pozn && String(r.pozn).trim()) notes.push(c + ': ' + String(r.pozn).trim());
+        done.push(c);
+      });
+      S.langs.sort((a, b) => D.LANGS.findIndex((x) => x.code === a) - D.LANGS.findIndex((x) => x.code === b));
+      buildLangPick(); buildLangTabs(); fillTexts(); buildGallery(); rerender();
+      status(done.length ? 'Přeloženo: ' + done.join(', ') + '.' + (notes.length ? ' Zkontroluj: ' + notes.join(' · ') : ' Projdi je v záložkách jazyků.') : 'Překlad se nepovedl, zkus to znovu.');
+    } catch (e) {
+      const why = { not_granted: 'Překlady nejsou povolené (v okně s dotazem jsi dala Nepovolit). Povolíš je po obnovení stránky.', rate_limited: 'Moc požadavků najednou, zkus to za chvíli.' }[e && e.code];
+      status(why || 'Překlad se nepovedl' + (e && e.code ? ' (' + e.code + ')' : '') + '. Zkus to znovu.');
+      if (e && e.code === 'not_granted') $('#trBox').hidden = true;
+    } finally { btn.disabled = false; btn.textContent = old; }
+  });
+
   // ---------- scéna ----------
   function buildImgList() {
     const ul = $('#imgList'); ul.textContent = '';
