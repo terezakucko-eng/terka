@@ -109,9 +109,10 @@ def najdi_castky(text: str, cfg: dict) -> list[tuple[int, int]]:
                 pridej(m.start(), m.end())
     if slova:
         kontext = re.compile(
-            # Mezi slovem a číslem nesmí být znaky kódu a výrazů (násobení, závorky, přiřazení, porovnání),
-            # aby se nezablokoval běžný kód. Věty a tabulky („tržba za prosinec …“, „náklady: …“) projdou.
-            rf"(?i)(?:{'|'.join(slova)})[^\d\n*/()\[\]{{}};=<>+|&]{{0,30}}?(?<![\w.,])(?P<c>{_CISLO}){_NASOBEK}(?![\w%]|\s*%|\s*p\.\s?b)"
+            # Mezi slovem a číslem nesmí být znaky kódu a výrazů (násobení * i znak ×, dělení / i znak ÷, závorky,
+            # přiřazení, porovnání), aby se nezablokoval běžný kód a vzorce, které počítají procenta.
+            # Věty a tabulky („tržba za prosinec …“, „náklady: …“) projdou.
+            rf"(?i)(?:{'|'.join(slova)})[^\d\n*/()\[\]{{}};=<>+|&×÷]{{0,30}}?(?<![\w.,])(?P<c>{_CISLO}){_NASOBEK}(?![\w%]|\s*%|\s*p\.\s?b)"
         )
         for m in kontext.finditer(text):
             c = m.group("c")
