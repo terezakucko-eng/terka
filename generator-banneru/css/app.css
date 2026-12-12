@@ -148,3 +148,7 @@ label.btn{display:inline-flex;align-items:center}
 .kimg{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .kimg img{width:64px;height:44px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
 .kimg .btn.small{margin:0}
+.eshop{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.eshop ol.hint{margin:4px 0 6px;padding-left:18px}.eshop ol.hint li{margin:3px 0}
+a.zal{display:inline-block;padding:2px 10px;border-radius:999px;background:#240A49;color:#fff;font-weight:700;text-decoration:none;cursor:grab}
+.linkbtn{border:0;background:none;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}

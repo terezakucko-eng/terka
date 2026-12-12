@@ -340,22 +340,97 @@
       li.append(im, mid, x); ul.appendChild(li);
     });
   }
-  async function addFiles(files) {
+  async function addFiles(files, meta) {
+    let n = 0;
     for (const file of files) {
       if (!file.type.startsWith('image/')) continue;
       const id = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       const url = URL.createObjectURL(file), el = await loadImg(url);
-      if (!el) { status('Obrázek ' + file.name + ' se nepodařilo načíst.'); continue; }
-      IMGS.push({ id, name: file.name, rel: 1, bg: false, el, url }); IMGCACHE.set(id, { el, url });
-      idb.put(id, file);
+      const name = (meta && meta.name) || file.name || 'Obrázek';
+      if (!el) { status('Obrázek ' + name + ' se nepodařilo načíst.'); continue; }
+      const it = { id, name, rel: 1, bg: false, el, url };
+      if (meta && meta.cm > 0) it.cm = meta.cm;
+      IMGS.push(it); IMGCACHE.set(id, { el, url });
+      idb.put(id, file); n++;
     }
     buildImgList(); rerender();
+    return n;
+  }
+  // --- Z e-shopu: balíček ze záložky, adresa obrázku, nebo zkopírovaná stránka ---
+  const IMG_URL = /^https?:\/\/\S+\.(png|jpe?g|webp|gif|avif)(\?\S*)?$/i;
+  const bestVariant = (u) => u.replace(/(\/content\/images\/product\/)[^/]+\//, '$1detail-popup/').replace(/(product-gallery-fe\/)(main|mobile)\//, '$1popup/');
+  async function addFromUrl(u, meta) {
+    const fileName = decodeURIComponent((u.split('?')[0].split('/').pop()) || 'obrazek');
+    for (const cand of [...new Set([bestVariant(u), u])]) {
+      try {
+        const r = await fetch(cand, { mode: 'cors' });
+        if (!r.ok) continue;
+        const b = await r.blob();
+        if (!b.type.startsWith('image/')) continue;
+        return await addFiles([new File([b], fileName, { type: b.type })], meta || { name: fileName });
+      } catch (e) { /* zkusí další variantu */ }
+    }
+    status('Obrázek z adresy se nepodařilo stáhnout. Použij záložku „Do generátoru“, nebo fotku ulož a nahraj.');
+    return 0;
+  }
+  async function addFromPackage(p) {
+    try {
+      const [head, b64] = p.img.split(','), bin = atob(b64), arr = new Uint8Array(bin.length);
+      for (let k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+      const b = new Blob([arr], { type: (head.match(/data:([^;]+)/) || [])[1] || 'image/png' });
+      const n = await addFiles([new File([b], (p.name || 'produkt') + '.png', { type: b.type || 'image/png' })], { name: p.name, cm: p.cm });
+      if (!n) return;
+      const prods = IMGS.filter((i) => !i.bg);
+      if (p.cm > 0 && !S.realSize && prods.every((i) => i.cm > 0)) { S.realSize = true; $('#realSize').checked = true; buildImgList(); syncSize(); rerender(); }
+      status(p.cm > 0 ? `Vloženo: ${p.name}, délka ${String(p.cm).replace('.', ',')} cm.` : `Vloženo: ${p.name}. Délku na stránce nenašla, doplň ji ručně.`);
+    } catch (e) { status('Balíček z e-shopu se nepodařilo načíst. Zkus na e-shopu znovu „Zkopírovat do generátoru“.'); }
+  }
+  async function handlePaste(text, html) {
+    text = (text || '').trim();
+    if (text.startsWith('{') && text.includes('"rsgen"')) {
+      try { const p = JSON.parse(text); if (p.rsgen && p.img && /^data:image\//.test(p.img)) { await addFromPackage(p); return true; } } catch (e) { /* není balíček */ }
+    }
+    const urls = text.split(/\s+/).filter((u) => IMG_URL.test(u));
+    if (urls.length) { for (const u of urls) await addFromUrl(u); return true; }
+    if (html) {
+      const m = html.match(/https?:\/\/[^"'\s)]+?\/(?:content\/images\/product|product-gallery-fe)\/[^"'\s)]+?\.(?:png|jpe?g|webp)/i);
+      if (m) { await addFromUrl(m[0].replace(/&amp;/g, '&')); status('Fotka vložena. Délku v cm přes kopírování stránky nenajdu, použij záložku „Do generátoru“, nebo ji doplň ručně.'); return true; }
+    }
+    return false;
+  }
+  document.addEventListener('paste', async (e) => {
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    const cd = e.clipboardData; if (!cd) return;
+    const files = [...cd.files].filter((f) => f.type.startsWith('image/'));
+    if (files.length) { e.preventDefault(); addFiles(files); return; }
+    const text = cd.getData('text/plain'), html = cd.getData('text/html');
+    if (text.includes('"rsgen"') || IMG_URL.test(text.trim().split(/\s+/)[0] || '') || /product-gallery-fe|content\/images\/product/.test(html)) {
+      e.preventDefault(); handlePaste(text, html);
+    }
+  });
+  if (window.GB_ZALOZKA) {
+    const code = 'javascript:' + encodeURIComponent('(' + window.GB_ZALOZKA.toString() + ')()');
+    const zl = $('#zalLink'); zl.href = code;
+    zl.addEventListener('click', (e) => { e.preventDefault(); status('Tlačítko nepotřebuje kliknutí: přetáhni ho myší do lišty záložek v prohlížeči.'); });
+    $('#zalCopy').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(code); status('Kód záložky je zkopírovaný. V prohlížeči přidej novou záložku a kód vlož místo adresy.'); }
+      catch (e) { window.prompt('Zkopíruj kód záložky (Ctrl+C):', code); }
+    });
   }
   $('#upl').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
   const drop = $('#drop');
   ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
-  drop.addEventListener('drop', (e) => addFiles([...(e.dataTransfer ? e.dataTransfer.files : [])]));
+  drop.addEventListener('drop', (e) => {
+    const dt = e.dataTransfer; if (!dt) return;
+    const files = [...dt.files].filter((f) => f.type.startsWith('image/'));
+    if (files.length) { addFiles(files); return; }
+    const uri = (dt.getData('text/uri-list') || dt.getData('text/plain') || '').split(/\s+/).find((u) => /^https?:/.test(u));
+    const html = dt.getData('text/html'), src = (html.match(/<img[^>]+src="([^"]+)"/i) || [])[1];
+    const u = src && /^https?:/.test(src) ? src.replace(/&amp;/g, '&') : uri;
+    if (u) addFromUrl(u);
+  });
   $('#shadow').checked = S.shadow !== false;
   $('#shadow').addEventListener('change', (e) => { S.shadow = e.target.checked; rerender(); });
   $('#realSize').checked = !!S.realSize;

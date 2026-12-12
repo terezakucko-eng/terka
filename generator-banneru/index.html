@@ -64,6 +64,15 @@
     <section class="pane" data-pane="scena" hidden>
       <div class="row-lbl">Produkty a ilustrace <em>PNG bez pozadí</em></div>
       <label class="drop" id="drop"><input id="upl" type="file" accept="image/*" multiple hidden><span>Přetáhni sem obrázky, nebo klikni a vyber</span></label>
+      <div class="eshop">
+        <div class="row-lbl">Z e-shopu <em>fotka i délka v cm</em></div>
+        <ol class="hint">
+          <li>Jednou si přetáhni tlačítko <a class="zal" id="zalLink" href="#">⭐ Do generátoru</a> do lišty záložek (nebo <button type="button" class="linkbtn" id="zalCopy">zkopíruj kód záložky</button> a vlož ho jako adresu nové záložky).</li>
+          <li>Na ruzovyslon.cz otevři detail produktu a klikni na záložku. Vybere nejlepší fotku a najde délku.</li>
+          <li>Klikni na „Zkopírovat do generátoru“ a tady dej <b>Ctrl+V</b> (na Macu Cmd+V).</li>
+        </ol>
+        <p class="hint">Vložit jde i adresa obrázku (Ctrl+V nebo přetažením fotky z e-shopu).</p>
+      </div>
       <ul class="imgs" id="imgList"></ul>
       <label class="chk"><input id="realSize" type="checkbox"> Skutečné velikosti podle cm</label>
       <p class="hint">U každého produktu zadej nejdelší rozměr (délku z e-shopu). Appka si ho v obrázku sama najde, i když je produkt nakloněný, a vykreslí produkty ve skutečném poměru. Zvětšení jednoho zvětší všechny.</p>
@@ -165,6 +174,7 @@
 <script src="js/ppc-sablony.js"></script>
 <script src="js/data.js"></script>
 <script src="js/render.js"></script>
+<script src="js/zalozka.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
